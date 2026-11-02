@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>STOG 중간 발표</title>
+<style>
+@page { size: 1280px 720px; margin: 0; }
+:root{
+  --m:#8B2A26; --m2:#A8443E; --mlight:#F6ECEA; --ink:#1E1E22; --sub:#5B5B66; --line:#E3DCDA;
+  --ok:#2F7D4F; --okbg:#E7F3EC; --wip:#B7791F; --wipbg:#FBF1DF; --todo:#6B6B76; --todobg:#EFEFF2;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Noto Sans CJK KR","Noto Sans KR",sans-serif;color:var(--ink);background:#555}
+.s{width:1280px;height:720px;position:relative;overflow:hidden;background:#fff;page-break-after:always;break-after:page}
+.full{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+/* content slide chrome */
+.c{padding:44px 64px 40px 64px}
+.c::before{content:"";position:absolute;left:0;top:0;bottom:0;width:14px;background:var(--m)}
+.tag{display:inline-block;font-size:15px;font-weight:700;color:var(--m);letter-spacing:.5px;margin-bottom:6px}
+h2{font-size:36px;font-weight:800;letter-spacing:-.5px;line-height:1.2}
+h2 .lite{font-weight:500;color:var(--sub);font-size:24px;margin-left:10px}
+.foot{position:absolute;right:40px;bottom:18px;font-size:13px;color:#9a9aa3}
+.foot b{color:var(--m)}
+.deco{position:absolute;right:52px;top:30px;height:70px;opacity:.95}
+p,li{font-size:18px;line-height:1.55}
+.muted{color:var(--sub)}
+.pill{display:inline-block;font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px}
+.ok{background:var(--okbg);color:var(--ok)} .wip{background:var(--wipbg);color:var(--wip)} .todo{background:var(--todobg);color:var(--todo)}
+.card{border:1.5px solid var(--line);border-radius:16px;padding:22px 24px;background:#fff}
+.card h3{font-size:24px;font-weight:800;margin-bottom:12px}
+.card h3 .n{color:var(--m);margin-right:6px}
+ul.b{list-style:none} ul.b li{position:relative;padding-left:16px;font-size:18.5px;line-height:1.55;margin-bottom:8px}
+ul.b li::before{content:"";position:absolute;left:0;top:12px;width:6px;height:6px;border-radius:50%;background:var(--m)}
+code,.mono{font-family:"DejaVu Sans Mono",monospace;font-size:.86em;background:var(--mlight);color:var(--m);padding:1px 5px;border-radius:5px}
+/* phone */
+.phone{border:7px solid #1b1b1f;border-radius:30px;overflow:hidden;background:#000;box-shadow:0 14px 30px rgba(0,0,0,.18)}
+.phone img{display:block;width:100%}
+</style>
+</head>
+<body>
+
+<!-- 1 COVER -->
+<section class="s">
+  <img class="full" src="assets/draft_cover.png">
+  <div style="position:absolute;left:50%;top:186px;transform:translateX(-50%);background:#fff;color:var(--m);font-weight:800;font-size:22px;padding:8px 26px;border-radius:999px;letter-spacing:1px">중간 발표 · 설계와 구현 현황</div>
+</section>
+
+<!-- 2 DRAFT SUMMARY -->
+<section class="s c">
+  <span class="tag">01 · 초안 요약</span>
+  <h2>여행의 시작부터 끝까지, 흩어진 것을 하나로</h2>
+  <img class="deco" src="assets/i_pin.png">
+  <div style="display:flex;gap:26px;margin-top:40px;align-items:stretch;zoom:1.16">
+    <div style="flex:0 0 330px">
+      <div style="font-size:15px;font-weight:800;color:var(--sub);margin-bottom:10px">문제</div>
+      <div class="card" style="margin-bottom:12px;padding:16px 20px"><b style="font-size:18px">정보가 흩어진다</b><p class="muted" style="font-size:15.5px">SNS·채팅방에 공유된 장소를 다시 검색해야 한다</p></div>
+      <div class="card" style="margin-bottom:12px;padding:16px 20px"><b style="font-size:18px">다시 정리해야 한다</b><p class="muted" style="font-size:15.5px">장소 목록을 엑셀·메모로 옮겨 일정을 짠다</p></div>
+      <div class="card" style="padding:16px 20px"><b style="font-size:18px">기록이 이어지지 않는다</b><p class="muted" style="font-size:15.5px">여행 사진이 일상 사진과 섞여 흩어진다</p></div>
+    </div>
+    <div style="flex:0 0 150px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px">
+      <svg width="70" height="40" viewBox="0 0 70 40"><path d="M2 20h56M46 6l16 14-16 14" fill="none" stroke="#8B2A26" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <div style="background:var(--m);color:#fff;border-radius:18px;padding:18px 10px;text-align:center;width:150px">
+        <div style="font-size:30px;font-weight:900;letter-spacing:1px">STOG</div>
+        <div style="font-size:14px;opacity:.9;margin-top:4px">STEP + LOG</div>
+      </div>
+      <div style="font-size:13.5px;color:var(--sub);text-align:center;line-height:1.4">정보를 연결하고<br>발걸음을 기록한다</div>
+    </div>
+    <div style="flex:1;display:flex;flex-direction:column;gap:12px">
+      <div style="font-size:15px;font-weight:800;color:var(--sub);margin-bottom:-2px">핵심 기능</div>
+      <div class="card" style="padding:16px 22px;border-color:var(--m)"><h3 style="margin-bottom:4px"><span class="n">1</span>여행 바구니</h3><p style="font-size:16px">링크 공유 → 장소 추출·저장 → 골라서 일정에 추가</p></div>
+      <div class="card" style="padding:16px 22px;border-color:var(--m)"><h3 style="margin-bottom:4px"><span class="n">2</span>공동 작업 &amp; 일정 보조 AI</h3><p style="font-size:16px">날짜·순서 배치, 실시간 동기화, AI의 계획·변경 보조</p></div>
+      <div class="card" style="padding:16px 22px;border-color:var(--m)"><h3 style="margin-bottom:4px"><span class="n">3</span>위치 기반 기록 지도</h3><p style="font-size:16px">방문 위치와 사진을 지도에 렌더링, 채워지는 나만의 지도</p></div>
+    </div>
+  </div>
+  <div class="foot"><b>STOG</b> 중간 발표 · 2</div>
+</section>
+
+<!-- 3 REFINE 1: ORDER -->
+<section class="s c">
+  <span class="tag">02 · 구체화 ①</span>
+  <h2>아이디어를 "의존 순서"로 쪼갰다</h2>
+  <p class="muted" style="margin-top:8px">바구니·일정·기록은 모두 <b style="color:var(--ink)">로그인한 사용자 · 여행 · 장소</b>가 있어야 동작한다 → 공통 기반을 먼저 단단하게</p>
+  <div style="display:flex;gap:14px;margin-top:30px;align-items:stretch;min-height:330px">
+    <div class="card" style="flex:1;background:#FAFAFB">
+      <span class="pill ok">완료</span>
+      <h3 style="margin-top:10px">M0 · 골격</h3>
+      <ul class="b"><li>Android 앱 모듈 (Java·XML)</li><li>Spring Boot 서버 + PostgreSQL</li><li>빌드·Lint·에뮬레이터 검증 체계</li></ul>
+    </div>
+    <div class="card" style="flex:1.35;border:2.5px solid var(--m);box-shadow:0 8px 22px rgba(139,42,38,.12)">
+      <span class="pill wip">지금 여기</span>
+      <h3 style="margin-top:10px">M1 · 공통 기반</h3>
+      <ul class="b"><li>회원가입·로그인, 토큰 인증</li><li>여행 생성·목록·상세·수정·삭제</li><li>멤버 초대·역할·내보내기</li><li>공통 장소 DB(공공데이터) + 검색</li><li>여행 바구니 담기</li></ul>
+    </div>
+    <div class="card" style="flex:1">
+      <span class="pill todo">다음</span>
+      <h3 style="margin-top:10px">M2 · 수집·협업</h3>
+      <ul class="b"><li>링크 공유로 장소 수집</li><li>바구니 → 일정 배치</li><li>실시간 동기화(SSE)</li><li>일정 보조 AI</li></ul>
+    </div>
+    <div class="card" style="flex:1">
+      <span class="pill todo">다음</span>
+      <h3 style="margin-top:10px">M3 · 기록</h3>
+      <ul class="b"><li>위치 권한·카메라 기록</li><li>방문 셀(CELL)·지역 집계</li><li>사진 지도 렌더링</li></ul>
+    </div>
+  </div>
+  <div style="display:flex;gap:14px;margin-top:22px">
+    <div style="flex:1;background:var(--mlight);border-radius:12px;padding:12px 18px;font-size:16px"><b style="color:var(--m)">원칙 1</b>&nbsp; 추가 비용 0원 — 유료 API·유료 대안 없음</div>
+    <div style="flex:1;background:var(--mlight);border-radius:12px;padding:12px 18px;font-size:16px"><b style="color:var(--m)">원칙 2</b>&nbsp; 앱은 Java + XML (Fragment · View Binding)</div>
+    <div style="flex:1;background:var(--mlight);border-radius:12px;padding:12px 18px;font-size:16px"><b style="color:var(--m)">원칙 3</b>&nbsp; 실제 실행·화면 확인한 것만 "완료"</div>
+  </div>
+  <div class="foot"><b>STOG</b> 중간 발표 · 3</div>
+</section>
+
+<!-- 4 REFINE 2: RULES -->
+<section class="s c">
+  <span class="tag">02 · 구체화 ②</span>
+  <h2>핵심 기능을 데이터와 규칙으로 바꿨다</h2>
+  <div style="display:flex;gap:18px;margin-top:34px;min-height:470px">
+    <div class="card" style="flex:1">
+      <h3><span class="n">1</span>여행 바구니</h3>
+      <div style="display:flex;align-items:center;gap:8px;margin:4px 0 14px">
+        <div style="border:2px solid var(--m);border-radius:10px;padding:6px 10px;font-weight:800;font-size:15px;text-align:center">Place<br><span style="font-weight:500;font-size:12.5px;color:var(--sub)">공통 장소</span></div>
+        <svg width="34" height="20"><path d="M2 10h24M20 3l8 7-8 7" fill="none" stroke="#8B2A26" stroke-width="3"/></svg>
+        <div style="border:2px solid var(--m);border-radius:10px;padding:6px 10px;font-weight:800;font-size:15px;text-align:center;background:var(--mlight)">TripItem<br><span style="font-weight:500;font-size:12.5px;color:var(--sub)">여행에 담긴 장소</span></div>
+      </div>
+      <ul class="b">
+        <li>장소는 한 번만 저장하고 여러 여행이 참조</li>
+        <li>날짜·순서 없음 = <b>바구니</b>, 날짜+순서 = <b>일정</b> (DB 제약으로 강제)</li>
+        <li>같은 장소 중복 담기 방지</li>
+      </ul>
+    </div>
+    <div class="card" style="flex:1">
+      <h3><span class="n">2</span>공동 작업</h3>
+      <ul class="b">
+        <li>역할 2단계: <code>ADMIN</code> / <code>MEMBER</code><br><span class="muted" style="font-size:14.5px">수정·초대·역할 변경·내보내기는 ADMIN</span></li>
+        <li>초대 코드 <b>10분 만료</b>, 해시로만 저장</li>
+        <li>여행마다 <code>plan_version</code> — 동시 수정 충돌 감지</li>
+        <li>저장 커밋 후 변경 이벤트 발행 → 실시간 알림(SSE) 연결 지점</li>
+      </ul>
+    </div>
+    <div class="card" style="flex:1">
+      <h3><span class="n">3</span>신뢰성 · 보안</h3>
+      <ul class="b">
+        <li>요청마다 고유 ID → 서버가 결과 <b>24시간</b> 보관<br><span class="muted" style="font-size:14.5px">응답이 끊겨 재전송해도 여행·항목은 정확히 1개</span></li>
+        <li>로그인 토큰은 서버 DB에 해시로 저장, 갱신 토큰은 매번 교체</li>
+        <li>비밀번호 8~128자, 흔한 비밀번호 차단, 로그인 시도 제한</li>
+        <li>커버 사진은 멤버만 볼 수 있는 비공개 저장</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><b>STOG</b> 중간 발표 · 4</div>
+</section>
+
+<!-- 5 REFINE 3: DECISIONS -->
+<section class="s c">
+  <span class="tag">02 · 구체화 ③</span>
+  <h2>구체화하면서 바꾼 결정</h2>
+  <img class="deco" src="assets/i_bag.png">
+  <table style="width:100%;border-collapse:separate;border-spacing:0 16px;margin-top:30px;font-size:19.5px">
+    <tr style="color:var(--sub);font-size:14.5px;font-weight:800"><td style="width:23%;padding:0 16px">초안</td><td style="width:23%;padding:0 16px">현재</td><td style="padding:0 16px">이유</td></tr>
+    <tr><td style="background:#F4F4F6;border-radius:12px 0 0 12px;padding:16px">카카오 로그인</td><td style="background:var(--mlight);padding:16px;font-weight:800;color:var(--m)">아이디 · 비밀번호</td><td style="background:#FAFAFB;border-radius:0 12px 12px 0;padding:16px">외부 계정·콘솔 설정 없이 누구나 시연 가능. 카카오 연동 코드는 보존하고 외부 로그인은 최종 단계로</td></tr>
+    <tr><td style="background:#F4F4F6;border-radius:12px 0 0 12px;padding:16px">SNS 링크로 장소 수집</td><td style="background:var(--mlight);padding:16px;font-weight:800;color:var(--m)">공통 장소 DB 먼저</td><td style="background:#FAFAFB;border-radius:0 12px 12px 0;padding:16px">링크에서 뽑은 장소를 맞춰 볼 "기준 장소"가 먼저 필요 → 소상공인 상가정보 공공데이터로 장소 DB 구축</td></tr>
+    <tr><td style="background:#F4F4F6;border-radius:12px 0 0 12px;padding:16px">지도 렌더링</td><td style="background:var(--mlight);padding:16px;font-weight:800;color:var(--m)">무과금 검증 후 연결</td><td style="background:#FAFAFB;border-radius:0 12px 12px 0;padding:16px">지도 SDK는 사용량 과금 위험 → "추가 비용 0원" 원칙을 확인한 뒤 M3에서 연결</td></tr>
+    <tr><td style="background:#F4F4F6;border-radius:12px 0 0 12px;padding:16px">실시간 동기화</td><td style="background:var(--mlight);padding:16px;font-weight:800;color:var(--m)">이벤트 지점만 먼저</td><td style="background:#FAFAFB;border-radius:0 12px 12px 0;padding:16px">저장이 확정(커밋)된 뒤에만 알림이 나가도록 서버 구조를 먼저 고정, SSE 전송은 M2</td></tr>
+  </table>
+  <div class="foot"><b>STOG</b> 중간 발표 · 5</div>
+</section>
+
+<!-- 6 ARCHITECTURE -->
+<section class="s c" style="padding-top:36px">
+  <span class="tag">03 · 아키텍처</span>
+  <h2 style="font-size:32px">시스템 아키텍처</h2>
+  <div style="position:absolute;left:52px;right:36px;top:112px;bottom:46px;display:flex;gap:0;align-items:stretch">
+    <div style="flex:0 0 330px;border:2.5px solid #2F7D4F;border-radius:18px;padding:14px 16px;background:#F5FAF7">
+      <div style="font-weight:900;font-size:19px;color:#2F7D4F">Android 앱 <span style="font-weight:500;font-size:14px;color:var(--sub)">Java · XML</span></div>
+      <div style="margin-top:10px;font-size:12.5px;font-weight:800;color:var(--sub)">UI · Fragment (View Binding)</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:5px;font-size:13px">
+        <div class="ab">MainActivity / 탭 셸</div><div class="ab">로그인 · 회원가입</div>
+        <div class="ab">Home</div><div class="ab">TripList (내 여행)</div>
+        <div class="ab">TripCreate · Edit</div><div class="ab">TripDetail · Members</div>
+        <div class="ab">PlaceSearch · Detail</div><div class="ab">Discover · Account</div>
+      </div>
+      <div style="margin-top:10px;font-size:12.5px;font-weight:800;color:var(--sub)">상태 · ViewModel</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:5px;font-size:13px">
+        <div class="ab">AuthViewModel<br><span class="m2">AuthStateMachine</span></div><div class="ab">TripViewModel<br><span class="m2">TripFlowState</span></div>
+      </div>
+      <div style="margin-top:10px;font-size:12.5px;font-weight:800;color:var(--sub)">통신 · 저장</div>
+      <div class="ab" style="margin-top:5px;font-size:13px">AuthApiClient — Bearer 토큰, 401이면 갱신 후 1회 재시도</div>
+      <div class="ab" style="margin-top:5px;font-size:13px">SecureRefreshStore — Android Keystore 암호화</div>
+    </div>
+    <div style="flex:0 0 92px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px">
+      <div style="font-size:12.5px;font-weight:800;color:var(--sub);text-align:center">REST · JSON</div>
+      <svg width="86" height="46" viewBox="0 0 86 46"><path d="M4 14h70M64 5l12 9-12 9" fill="none" stroke="#1E1E22" stroke-width="3"/><path d="M82 34H12M22 25l-12 9 12 9" fill="none" stroke="#1E1E22" stroke-width="3"/></svg>
+      <div style="font-size:11.5px;color:var(--sub);text-align:center;line-height:1.35">Authorization:<br>Bearer 토큰</div>
+    </div>
+    <div style="flex:1;border:2.5px solid var(--m);border-radius:18px;padding:14px 16px;background:#FFFBFA">
+      <div style="font-weight:900;font-size:19px;color:var(--m)">Spring Boot 서버</div>
+      <div style="margin-top:8px;background:#fff;border:1.5px dashed var(--m);border-radius:10px;padding:6px 10px;font-size:13px"><b>Security 필터</b> &nbsp;AuthRequestSizeFilter → OpaqueAccessTokenFilter (토큰 해시 조회 → 사용자 확정)</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;font-size:13px">
+        <div class="sb"><b>Auth</b> <span class="p">/api/auth</span><br>가입·로그인·갱신·로그아웃</div>
+        <div class="sb"><b>TripProduct</b> <span class="p">/api/trips</span><br>여행 생성·목록·상세</div>
+        <div class="sb"><b>TripCollaboration</b> <span class="p">/members, /invitation</span><br>수정·초대·참여·역할·삭제</div>
+        <div class="sb"><b>TripCover</b> <span class="p">/cover</span><br>비공개 커버 업로드·썸네일</div>
+        <div class="sb"><b>PlaceCatalog</b> <span class="p">/api/places</span><br>장소 검색(커서)·상세</div>
+        <div class="sb"><b>BasketSave</b> <span class="p">/trip-items</span><br>바구니 담기·조회</div>
+      </div>
+      <div style="display:flex;gap:6px;margin-top:8px;font-size:13px">
+        <div class="sb" style="flex:1">요청 ID 멱등 처리 · 트랜잭션 · <code>plan_version</code></div>
+        <div class="sb" style="flex:1">TripPlanEventPublisher<br><span class="m2">커밋 후 변경 이벤트</span></div>
+      </div>
+      <div class="sb" style="margin-top:6px;font-size:13px;background:#F4F4F6">SemasPlaceImporter — 공공데이터 CSV 일괄 적재 (500건 단위 트랜잭션)</div>
+    </div>
+    <div style="flex:0 0 46px;display:flex;align-items:center;justify-content:center">
+      <svg width="44" height="30"><path d="M3 15h32M27 6l10 9-10 9" fill="none" stroke="#1E1E22" stroke-width="3"/></svg>
+    </div>
+    <div style="flex:0 0 226px;display:flex;flex-direction:column;gap:10px">
+      <div style="flex:1;border:2.5px solid #336791;border-radius:18px;padding:14px 14px;background:#F4F8FC">
+        <div style="font-weight:900;font-size:19px;color:#336791">PostgreSQL</div>
+        <div style="font-size:12px;color:var(--sub)">Flyway 마이그레이션 V1~V7</div>
+        <div class="db"><b>사용자 · 인증</b><br>stog_user, auth_session, auth_refresh_token, auth_password_*</div>
+        <div class="db"><b>여행</b><br>trip, trip_member, trip_invitation, trip_cover</div>
+        <div class="db"><b>장소 · 바구니</b><br>place, trip_item</div>
+        <div class="db"><b>멱등 기록</b><br>request / trip_create / trip_command _execution</div>
+      </div>
+      <div style="border:2px solid #9a9aa3;border-radius:14px;padding:8px 12px;font-size:12.5px;background:#fff"><b>외부 데이터</b><br>소상공인 상가정보 공공데이터</div>
+    </div>
+  </div>
+  <div style="position:absolute;left:52px;right:36px;bottom:12px;font-size:13.5px;color:var(--sub)">
+    <span style="border:1.5px dashed #9a9aa3;border-radius:8px;padding:2px 9px;margin-right:6px">예정</span> 실시간 동기화(SSE) · 일정 보조 AI · 링크 수집 · 지도/위치 기록(H3 셀) &nbsp;|&nbsp; 현재 실행 환경: 로컬 서버 <span class="mono">127.0.0.1:8080</span> + Pixel 8 에뮬레이터
+  </div>
+  <style>
+    .ab{background:#fff;border:1.5px solid #CFE3D7;border-radius:8px;padding:5px 8px;line-height:1.35}
+    .sb{background:#fff;border:1.5px solid #EBCFCC;border-radius:8px;padding:6px 9px;line-height:1.4}
+    .sb .p{font-family:"DejaVu Sans Mono",monospace;font-size:11px;color:var(--m)}
+    .m2{color:var(--sub);font-size:11.5px}
+    .db{background:#fff;border:1.5px solid #C9D9E8;border-radius:8px;padding:5px 8px;margin-top:6px;font-size:12px;line-height:1.38}
+  </style>
+</section>
+
+<!-- 7 SERVICE FLOW -->
+<section class="s c" style="padding-top:36px">
+  <span class="tag">03 · 서비스 흐름</span>
+  <h2 style="font-size:32px">화면 흐름 &amp; 요청 처리 흐름</h2>
+  <div style="zoom:1.14;margin-top:6px">
+  <!-- screen flow -->
+  <div style="margin-top:16px;font-size:14px;font-weight:800;color:var(--sub)">① 화면 흐름</div>
+  <div style="display:flex;align-items:center;gap:8px;margin-top:8px">
+    <div class="fl">로그인<br>회원가입</div><div class="ar">→</div>
+    <div class="fl hl">홈</div><div class="ar">→</div>
+    <div class="fl">새 여행<br>만들기</div><div class="ar">→</div>
+    <div class="fl hl">여행 상세</div><div class="ar">→</div>
+    <div style="display:flex;flex-direction:column;gap:6px">
+      <div class="fl sm">멤버 초대 · 역할 관리</div>
+      <div class="fl sm">커버 사진 등록</div>
+      <div class="fl sm">장소 검색 → 장소 상세 → <b>바구니 담기</b></div>
+    </div>
+    <div style="margin-left:auto;display:flex;flex-direction:column;gap:6px;border-left:2px dashed var(--line);padding-left:16px">
+      <div style="font-size:12.5px;font-weight:800;color:var(--sub)">하단 탭</div>
+      <div class="fl sm">홈 · 내 여행</div>
+      <div class="fl sm">발견 · 사용자 <span class="pill todo" style="font-size:11px;padding:1px 7px">프로토타입</span></div>
+      <div class="fl sm">초대 코드로 참여</div>
+    </div>
+  </div>
+  <!-- sequence -->
+  <div style="margin-top:20px;font-size:14px;font-weight:800;color:var(--sub)">② 요청 처리 흐름 — 예: 장소를 바구니에 담기</div>
+  <div style="display:flex;gap:10px;margin-top:8px;align-items:stretch">
+    <div class="st"><div class="no">1</div><b>앱</b><br>요청 ID 생성 후<br><span class="mono" style="font-size:11.5px">POST /api/trips/{id}/trip-items</span></div>
+    <div class="ar2">→</div>
+    <div class="st"><div class="no">2</div><b>토큰 필터</b><br>Bearer 토큰 해시 조회<br>→ 로그인 사용자 확정</div>
+    <div class="ar2">→</div>
+    <div class="st"><div class="no">3</div><b>바구니 서비스</b><br>멤버 여부 · 여행 상태<br>장소 존재 · 중복 검사</div>
+    <div class="ar2">→</div>
+    <div class="st"><div class="no">4</div><b>트랜잭션 저장</b><br>trip_item 추가<br><code>plan_version</code> +1</div>
+    <div class="ar2">→</div>
+    <div class="st"><div class="no">5</div><b>커밋 후</b><br>변경 이벤트 발행<br>(SSE 연결 예정)</div>
+  </div>
+  <div style="display:flex;gap:12px;margin-top:14px">
+    <div style="flex:1;background:var(--mlight);border-radius:12px;padding:10px 16px;font-size:15px"><b style="color:var(--m)">토큰 만료(401)</b> → 갱신 토큰으로 새 토큰 발급 → 같은 요청 1회 재시도</div>
+    <div style="flex:1;background:var(--mlight);border-radius:12px;padding:10px 16px;font-size:15px"><b style="color:var(--m)">응답 유실</b> → 같은 요청 ID로 재전송 → 저장된 결과 그대로 반환 (중복 0)</div>
+  </div>
+  </div>
+  <style>
+    .fl{border:2px solid var(--ink);border-radius:12px;padding:10px 14px;font-size:15.5px;font-weight:700;text-align:center;background:#fff;line-height:1.3}
+    .fl.hl{border-color:var(--m);background:var(--mlight);color:var(--m)}
+    .fl.sm{font-size:14px;padding:6px 12px;font-weight:600;text-align:left}
+    .ar{font-size:24px;font-weight:900;color:var(--m)}
+    .st{flex:1;border:1.5px solid var(--line);border-radius:14px;padding:12px 12px 12px;font-size:14px;line-height:1.5;position:relative;background:#FAFAFB}
+    .st .no{position:absolute;right:10px;top:8px;width:24px;height:24px;border-radius:50%;background:var(--m);color:#fff;font-size:13px;font-weight:800;text-align:center;line-height:24px}
+    .st b{font-size:15.5px}
+    .ar2{align-self:center;font-size:22px;font-weight:900;color:var(--m)}
+  </style>
+  <div class="foot"><b>STOG</b> 중간 발표 · 7</div>
+</section>
+
+<!-- 8 IMPL: LOGIN -->
+<section class="s c">
+  <span class="tag">04 · 구현 화면 ①</span>
+  <h2>로그인 · 회원가입</h2>
+  <div style="position:absolute;left:96px;top:120px;width:250px" class="phone"><img src="assets/s_login.png"></div>
+  <div style="position:absolute;left:420px;top:128px;right:64px;display:flex;flex-direction:column;gap:14px">
+    <div class="card"><h3>화면</h3><ul class="b">
+      <li>Material 아웃라인 입력창, 비밀번호 보기 토글, 로그인 / 회원가입 버튼</li>
+      <li>앱 상태를 <b>AuthStateMachine</b>이 유한 상태(로그아웃·진행 중·로그인·오류)로 관리 → 회전·재생성에도 유지</li></ul></div>
+    <div class="card"><h3>서버</h3><ul class="b">
+      <li><code>POST /api/auth/signup</code> · <code>/login</code> · <code>/refresh</code> · <code>/logout</code></li>
+      <li>비밀번호 8~128자, 흔한 비밀번호 목록 차단, 해시 저장, 실패 시도 제한</li>
+      <li>짧은 수명의 접근 토큰 + 매번 교체되는 갱신 토큰 (DB에는 해시만)</li></ul></div>
+    <div class="card" style="background:var(--okbg);border-color:#CDE6D7"><b style="color:var(--ok)">검증</b>&nbsp; Pixel 8 에뮬레이터 실제 흐름: 회원가입 → 홈 → 여행 생성 → 로그아웃 → 재로그인 후 데이터 유지</div>
+  </div>
+  <div class="foot"><b>STOG</b> 중간 발표 · 8</div>
+</section>
+
+<!-- 9 IMPL: HOME + CREATE -->
+<section class="s c">
+  <span class="tag">04 · 구현 화면 ②</span>
+  <h2>홈 · 새 여행 만들기</h2>
+  <div style="position:absolute;left:70px;top:118px;width:236px" class="phone"><img src="assets/s_home.png"></div>
+  <div style="position:absolute;left:330px;top:118px;width:232px" class="phone"><img src="assets/s_create.png"></div>
+  <div style="position:absolute;left:600px;top:118px;right:56px;display:flex;flex-direction:column;gap:12px">
+    <div class="card" style="padding:16px 20px"><h3>홈</h3><ul class="b">
+      <li>로그인 사용자 인사 + 여행 수 (CELL·방문 지역은 M3 기록 기능 자리)</li>
+      <li>내 여행 카드 최대 3개: <b>진행 중 · 예정 D-8</b>, 기간·박수, 지역·인원을 날짜로 계산</li>
+      <li><code>GET /api/trips</code> — 내가 멤버인 여행만, 커서 페이지 · 홈과 내 여행 탭이 <b>TripViewModel</b> 하나를 공유</li></ul></div>
+    <div class="card" style="padding:16px 20px"><h3>새 여행 만들기</h3><ul class="b">
+      <li>직접 만든 <b>TripDateRangeView</b> 달력으로 시작·종료일 범위 선택, "3박 4일" 자동 계산</li>
+      <li><code>POST /api/trips</code> — 만든 사람이 ADMIN 멤버로 자동 등록</li>
+      <li>요청 ID로 중복 생성 방지: 네트워크가 끊겨 다시 눌러도 여행은 1개</li>
+      <li>생성 후 여행 상세 → 멤버 초대 · 커버 · 장소 바구니로 이어짐</li></ul></div>
+  </div>
+  <div class="foot"><b>STOG</b> 중간 발표 · 9</div>
+</section>
+
+<!-- 10 IMPL: DISCOVER + PROFILE -->
+<section class="s c">
+  <span class="tag">04 · 구현 화면 ③</span>
+  <h2>발견 · 사용자 <span class="lite">UI 프로토타입</span></h2>
+  <div style="position:absolute;left:70px;top:118px;width:236px" class="phone"><img src="assets/s_discover.png"></div>
+  <div style="position:absolute;left:330px;top:118px;width:236px" class="phone"><img src="assets/s_profile.png"></div>
+  <div style="position:absolute;left:600px;top:118px;right:56px;display:flex;flex-direction:column;gap:12px">
+    <div class="card" style="padding:16px 20px"><h3>발견</h3><ul class="b">
+      <li>RecyclerView 피드: 작성자 · 장소 · 사진 · 좋아요/댓글/저장</li>
+      <li>앱에 포함한 <b>샘플 게시물</b>로 레이아웃 먼저 확정</li></ul></div>
+    <div class="card" style="padding:16px 20px"><h3>사용자</h3><ul class="b">
+      <li>프로필 헤더 + 3열 사진 그리드 (GridLayoutManager)</li>
+      <li><b>실제 데이터</b>: 이름 · 여행 수 · 로그아웃 &nbsp;/&nbsp; <span class="muted">샘플: 소개 · 팔로우 · 게시물</span></li></ul></div>
+    <div class="card" style="padding:16px 20px;background:var(--mlight);border-color:#EBCFCC"><b style="color:var(--m)">왜 먼저?</b>&nbsp; 하단 탭 4개(홈·내 여행·발견·사용자)의 최종 구조를 고정해 두고, M3 "여행 기록·사진 지도"가 들어올 자리를 미리 확보</div>
+  </div>
+  <div class="foot"><b>STOG</b> 중간 발표 · 10</div>
+</section>
+
+<!-- 11 STATUS -->
+<section class="s c">
+  <span class="tag">05 · 진행 현황</span>
+  <h2>화면 뒤에서 동작하는 기능</h2>
+  <table class="tb" style="margin-top:14px">
+    <tr><th style="width:30%">기능</th><th style="width:34%">API</th><th style="width:14%">상태</th><th>검증</th></tr>
+    <tr><td>회원가입 · 로그인 · 토큰 갱신</td><td class="mono2">/api/auth/*</td><td><span class="pill ok">완료</span></td><td>서버 테스트 + 에뮬레이터</td></tr>
+    <tr><td>여행 생성 · 목록 · 상세</td><td class="mono2">/api/trips</td><td><span class="pill ok">완료</span></td><td>응답 유실·재전송 포함</td></tr>
+    <tr><td>여행 수정 · 삭제 · 나가기</td><td class="mono2">PUT/DELETE /api/trips/{id}</td><td><span class="pill ok">완료</span></td><td>서버 테스트 + 에뮬레이터</td></tr>
+    <tr><td>멤버 초대 · 참여 · 역할 · 내보내기</td><td class="mono2">/invitation, /members</td><td><span class="pill ok">완료</span></td><td>사용자 2명 실제 흐름</td></tr>
+    <tr><td>커버 사진 업로드 · 썸네일</td><td class="mono2">/api/trips/{id}/cover</td><td><span class="pill ok">완료</span></td><td>기기 사진 선택기 실제 흐름</td></tr>
+    <tr><td>장소 검색(접두어·필터) · 상세</td><td class="mono2">/api/places</td><td><span class="pill ok">완료</span></td><td>페이지 넘김 · 재생성 포함</td></tr>
+    <tr><td>여행 바구니 담기 · 조회</td><td class="mono2">/api/trips/{id}/trip-items</td><td><span class="pill wip">재검증</span></td><td>이전 통과, 최신 화면 재확인 남음</td></tr>
+    <tr><td>공공데이터 장소 적재</td><td class="mono2">SemasPlaceImporter</td><td><span class="pill wip">시범</span></td><td>제주 25건 반복 적재 일치</td></tr>
+    <tr><td>정확도순 장소 검색 · 링크 수집 · SSE · AI · 지도</td><td class="mono2">—</td><td><span class="pill todo">예정</span></td><td>향후 일정 참고</td></tr>
+  </table>
+  <div style="display:flex;gap:14px;margin-top:16px">
+    <div class="kpi"><b>145</b><span>서버 테스트 통과<br><small>실제 PostgreSQL 대상</small></span></div>
+    <div class="kpi"><b>49</b><span>Android 계측 테스트 통과<br><small>장소 검색 단계 기준</small></span></div>
+    <div class="kpi"><b>V1→V7</b><span>DB 마이그레이션<br><small>기존 데이터 보존하며 추가만</small></span></div>
+  </div>
+  <style>
+    .tb{width:100%;border-collapse:collapse;font-size:16px}
+    .tb th{text-align:left;font-size:13.5px;color:var(--sub);padding:6px 12px;border-bottom:2px solid var(--ink)}
+    .tb td{padding:6px 12px;border-bottom:1px solid var(--line)}
+    .mono2{font-family:"DejaVu Sans Mono",monospace;font-size:12.5px;color:var(--m)}
+    .kpi{flex:1;display:flex;align-items:center;gap:14px;background:#FAFAFB;border:1.5px solid var(--line);border-radius:14px;padding:8px 18px}
+    .kpi b{font-size:30px;color:var(--m);font-weight:900}
+    .kpi span{font-size:14.5px;line-height:1.35} .kpi small{color:var(--sub);font-size:12px}
+  </style>
+  <div class="foot"><b>STOG</b> 중간 발표 · 11</div>
+</section>
+
+<!-- 12 TECH STACK -->
+<section class="s c">
+  <span class="tag">06 · 기술 스택</span>
+  <h2>기술 스택</h2>
+  <img class="deco" src="assets/i_tower.png" style="height:96px;top:22px">
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:1fr;gap:18px;margin-top:30px;height:510px">
+    <div class="card"><h3 style="color:#2F7D4F">Android</h3><ul class="b">
+      <li>Java 17 · XML 레이아웃</li><li>AndroidX Fragment · ViewModel · RecyclerView</li><li>Material Components · View Binding</li><li>Android Keystore (토큰 암호화)</li><li class="muted">minSdk 23 · targetSdk 36</li></ul></div>
+    <div class="card"><h3 style="color:var(--m)">Server</h3><ul class="b">
+      <li>Spring Boot · Spring Security 필터</li><li>REST / JSON, Multipart (커버)</li><li>DB 저장 불투명 토큰 + 갱신 토큰 교체</li><li>요청 ID 기반 멱등 처리</li></ul></div>
+    <div class="card"><h3 style="color:#336791">Database</h3><ul class="b">
+      <li>PostgreSQL</li><li>Flyway 마이그레이션 V1~V7</li><li>제약조건으로 규칙 강제 (역할·일정·만료)</li><li class="muted">pg_trgm 유사도 검색 준비 완료</li></ul></div>
+    <div class="card"><h3>데이터</h3><ul class="b"><li>소상공인 상가(상권)정보 공공데이터</li><li>정규화 · 좌표 소수 6자리 통일</li></ul></div>
+    <div class="card"><h3>검증</h3><ul class="b"><li>JUnit + 실제 PostgreSQL 통합 테스트</li><li>Android 계측 테스트 · Lint · Pixel 8 에뮬레이터</li></ul></div>
+    <div class="card"><h3>개발 도구</h3><ul class="b"><li>Gradle 9.5 · AGP 9.3 · GitHub</li><li>PLAN / TASK 문서로 작업 단위 관리</li></ul></div>
+  </div>
+  <div class="foot"><b>STOG</b> 중간 발표 · 12</div>
+</section>
+
+<!-- 13 SCHEDULE -->
+<section class="s c">
+  <span class="tag">07 · 향후 일정</span>
+  <h2>향후 일정</h2>
+  <img class="deco" src="assets/i_person.png" style="height:100px;top:20px">
+  <div style="position:relative;margin-top:34px">
+    <div style="position:absolute;left:131px;top:10px;bottom:10px;width:3px;background:var(--line)"></div>
+    <div class="tl done"><div class="d">~ 11/2</div><div class="dot"></div><div class="t"><b>공통 기반 완료</b><span>인증 · 여행 · 멤버 · 커버 · 장소 검색 · 바구니 · 앱 화면 구조</span></div></div>
+    <div class="tl now"><div class="d">11/3</div><div class="dot"></div><div class="t"><b>중간 발표</b><span>설계 · 구현 현황 공유</span></div></div>
+    <div class="tl"><div class="d">11/4 ~ 11/9</div><div class="dot"></div><div class="t"><b>바구니 → 일정</b><span>정확도순 장소 검색 · 바구니 재검증 · 날짜/순서 배치 화면</span></div></div>
+    <div class="tl"><div class="d">11/10 ~ 11/16</div><div class="dot"></div><div class="t"><b>수집 · 실시간 협업</b><span>공유하기로 링크 받기 → 장소 후보 확인 · SSE 변경 알림 · 재연결</span></div></div>
+    <div class="tl"><div class="d">11/17 ~ 11/23</div><div class="dot"></div><div class="t"><b>AI · 기록</b><span>일정 보조 AI · 방문 위치/사진 기록 · 지도 (무과금 확인 후)</span></div></div>
+    <div class="tl"><div class="d">11/24 ~ 11/30</div><div class="dot"></div><div class="t"><b>안정화</b><span>오류·복구·권한 검증 · 실기기 테스트 · 시연 시나리오</span></div></div>
+    <div class="tl fin"><div class="d">12/1</div><div class="dot"></div><div class="t"><b>최종 발표</b><span>수집 → 공동 일정 → 여행 기록</span></div></div>
+  </div>
+  <style>
+    .tl{display:flex;align-items:center;gap:0;margin-bottom:14px;position:relative}
+    .tl .d{width:118px;text-align:right;font-weight:800;font-size:16px;color:var(--sub);padding-right:6px}
+    .tl .dot{width:18px;height:18px;border-radius:50%;background:#fff;border:3px solid #B9B3B1;margin:0 18px 0 0;flex:none;position:relative;left:0;z-index:1}
+    .tl .t{flex:1;display:flex;align-items:baseline;gap:16px;background:#FAFAFB;border:1.5px solid var(--line);border-radius:12px;padding:12px 20px}
+    .tl .t b{font-size:20px;min-width:190px} .tl .t span{font-size:17.5px;color:var(--sub)}
+    .tl.done .dot{background:var(--ok);border-color:var(--ok)} .tl.done .t{background:var(--okbg);border-color:#CDE6D7}
+    .tl.now .dot{background:var(--m);border-color:var(--m)} .tl.now .t{background:var(--mlight);border-color:var(--m)} .tl.now .t b{color:var(--m)}
+    .tl.fin .dot{border-color:var(--m)} .tl.fin .t{border-color:var(--m)}
+  </style>
+  <div class="foot"><b>STOG</b> 중간 발표 · 13</div>
+</section>
+
+<!-- 14 Q&A -->
+<section class="s"><img class="full" src="assets/draft_qa.png"></section>
+<!-- 15 THANKS -->
+<section class="s"><img class="full" src="assets/draft_thanks.png"></section>
+
+</body>
+</html>
