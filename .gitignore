@@ -14,13 +14,10 @@ local.properties
 .DS_Store
 Thumbs.db
 
-# Local agent state. Only the project wiki is shared.
-# Evidence, logs, screenshots, and generated output stay on each machine.
-.omo/*
-!.omo/wiki/
-.omo/wiki/.obsidian/
+# Local agent state, including the project wiki, stays on each machine.
+# Evidence, logs, screenshots, and generated output are not shared.
+.omo/
 **/.omo/
-!/.omo/
 artifacts/
 generated-images/
 
