@@ -4,7 +4,7 @@
 
 ## 모든 작업의 시작과 인계
 
-작업 시작 전에 다음 순서로 읽는다. 최신 사용자 지시, canonical checklist인 [docs/PLAN.md](docs/PLAN.md), PLAN이 가리키는 현재 TASK, [.omo/wiki/index.md](.omo/wiki/index.md)에서 관련 있는 페이지, 그리고 변경 영역의 domain 문서(`BACKEND.md`, `DATABASE.md`, `API.md`, `ANDROID.md`)다. 긴 문서는 제목을 보고 이번 작업에 필요한 구역만 읽으며, 판단이 서지 않을 때만 전체를 읽는다. 저장소 구조나 절차를 모를 때 `README.md`를, 과거 결정과 증거가 필요할 때 [docs/PLAN_HISTORY.md](docs/PLAN_HISTORY.md)를 읽는다. 위키는 파생 자료이므로 원본 문서와 다르면 원본을 따른다. PLAN의 `[x]`, 상태 용어, evidence link를 먼저 확인하고, 완료된 작업을 다시 만들지 않는다. 현재 TASK가 정한 scope와 exclusions를 지키며, PLAN의 단일 현재 작업 슬롯에 없는 기능이나 provider, policy를 발명하지 않는다.
+작업 시작 전에 다음 순서로 읽는다. 최신 사용자 지시, canonical checklist인 [docs/PLAN.md](docs/PLAN.md), PLAN이 가리키는 현재 TASK, stog-wiki [.omo/stog-wiki/index.md](.omo/stog-wiki/index.md)에서 관련 있는 페이지, 그리고 변경 영역의 domain 문서(`BACKEND.md`, `DATABASE.md`, `API.md`, `ANDROID.md`)다. 긴 문서는 제목을 보고 이번 작업에 필요한 구역만 읽으며, 판단이 서지 않을 때만 전체를 읽는다. 저장소 구조나 절차를 모를 때 `README.md`를, 과거 결정과 증거가 필요할 때 [docs/PLAN_HISTORY.md](docs/PLAN_HISTORY.md)를 읽는다. 위키는 파생 자료이므로 원본 문서와 다르면 원본을 따른다. PLAN의 `[x]`, 상태 용어, evidence link를 먼저 확인하고, 완료된 작업을 다시 만들지 않는다. 현재 TASK가 정한 scope와 exclusions를 지키며, PLAN의 단일 현재 작업 슬롯에 없는 기능이나 provider, policy를 발명하지 않는다.
 
 시작 전에 이전 evidence가 실제 파일과 맞는지 확인한다. `VERIFIED`는 실행 결과가 있는 경우에만 유지하고, 실행하지 않은 명령을 완료로 쓰지 않는다. domain 문서는 각 규칙의 권위 원본이고 PLAN은 상태를, PLAN_HISTORY는 history를 관리하므로, 같은 상세 보고서를 병렬 문서에 복사하지 않는다.
 
@@ -46,7 +46,7 @@
 
 ## 범위·공급자·비용 통제
 
-- 추가 비용은 0원이다. Mapbox, Gemini/STOBEE, routing, Instagram 자동화, social/provider 연결 전 계정 조건과 과금 차단을 검증한다. 무료 운영을 확인할 수 없으면 명시적 오류와 함께 연결하지 않으며 유료 fallback은 없다.
+- 추가 비용은 0원이다. Mapbox, Gemini/STOBEE, routing, Instagram 자동화, social/provider 연결 전 계정 조건과 과금 기준을 확인한다. 배포가 확정되지 않은 개발 단계에서는 과금 기준상 사용 즉시 요금이 생기지 않는 무료 범위(예: 무료 MAU·쿼터)이면 강제 과금 차단이 없어도 연결할 수 있다(2026-11-03 사용자 결정). 사용 즉시 요금이 생기거나 무료 범위를 확인할 수 없으면 명시적 오류와 함께 연결하지 않으며 유료 fallback은 없다. 배포 전에는 과금 상한과 차단을 다시 검토한다.
 - 별도 승인·검증된 운영 작업 없이 public server, worker, DB, callback, hostname, address, port를 노출하지 않는다.
 - Instagram은 공통 기반 다음 첫 외부 링크 연동이다. Instagram feed·개인 보관함·전용 Place DB·개인 login session 복사·접근 제한 우회·OCR/comment/audio 확대·자동 LLM fallback을 만들지 않는다.
 - Redis, Kafka, Elasticsearch, vector DB, microservice, Kubernetes, 공급자 병렬 구현은 제외한다.
