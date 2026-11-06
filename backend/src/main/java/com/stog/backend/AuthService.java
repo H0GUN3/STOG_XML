@@ -177,7 +177,7 @@ final class AuthService {
                 + "WHEN auth_password_attempt.blocked_until>EXCLUDED.updated_at THEN auth_password_attempt.blocked_until "
                 + "WHEN auth_password_attempt.window_started_at<=EXCLUDED.updated_at-INTERVAL '15 minutes' THEN NULL "
                 + "WHEN auth_password_attempt.failure_count+1>=5 THEN EXCLUDED.updated_at+INTERVAL '15 minutes' "
-                + "ELSE NULL END,updated_at=EXCLUDED.updated_at",
+                + "ELSE NULL END,updated_at=GREATEST(auth_password_attempt.updated_at,EXCLUDED.updated_at)",
             username, at(now), at(now));
     }
 
