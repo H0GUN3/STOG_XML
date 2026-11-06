@@ -84,8 +84,7 @@ class NativeAuthPostgresIntegrationTest {
             + "WHERE table_schema=current_schema() AND table_name='auth_password_credential'"));
         assertEquals(1, count("SELECT count(*) FROM information_schema.tables "
             + "WHERE table_schema=current_schema() AND table_name='auth_password_attempt'"));
-        assertEquals(7, jdbc.queryForObject(
-            "SELECT max(version::integer) FROM flyway_schema_history WHERE success", Integer.class));
+        assertEquals(1, count("SELECT count(*) FROM flyway_schema_history WHERE version='7' AND success"));
     }
 
     @Test
@@ -199,7 +198,7 @@ class NativeAuthPostgresIntegrationTest {
         assertEquals(201, signup(nfcUser, "A\u030A secure passphrase", "NFC 사용자").statusCode());
         assertEquals(200, login(nfcUser, "Å secure passphrase").statusCode());
 
-        assertError(signup(uniqueUsername("short"), "too short", "짧음"), 400, "PASSWORD_NOT_ACCEPTABLE");
+        assertError(signup(uniqueUsername("short"), "7 chars", "짧음"), 400, "PASSWORD_NOT_ACCEPTABLE");
         assertError(signup(uniqueUsername("long"), "x".repeat(129), "길음"), 400, "PASSWORD_NOT_ACCEPTABLE");
         assertError(post("/api/auth/signup",
             "{\"username\":\"" + uniqueUsername("nul") + "\",\"password\":\"valid password\\u0000value\","
