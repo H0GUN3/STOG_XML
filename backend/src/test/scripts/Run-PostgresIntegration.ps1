@@ -147,6 +147,7 @@ CREATE ROLE "$role" LOGIN PASSWORD '$password' NOSUPERUSER NOCREATEDB NOCREATERO
 CREATE SCHEMA "$schema" AUTHORIZATION "$role";
 GRANT USAGE, CREATE ON SCHEMA "$schema" TO "$role";
 GRANT CONNECT ON DATABASE "$Db" TO "$role";
+GRANT USAGE ON SCHEMA public TO "$role";
 COMMIT;
 "@
     $provisionFailure = $null
@@ -219,6 +220,7 @@ COMMIT;
             $cleanupSql = @"
 SET statement_timeout='10s'; SET lock_timeout='5s'; SET log_statement='none'; SET log_min_error_statement='panic';
 BEGIN;
+REVOKE USAGE ON SCHEMA public FROM "$role";
 DROP SCHEMA "$schema" CASCADE;
 REVOKE CONNECT ON DATABASE "$Db" FROM "$role";
 DROP ROLE "$role";
