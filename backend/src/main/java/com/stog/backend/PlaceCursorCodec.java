@@ -24,11 +24,13 @@ import org.springframework.stereotype.Component;
 @Component
 final class PlaceCursorCodec {
     static final int MAX_TOKEN_LENGTH = 4096;
-    private static final byte VERSION = 1;
+    static final byte VERSION = 3;
+    static final String KIND = "PLACE_SEARCH_R3C";
+    static final int RANKING_VERSION = 2;
+    static final byte[] AAD = ("STOG_PLACE_CURSOR_V3|" + KIND).getBytes(StandardCharsets.US_ASCII);
     private static final int NONCE_BYTES = 12;
     private static final int TAG_BITS = 128;
     private static final Duration LIFETIME = Duration.ofMinutes(15);
-    private static final byte[] AAD = "STOG_PLACE_CURSOR_V1".getBytes(StandardCharsets.US_ASCII);
 
     private final SecretKey key;
     private final SecureRandom random;
@@ -39,13 +41,13 @@ final class PlaceCursorCodec {
         this.key = key; this.random = random; this.clock = clock;
     }
 
-    String encode(UUID principal, int limit, String query, String region, String category,
-            String lastName, UUID lastPlaceId) {
+    String encode(UUID principal, int limit, String query, String region, String category, Rank last) {
         try {
             ByteArrayOutputStream payload = new ByteArrayOutputStream();
             try (DataOutputStream out = new DataOutputStream(payload)) {
                 Instant issued = clock.instant();
                 out.writeByte(VERSION);
+                writeString(out, KIND);
                 out.writeLong(issued.toEpochMilli());
                 out.writeLong(issued.plus(LIFETIME).toEpochMilli());
                 writeUuid(out, principal);
@@ -53,8 +55,12 @@ final class PlaceCursorCodec {
                 writeString(out, query);
                 writeNullable(out, region);
                 writeNullable(out, category);
-                writeString(out, lastName);
-                writeUuid(out, lastPlaceId);
+                out.writeInt(RANKING_VERSION);
+                out.writeInt(last.matchClass());
+                out.writeInt(Float.floatToRawIntBits(last.score()));
+                out.writeInt(last.categoryRank());
+                writeString(out, last.normalizedName());
+                writeUuid(out, last.placeId());
             }
             byte[] nonce = new byte[NONCE_BYTES]; random.nextBytes(nonce);
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
@@ -87,6 +93,7 @@ final class PlaceCursorCodec {
             try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(
                     cipher.doFinal(java.util.Arrays.copyOfRange(bytes, NONCE_BYTES, bytes.length))))) {
                 if (in.readUnsignedByte() != VERSION) throw invalid();
+                if (!KIND.equals(readString(in, 64))) throw invalid();
                 Instant issued = Instant.ofEpochMilli(in.readLong());
                 Instant expires = Instant.ofEpochMilli(in.readLong());
                 Instant now = clock.instant();
@@ -99,10 +106,18 @@ final class PlaceCursorCodec {
                 String boundCategory = readNullable(in, 400);
                 if (!boundQuery.equals(query) || !java.util.Objects.equals(boundRegion, region)
                         || !java.util.Objects.equals(boundCategory, category)) throw invalid();
+                if (in.readInt() != RANKING_VERSION) throw invalid();
+                int matchClass = in.readInt();
+                int maxClass = query.codePointCount(0, query.length()) >= 3 ? 4 : 2;
+                if (matchClass < 0 || matchClass > maxClass || matchClass == 3 && query.indexOf(' ') < 0) throw invalid();
+                float score = Float.intBitsToFloat(in.readInt());
+                if (!Float.isFinite(score) || score < 0f || score > 1f) throw invalid();
+                int categoryRank = in.readInt();
+                if (categoryRank < 0 || categoryRank > 3) throw invalid();
                 String lastName = readString(in, 800);
                 UUID lastPlace = readUuid(in);
                 requireEnd(in);
-                return new Cursor(limit, lastName, lastPlace);
+                return new Cursor(limit, new Rank(matchClass, score, categoryRank, lastName, lastPlace));
             }
         } catch (PlaceCatalogException exception) {
             throw exception;
@@ -151,5 +166,8 @@ final class PlaceCursorCodec {
         catch (GeneralSecurityException exception) { throw new IllegalStateException("AES-256 unavailable",exception); }
     }
     private static PlaceCatalogException invalid() { return new PlaceCatalogException(400,"INVALID_CURSOR","The cursor is invalid"); }
-    record Cursor(int limit, String lastName, UUID lastPlaceId) {}
+
+    /** Complete continuation tuple: (match_class, match_score real, category_rank, normalized_name, place_id). */
+    record Rank(int matchClass, float score, int categoryRank, String normalizedName, UUID placeId) {}
+    record Cursor(int limit, Rank last) {}
 }
