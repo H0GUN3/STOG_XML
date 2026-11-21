@@ -15,10 +15,12 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.UUID;
 
-/** Source-specific, bounded SEMAS CSV importer for the existing V6 common Place table. */
+/** Source-specific, bounded SEMAS CSV importer for the common Place table (V6 columns plus V9 enrichment). */
 final class SemasPlaceImporter {
     static final String SOURCE_TYPE = "SEMAS_STORE";
     static final int BATCH_SIZE = 500;
@@ -30,13 +32,32 @@ final class SemasPlaceImporter {
         "시군구명","행정동코드","행정동명","법정동코드","법정동명","지번코드","대지구분코드","대지구분명","지번본번지",
         "지번부번지","지번주소","도로명코드","도로명","건물본번지","건물부번지","건물관리번호","건물명","도로명주소",
         "구우편번호","신우편번호","동정보","층정보","호정보","경도","위도");
+    /** Fixed STOG category codes; must match V9 place_stog_category_code. */
+    static final Set<String> STOG_CATEGORIES = Set.of("FOOD","CAFE","BAR","STAY","CULTURE","ACTIVITY","SHOPPING","CONVENIENCE");
+    /** Accepted SEMAS 대분류 codes (I2 음식, G2 소매, R1 예술·스포츠, I1 숙박) and the fallback for any 중분류 not overridden below. */
+    static final Map<String, String> MAJOR_FALLBACK = Map.of("I2","FOOD","G2","SHOPPING","R1","ACTIVITY","I1","STAY");
+    /** 중분류 overrides: I211 주점, I212 비알코올, R102 도서관·사적지, G206 음료, G207 담배, G214 연료 소매. */
+    static final Map<String, String> MIDDLE_OVERRIDE = Map.of("I211","BAR","I212","CAFE","R102","CULTURE","G206","CONVENIENCE","G207","CONVENIENCE","G214","CONVENIENCE");
+    /** 소분류 overrides: I21001 빵/도넛, I21008 아이스크림/빙수, G20404 슈퍼마켓, G20405 편의점. */
+    static final Map<String, String> MINOR_OVERRIDE = Map.of("I21001","CAFE","I21008","CAFE","G20404","CONVENIENCE","G20405","CONVENIENCE");
+    private static final Pattern SNAPSHOT = Pattern.compile("[0-9A-Za-z_-]{1,20}");
 
-    ImportReport importCsv(Connection connection, Reader input, String entryName, int maximumRows) throws ImportFailure {
+    /** Returns the STOG category, or null when the 대분류 is outside the accepted travel scope. */
+    static String stogCategory(String majorCode, String middleCode, String minorCode) {
+        String fallback = majorCode == null ? null : MAJOR_FALLBACK.get(majorCode);
+        if (fallback == null) return null;
+        String minor = minorCode == null ? null : MINOR_OVERRIDE.get(minorCode);
+        if (minor != null) return minor;
+        return middleCode == null ? fallback : MIDDLE_OVERRIDE.getOrDefault(middleCode, fallback);
+    }
+
+    ImportReport importCsv(Connection connection, Reader input, String entryName, String snapshot, int maximumRows) throws ImportFailure {
         if (maximumRows < 0) throw new IllegalArgumentException("maximumRows must be nonnegative");
+        if (snapshot == null || !SNAPSHOT.matcher(snapshot).matches()) throw new IllegalArgumentException("snapshot must be 1..20 safe characters");
         boolean originalAutoCommit;
         try { originalAutoCommit = connection.getAutoCommit(); connection.setAutoCommit(false); }
         catch (SQLException exception) { throw new ImportFailure("DATABASE", 0, exception); }
-        int accepted = 0;
+        int accepted = 0, excluded = 0, recordNumber = 1;
         try {
             createStage(connection);
             CsvReader csv = new CsvReader(input);
@@ -44,38 +65,40 @@ final class SemasPlaceImporter {
             if (header == null) throw new InvalidRow("EMPTY_FILE", 1);
             if (!header.isEmpty() && header.get(0).startsWith("\ufeff")) header.set(0, header.get(0).substring(1));
             if (!HEADER.equals(header)) throw new InvalidRow("INVALID_HEADER", 1);
-            try (PreparedStatement stage = connection.prepareStatement("INSERT INTO semas_place_stage(stage_id,source_key,name,normalized_name,category,normalized_category,region_label,normalized_region_label,address,road_address,latitude,longitude,branch_nonblank,category_code) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")) {
+            try (PreparedStatement stage = connection.prepareStatement("INSERT INTO semas_place_stage(stage_id,source_key,name,normalized_name,category,normalized_category,region_label,normalized_region_label,address,road_address,latitude,longitude,branch_name,source_category_code,stog_category,sido_code,sigungu_code,sigungu_name) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")) {
                 int pending = 0;
                 while (maximumRows == 0 || accepted < maximumRows) {
                     List<String> row = csv.next();
                     if (row == null) break;
-                    int rowNumber = accepted + 2;
-                    Mapped mapped = map(row, rowNumber);
+                    recordNumber++;
+                    Mapped mapped = map(row, recordNumber);
+                    if (mapped == null) { excluded++; continue; }
                     bind(stage, mapped); stage.addBatch(); pending++; accepted++;
                     if (pending == BATCH_SIZE) { stage.executeBatch(); pending = 0; }
                 }
                 if (pending > 0) stage.executeBatch();
             }
             long existing = scalar(connection, "SELECT count(*) FROM semas_place_stage s JOIN place p ON p.source_type='" + SOURCE_TYPE + "' AND p.source_key=s.source_key");
-            long branchRows = scalar(connection, "SELECT count(*) FROM semas_place_stage WHERE branch_nonblank");
-            long categoryCodes = scalar(connection, "SELECT count(DISTINCT category_code) FROM semas_place_stage");
+            long branchRows = scalar(connection, "SELECT count(*) FROM semas_place_stage WHERE branch_name IS NOT NULL");
+            long categoryCodes = scalar(connection, "SELECT count(DISTINCT source_category_code) FROM semas_place_stage");
             long reviewGroups = scalar(connection, "SELECT count(*) FROM (SELECT normalized_name,COALESCE(address,''),COALESCE(road_address,''),latitude,longitude FROM semas_place_stage GROUP BY 1,2,3,4,5 HAVING count(*)>1) d");
             int affected;
-            try (Statement statement = connection.createStatement()) {
-                affected = statement.executeUpdate("INSERT INTO place(id,source_type,source_key,name,normalized_name,category,normalized_category,region_label,normalized_region_label,address,road_address,description,latitude,longitude) SELECT stage_id,'" + SOURCE_TYPE + "',source_key,name,normalized_name,category,normalized_category,region_label,normalized_region_label,address,road_address,NULL,latitude,longitude FROM semas_place_stage ON CONFLICT (source_type,source_key) WHERE source_type IS NOT NULL AND source_key IS NOT NULL DO UPDATE SET name=EXCLUDED.name,normalized_name=EXCLUDED.normalized_name,category=EXCLUDED.category,normalized_category=EXCLUDED.normalized_category,region_label=EXCLUDED.region_label,normalized_region_label=EXCLUDED.normalized_region_label,address=EXCLUDED.address,road_address=EXCLUDED.road_address,description=NULL,latitude=EXCLUDED.latitude,longitude=EXCLUDED.longitude");
+            try (PreparedStatement upsert = connection.prepareStatement("INSERT INTO place(id,source_type,source_key,name,normalized_name,category,normalized_category,region_label,normalized_region_label,address,road_address,description,latitude,longitude,branch_name,source_category_code,stog_category,sido_code,sigungu_code,sigungu_name,source_snapshot) SELECT stage_id,'" + SOURCE_TYPE + "',source_key,name,normalized_name,category,normalized_category,region_label,normalized_region_label,address,road_address,NULL,latitude,longitude,branch_name,source_category_code,stog_category,sido_code,sigungu_code,sigungu_name,? FROM semas_place_stage ON CONFLICT (source_type,source_key) WHERE source_type IS NOT NULL AND source_key IS NOT NULL DO UPDATE SET name=EXCLUDED.name,normalized_name=EXCLUDED.normalized_name,category=EXCLUDED.category,normalized_category=EXCLUDED.normalized_category,region_label=EXCLUDED.region_label,normalized_region_label=EXCLUDED.normalized_region_label,address=EXCLUDED.address,road_address=EXCLUDED.road_address,description=NULL,latitude=EXCLUDED.latitude,longitude=EXCLUDED.longitude,branch_name=EXCLUDED.branch_name,source_category_code=EXCLUDED.source_category_code,stog_category=EXCLUDED.stog_category,sido_code=EXCLUDED.sido_code,sigungu_code=EXCLUDED.sigungu_code,sigungu_name=EXCLUDED.sigungu_name,source_snapshot=EXCLUDED.source_snapshot")) {
+                upsert.setString(1, snapshot);
+                affected = upsert.executeUpdate();
             }
             if (affected != accepted) throw new SQLException("Unexpected upsert count");
             connection.commit();
-            return new ImportReport(entryName, accepted, accepted - existing, existing, branchRows, categoryCodes, reviewGroups);
+            return new ImportReport(entryName, accepted, excluded, accepted - existing, existing, branchRows, categoryCodes, reviewGroups);
         } catch (InvalidRow exception) {
             rollback(connection); throw new ImportFailure(exception.reason, exception.rowNumber, exception);
         } catch (IOException exception) {
-            rollback(connection); throw new ImportFailure("INVALID_CSV", accepted + 2, exception);
+            rollback(connection); throw new ImportFailure("INVALID_CSV", recordNumber + 1, exception);
         } catch (SQLException exception) {
             rollback(connection);
             String reason = "DATABASE";
             if ("23505".equals(exception.getSQLState())) reason = "DUPLICATE_SOURCE_KEY";
-            throw new ImportFailure(reason, accepted + 1, exception);
+            throw new ImportFailure(reason, recordNumber, exception);
         } finally {
             try { connection.setAutoCommit(originalAutoCommit); } catch (SQLException ignored) { }
         }
@@ -83,24 +106,31 @@ final class SemasPlaceImporter {
 
     private static void createStage(Connection connection) throws SQLException {
         try (Statement statement = connection.createStatement()) {
-            statement.execute("CREATE TEMP TABLE semas_place_stage(stage_id uuid NOT NULL,source_key varchar(200) PRIMARY KEY,name varchar(200) NOT NULL,normalized_name varchar(200) NOT NULL,category varchar(100) NOT NULL,normalized_category varchar(100) NOT NULL,region_label varchar(100) NOT NULL,normalized_region_label varchar(100) NOT NULL,address varchar(300),road_address varchar(300),latitude numeric(9,6) NOT NULL,longitude numeric(10,6) NOT NULL,branch_nonblank boolean NOT NULL,category_code varchar(100) NOT NULL) ON COMMIT DROP");
+            statement.execute("CREATE TEMP TABLE semas_place_stage(stage_id uuid NOT NULL,source_key varchar(200) PRIMARY KEY,name varchar(200) NOT NULL,normalized_name varchar(200) NOT NULL,category varchar(100) NOT NULL,normalized_category varchar(100) NOT NULL,region_label varchar(100) NOT NULL,normalized_region_label varchar(100) NOT NULL,address varchar(300),road_address varchar(300),latitude numeric(9,6) NOT NULL,longitude numeric(10,6) NOT NULL,branch_name varchar(200),source_category_code varchar(20) NOT NULL,stog_category varchar(32) NOT NULL,sido_code varchar(10),sigungu_code varchar(10),sigungu_name varchar(100)) ON COMMIT DROP");
         }
     }
 
     private static Mapped map(List<String> row, int rowNumber) throws InvalidRow {
         if (row.size() != HEADER.size()) throw new InvalidRow("INVALID_COLUMN_COUNT", rowNumber);
+        String majorCode = optional(row.get(3), 20, "INVALID_MAJOR_CATEGORY_CODE", rowNumber);
+        String middleCode = optional(row.get(5), 20, "INVALID_MIDDLE_CATEGORY_CODE", rowNumber);
+        String categoryCode = required(row.get(7), 20, "INVALID_CATEGORY_CODE", rowNumber);
+        String stogCategory = stogCategory(majorCode, middleCode, categoryCode);
+        if (stogCategory == null) return null;
         String sourceKey = required(row.get(0), 200, "INVALID_SOURCE_KEY", rowNumber);
         String name = required(row.get(1), 200, "INVALID_NAME", rowNumber);
         String branch = optional(row.get(2), 200, "INVALID_BRANCH", rowNumber);
-        String categoryCode = required(row.get(7), 100, "INVALID_CATEGORY_CODE", rowNumber);
         String category = required(row.get(8), 100, "INVALID_CATEGORY", rowNumber);
         String region = required(row.get(12), 100, "INVALID_REGION", rowNumber);
+        String sidoCode = optional(row.get(11), 10, "INVALID_SIDO_CODE", rowNumber);
+        String sigunguCode = optional(row.get(13), 10, "INVALID_SIGUNGU_CODE", rowNumber);
+        String sigunguName = optional(row.get(14), 100, "INVALID_SIGUNGU_NAME", rowNumber);
         String address = optional(row.get(24), 300, "INVALID_ADDRESS", rowNumber);
         String road = optional(row.get(31), 300, "INVALID_ROAD_ADDRESS", rowNumber);
         BigDecimal longitude = coordinate(row.get(37), -180, 180, "INVALID_LONGITUDE", rowNumber);
         BigDecimal latitude = coordinate(row.get(38), -90, 90, "INVALID_LATITUDE", rowNumber);
         return new Mapped(UUID.randomUUID(), sourceKey, name, searchKey(name), category, searchKey(category), region,
-            searchKey(region), address, road, latitude, longitude, branch != null, categoryCode);
+            searchKey(region), address, road, latitude, longitude, branch, categoryCode, stogCategory, sidoCode, sigunguCode, sigunguName);
     }
 
     private static String required(String raw, int maximum, String reason, int row) throws InvalidRow {
@@ -131,18 +161,18 @@ final class SemasPlaceImporter {
         catch (NumberFormatException exception) { throw new InvalidRow(reason, row); }
     }
     private static void bind(PreparedStatement statement, Mapped row) throws SQLException {
-        statement.setObject(1,row.id);statement.setString(2,row.sourceKey);statement.setString(3,row.name);statement.setString(4,row.normalizedName);statement.setString(5,row.category);statement.setString(6,row.normalizedCategory);statement.setString(7,row.region);statement.setString(8,row.normalizedRegion);statement.setString(9,row.address);statement.setString(10,row.roadAddress);statement.setBigDecimal(11,row.latitude);statement.setBigDecimal(12,row.longitude);statement.setBoolean(13,row.branchNonblank);statement.setString(14,row.categoryCode);
+        statement.setObject(1,row.id);statement.setString(2,row.sourceKey);statement.setString(3,row.name);statement.setString(4,row.normalizedName);statement.setString(5,row.category);statement.setString(6,row.normalizedCategory);statement.setString(7,row.region);statement.setString(8,row.normalizedRegion);statement.setString(9,row.address);statement.setString(10,row.roadAddress);statement.setBigDecimal(11,row.latitude);statement.setBigDecimal(12,row.longitude);statement.setString(13,row.branchName);statement.setString(14,row.categoryCode);statement.setString(15,row.stogCategory);statement.setString(16,row.sidoCode);statement.setString(17,row.sigunguCode);statement.setString(18,row.sigunguName);
     }
     private static long scalar(Connection connection, String sql) throws SQLException { try (Statement statement=connection.createStatement(); ResultSet result=statement.executeQuery(sql)) { result.next(); return result.getLong(1); } }
     private static void rollback(Connection connection) { try { connection.rollback(); } catch (SQLException ignored) { } }
 
-    record ImportReport(String entryName,long rows,long inserted,long updated,long nonblankBranches,long distinctCategoryCodes,long reviewDuplicateGroups) {}
+    record ImportReport(String entryName,long rows,long excluded,long inserted,long updated,long nonblankBranches,long distinctCategoryCodes,long reviewDuplicateGroups) {}
     static final class ImportFailure extends Exception {
         private final String reason; private final int rowNumber;
         ImportFailure(String reason,int rowNumber,Throwable cause){super("SEMAS import failed: "+reason,cause);this.reason=reason;this.rowNumber=rowNumber;}
         String reason(){return reason;} int rowNumber(){return rowNumber;}
     }
-    private record Mapped(UUID id,String sourceKey,String name,String normalizedName,String category,String normalizedCategory,String region,String normalizedRegion,String address,String roadAddress,BigDecimal latitude,BigDecimal longitude,boolean branchNonblank,String categoryCode) {}
+    private record Mapped(UUID id,String sourceKey,String name,String normalizedName,String category,String normalizedCategory,String region,String normalizedRegion,String address,String roadAddress,BigDecimal latitude,BigDecimal longitude,String branchName,String categoryCode,String stogCategory,String sidoCode,String sigunguCode,String sigunguName) {}
     private static final class InvalidRow extends Exception { final String reason; final int rowNumber; InvalidRow(String reason,int rowNumber){this.reason=reason;this.rowNumber=rowNumber;} }
 
     static final class CsvReader {
