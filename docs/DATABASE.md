@@ -123,8 +123,11 @@ ImportJob, provider reference, media, Record, CELL, EXP, schedule proposal, queu
 - Existing `auth_session`/`auth_refresh_token`, Kakao `auth_identity`와
   domain FK는 변경하지 않는다. Account merge/link schema는 없다.
 
-Native auth가 V7을 소유하므로 deferred R3c trigram index는 future V8이다.
+Native auth가 V7을 소유하므로 R3c trigram index는 V8이다. 2026-11-09 `V8__place_name_trigram_search.sql`(partial GIN `public.gin_trgm_ops`, `CREATE EXTENSION` 없음)이 IMPLEMENTED이며 generated test role에서 적용 확인됐다. Test runner는 generated role에 public USAGE를 임시 부여하고 cleanup에서 회수한다(ACL 원복 확인).
 Historical candidate-V7 failure evidence는 변경하지 않는다.
+
+[PLACE-DATA-001](tasks/PLACE-DATA-001.md) 4d의 `V9__place_catalog_enrichment.sql`은 additive로 `place`에 `branch_name`, `source_category_code`, `stog_category`(고정 8개 코드 CHECK), `sido_code`, `sigungu_code`, `sigungu_name`, `source_snapshot`과 위도·경도에서 계산되는 저장 생성 열 `location public.geography(Point,4326)`을 추가한다.
+인덱스는 `location` partial GiST, `stog_category`, `sigungu_code`이며 이미 설치된 `public` PostGIS를 schema-qualified로 쓰고 `CREATE EXTENSION`은 없다. 적용 증거와 `stog_backend_dev` 미적용 상태는 TASK 8절에 둔다.
 
 V7은 generated non-superuser full PostgreSQL gate와 retained
 `stog_backend_dev/stog_app`에서 `LOCAL VERIFIED`다. Retained 적용 전
