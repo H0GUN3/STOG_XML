@@ -117,7 +117,7 @@ R3a는 local missing-image and missing-coordinate states만 렌더링하며 remo
 | CameraX | 승인된 M3 camera 작업에 촬영·local file·권한·metadata·upload·privacy 기준이 있을 때 | camera/session 상세, media 보관 |
 | Room | saved UI state로 해결할 수 없는 영속 local record/offline queue가 승인됐을 때 | schema, encryption, 용량, 보관, 제거 |
 | WorkManager | 영속적이고 지연 가능한 upload/retry가 승인됐을 때 | constraint, backoff, cancellation, uniqueness. 지속 GPS에는 사용 금지 |
-| Mapbox | 계정·무료 조건·강제 무과금 통제가 VERIFIED이고 지도 작업이 승인됐을 때 | token, style, 상한, offline/data 조건 |
+| Mapbox | 계정·무료 조건이 확인되어 개발 사용이 즉시 과금되지 않고(배포 전 과금 통제 재검토, [AGENTS.md](../AGENTS.md) 비용 규칙) 지도 작업이 승인됐을 때 | token, style, 상한, offline/data 조건 |
 | Location foreground service | 기록 작업이 사용자 start/stop, 버전별 권한, notification, cancellation, 실기기 검사를 정했을 때 | 권한 문구, service lifecycle, queue/sample 상한, 중첩/재부팅/종료 |
 
 H3는 server-only다. routing, Gemini/STOBEE, Instagram/social 연동, public endpoint, 위치 권한/service/queue 상세값은 보류하며 bootstrap stub로 존재하는 것처럼 만들지 않는다.
