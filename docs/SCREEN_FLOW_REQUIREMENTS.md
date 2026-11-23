@@ -549,6 +549,7 @@ PLANNED (제품 shell)
 └──────────────────────────────┘
 ```
 
+- **배치:** profile header에서 사용자 이름은 게시물 수 표시 위에 둔다 (2026-11-02 사용자 결정).
 - **주요 행동:** profile image 변경, grid post 열기.
 - **전이:** grid item → 해당 사용자 post 흐름. 나의 지도는 별도 MY map이 아니라 S09의 ON/OFF layer다.
 - **상태:** no posts, profile image upload/change failure, metrics loading.
