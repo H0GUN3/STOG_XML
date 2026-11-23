@@ -12,7 +12,7 @@
 4. 프로젝트 전체 completion/backlog의 단일 원장 [docs/PLAN.md](docs/PLAN.md). 과거 기록은 필요할 때만 [docs/PLAN_HISTORY.md](docs/PLAN_HISTORY.md)를 읽는다.
 5. 현재 TASK, 이어서 변경 영역의 [docs/BACKEND.md](docs/BACKEND.md), [docs/DATABASE.md](docs/DATABASE.md), [docs/API.md](docs/API.md), [docs/ANDROID.md](docs/ANDROID.md)
 
-PLAN은 프로젝트 상태를, PLAN_HISTORY는 이력을 관리한다. `.omo/wiki/`는 설계 이유·오류 원인·검증 근거를 모은 파생 자료다. TASK는 한 변경의 contract, scope, acceptance, evidence를 기록한다. domain 문서는 각 영역의 규칙을 소유한다. 같은 전체 보고서를 여러 문서에 만들지 않는다.
+PLAN은 프로젝트 상태를, PLAN_HISTORY는 이력을 관리한다. stog-wiki(`.omo/stog-wiki/`, 각자 PC에만 있고 커밋하지 않음)는 설계 이유·오류 원인·검증 근거를 모은 파생 자료다. TASK는 한 변경의 contract, scope, acceptance, evidence를 기록한다. domain 문서는 각 영역의 규칙을 소유한다. 같은 전체 보고서를 여러 문서에 만들지 않는다.
 
 활성 운영 문서 원본은 루트 README/AGENTS와 `docs/`다. `reference/STOG_Development_Starter_v0.1/`은 역사적 입력 자료이며 두 번째 활성 지침이 아니다. 그 안의 상대 링크는 과거 패키지 구조를 설명할 수 있다. 구현이 일치하는 것처럼 보이게 하려고 v1.4 DOCX를 수정하지 않는다.
 
