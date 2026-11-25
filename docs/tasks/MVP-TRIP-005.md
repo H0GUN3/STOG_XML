@@ -7,8 +7,8 @@
 | Product increment | R3c, normative name search behavior |
 | Product basis | v1.4 §7.3, accepted R3a/R3b common Place |
 | Contract | APPROVED / DECISION-COMPLETE |
-| Implementation | DEFERRED BY `NATIVE-AUTH-UI-001`; IMPLEMENTATION ABSENT |
-| Verification | BEHAVIORAL RED VERIFIED; GREEN NOT_RUN |
+| Implementation | IMPLEMENTED 2026-11-09 (service, cursor V2, V8, tests) |
+| Verification | BEHAVIORAL RED VERIFIED; focused 11/11 PASS; full gate 152/152 PASS (2026-11-12, after native-auth fixes); acceptance 7 NOT_RUN |
 | Dependency | Existing PostgreSQL `pg_trgm 1.6` installed in `public` |
 | Excluded | Android DTO/UI changes, Elasticsearch, PostGIS creation, maps/providers, retained catalog mutation |
 
@@ -43,6 +43,16 @@ Sort is exact:
 `match_class ASC, match_score DESC, normalized_name ASC, place_id ASC`.
 
 The continuation key is the complete last tuple `(match_class int32, match_score float32 raw bits, normalized_name, place_id)`. Keyset comparison follows the same directions and typed binds; no offset pagination is used. Requested limit+1 remains the one bounded page query.
+
+### 3a. Ranking V2 amendment (2026-11-26)
+
+For real SEMAS data (PLACE-DATA-001) ranking changes, routes and response DTO unchanged:
+
+- Classes are now `0` exact, `1` prefix, `2` infix, `3` multi-token, `4` similarity-only. Single-token queries never produce class `3`, so their order is unchanged.
+- Multi-token: a normalized query with 2-3 tokens of 2+ code points (1-code-point tokens ignored; more than 3 keeps old behavior). Each token is a region (prefix of a `sigungu_name` or `region_label`, resolved to `sigungu_code` set), else a category (`place.category` equal to the token, otherwise containing it; also admits names containing the token), else a name (`normalized_name LIKE %token%`). Rows meeting every token are class `3`. The class is enabled only if a region token or a 3+ code point name token gives an index (`place_sigungu_code_idx` or trigram GIN). Region/category names are loaded once per process on first search and refreshed only by restart.
+- Tie-break after `match_score DESC`: `category_rank ASC` (FOOD/CAFE 0, BAR/STAY/CULTURE/ACTIVITY 1, SHOPPING 2, CONVENIENCE/NULL 3), then `normalized_name, place_id`.
+- Cursor becomes version `3` (AAD `STOG_PLACE_CURSOR_V3|PLACE_SEARCH_R3C`, ranking version `2`) and adds `category_rank int32` to the tuple. V2 cursors return `400 INVALID_CURSOR`.
+- Evidence: full gate `place-search-v3` 158/158 PASS (2026-11-26, run with process-local `JAVA_TOOL_OPTIONS=-XX:TieredStopAtLevel=1` after a host-memory crash); dev EXPLAIN times in PLACE-DATA-001 §8. No V10.
 
 ## 4. Cursor semantic version
 
