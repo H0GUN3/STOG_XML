@@ -1,5 +1,7 @@
 # STOG 프로젝트 기준 체크리스트와 작업 원장
 
+> 새 세션은 먼저 [HANDOFF.md](HANDOFF.md)(최근 인계 요약, 커밋 안 된 변경, 결정 대기, 다음 작업 순서)를 읽는다.
+
 갱신일: 2026-11-02. 이 문서는 프로젝트 전체의 현재 상태, 완료·미완료 체크리스트, blocker, 다음 작업 슬롯을 관리하는 단일 원장이다. 과거 결정, 완료 슬롯, 작업 이력은 [PLAN_HISTORY.md](PLAN_HISTORY.md)에 있다. v1.4와 최신 사용자 결정을 기준으로 하며, 실제 증거가 없는 완료 표시는 하지 않는다.
 
 현재 `NATIVE-AUTH-UI-001` monochrome amendment 및 Pretendard typography follow-up은 build/install 및 signed-out auth 관찰까지 수행했다. signed-in 화면은 미검증이다. 버전, 라이선스와 상세 증거는 해당 TASK를 따른다.
@@ -62,7 +64,7 @@ No migration, reset, new dependency, redesign or broader product scope.
 - [x] `MVP-TRIP-004 R3b`, `IMPLEMENTED / LOCAL VERIFIED`: official SEMAS `15083033` snapshot `20260630`의 source-specific streaming importer를 existing V6 common Place에 구현했다. Entry-atomic <=500 batches, stable source UUID upsert, Unicode/search normalization, WGS84 six-decimal HALF_UP, branch/category-code aggregate report, invalid/duplicate rollback과 retry를 검증했다. Official 제주 25-row subset은 first/repeat `25|25|25`, authenticated HTTP exact ID를 통과했고 full PostgreSQL gate는 122/122+bootJar, cleanup `0|0`이다. Reflective ClassNotFound failure는 implementation-absence/scaffold check이며 preimplementation behavioral import RED는 `NOT_VERIFIED`다. Retained catalog는 변경하지 않았다. [정본 TASK](tasks/MVP-TRIP-004.md), [evidence](../.omo/artifacts/mvp-trip-004/handoff.md)
 - [x] `NATIVE-AUTH-UI-001` native baseline, `COMPLETED / ACTUAL UI PASS`: backend review fixes focused 26/26, full 145/145+bootJar와 corrected loopback runtime, Pixel native signup/Home/create/detail/My Trips/logout/relogin persistence evidence를 보존한다. Final navigation fix는 assembleDebug만 수행했고 dark matrix는 NOT_RUN이다. [TASK](tasks/NATIVE-AUTH-UI-001.md), [review evidence](../.omo/artifacts/native-auth-ui-20261102/review-implementation.md)
 - [x] `NATIVE-AUTH-UI-001` scoped core-flow/layout repair, `IMPLEMENTATION COMPLETE / BOUNDED UI PASS`: Back crash와 search guidance clipping 수정 후 assembleDebug + lintDebug PASS. Home/My Trips/trip detail/empty basket/empty cover/Back와 search-empty를 관찰했다. `cafe` 결과가 없어 Place detail/basket-save는 이번 pass `NOT_VERIFIED`; fake/import data는 추가하지 않았다. [Evidence](../.omo/artifacts/native-auth-ui-20261102/android/ui-repair-evidence.md). QA credential rotation/revoke는 사용자 허가 pending이며 전체 제품 완료를 뜻하지 않는다.
-- [ ] `MVP-TRIP-005 R3c`, `DEFERRED / CONTRACT APPROVED / DB PREREQUISITE LOCAL VERIFIED / BEHAVIORAL RED VERIFIED / IMPLEMENTATION ABSENT / GREEN NOT_RUN`: exact -> prefix -> infix -> similarity(0.30) ranked search와 V2 rank cursor 계약은 고정됐다. [DB-CONNECTIVITY-SETUP-001](tasks/DB-CONNECTIVITY-SETUP-001.md)에서 retained dev backup, contract-qualified `stog_backend_dev.public` pg_trgm 1.6, exact app-role USAGE, Flyway V1-V6, loopback 401와 generated test-role temporary grant/revoke/GIN capability를 local 검증했다. Historical candidate V7/search/cursor/tests는 production tree에 없고, native auth가 V7을 소유하므로 R3c migration은 future V8이다. Full GREEN/대표 sample plan은 `NOT_RUN`이다. [정본 TASK](tasks/MVP-TRIP-005.md), [DB setup evidence](../.omo/artifacts/db-connectivity-20261102/setup-verification.md)
+- [ ] `MVP-TRIP-005 R3c`, `IMPLEMENTED / FOCUSED VERIFIED 11/11 / FULL GATE VERIFIED 152/152 (2026-11-12) / SAMPLE+EXPLAIN NOT_RUN` (2026-11-09): ranked service, cursor V2, V8 partial GIN이 구현됐다. 이하 기존 기록: exact -> prefix -> infix -> similarity(0.30) ranked search와 V2 rank cursor 계약은 고정됐다. [DB-CONNECTIVITY-SETUP-001](tasks/DB-CONNECTIVITY-SETUP-001.md)에서 retained dev backup, contract-qualified `stog_backend_dev.public` pg_trgm 1.6, exact app-role USAGE, Flyway V1-V6, loopback 401와 generated test-role temporary grant/revoke/GIN capability를 local 검증했다. Historical candidate V7/search/cursor/tests는 production tree에 없고, native auth가 V7을 소유하므로 R3c migration은 future V8이다. Full GREEN/대표 sample plan은 `NOT_RUN`이다. [정본 TASK](tasks/MVP-TRIP-005.md), [DB setup evidence](../.omo/artifacts/db-connectivity-20261102/setup-verification.md)
 - [ ] real SSE transport와 구독·재연결, `NOT_IMPLEMENTED / NOT_RUN`: commit 후 callback 경계는 확인됐지만 transport와 full REST synchronization은 미구현이다.
 
 ### M2, Instagram
@@ -96,9 +98,13 @@ No migration, reset, new dependency, redesign or broader product scope.
 
 **현재 상태: BASELINE COMPLETED / REPAIR IMPLEMENTATION COMPLETE / BOUNDED UI PASS.** [최종 evidence](../.omo/artifacts/native-auth-ui-20261102/android/ui-repair-evidence.md)에 최종 build/lint, visible flow와 screenshots가 있다. Place detail/basket-save는 이번 pass NOT_VERIFIED이며 credential rotation/revoke는 사용자 허가 pending이다. 전체 제품, Instagram 구현, Mapbox 연결이나 R3c 착수를 포함하지 않는다.
 
-### 단일 다음 제안 (PROPOSED / DEFERRED): MVP-TRIP-005 R3c pg_trgm ranked search
+### 현재 단일 작업 (2026-11-21 사용자 착수 지시): PLACE-DATA-001 장소 데이터 평가와 설계 후 적재
 
-**상태: DEFERRED / CONTRACT APPROVED / DB PREREQUISITE LOCAL VERIFIED / BEHAVIORAL RED VERIFIED / IMPLEMENTATION ABSENT / GREEN NOT_RUN.** [MVP-TRIP-005](tasks/MVP-TRIP-005.md)의 ranking/cursor 계약과 기존 evidence는 바꾸지 않는다. Native auth가 V7을 소유하므로 R3c additive index는 future V8이다.
+**상태: SEMAS 20260930 적재 LOCAL VERIFIED (2026-11-21).** V9 + PostGIS, 백엔드 155/155, 개발 DB 1,663,282건, R3c 실데이터 EXPLAIN 10~103ms. 다음은 TourAPI 관광지·이미지 적재. [TASK](tasks/PLACE-DATA-001.md)
+
+### 대기 중 (위 작업의 적재 뒤 재개): MVP-TRIP-005 R3c pg_trgm ranked search
+
+**상태: IMPLEMENTED / FULL GATE 155/155 (2026-11-21) / ACCEPTANCE 7 실데이터 EXPLAIN VERIFIED (PLACE-DATA-001 §8).** 남은 것: 대표 SEMAS sample+EXPLAIN, `Run-SemasImportVerification.ps1`의 public USAGE 확인. Evidence: `.omo/artifacts/mvp-trip-005/r3c-focused/`, `r3c-full/`. 이하 기존 기록: [MVP-TRIP-005](tasks/MVP-TRIP-005.md)의 ranking/cursor 계약과 기존 evidence는 바꾸지 않는다. Native auth가 V7을 소유하므로 R3c additive index는 future V8이다.
 
 ## 문서 역할
 
