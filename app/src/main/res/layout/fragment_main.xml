@@ -213,21 +213,33 @@
             android:background="?attr/colorOutlineVariant"
             android:importantForAccessibility="no" />
 
-        <com.google.android.material.bottomnavigation.BottomNavigationView
-            android:id="@+id/product_navigation"
-            style="@style/Widget.STOG.BottomNavigation"
+        <!-- Only the camera occupies the transparent strip above the bar. -->
+        <FrameLayout
+            android:id="@+id/camera_tab_host"
             android:layout_width="match_parent"
-            android:layout_height="@dimen/nav_min_height"
-            app:itemHorizontalTranslationEnabled="false"
-            app:itemPaddingTop="@dimen/space_medium"
-            app:itemPaddingBottom="@dimen/space_medium"
-            app:activeIndicatorLabelPadding="@dimen/ashell_tab_gap"
-            app:measureBottomPaddingFromLabelBaseline="false"
-            app:itemIconTint="@color/ashell_tab_tint"
-            app:itemTextColor="@color/ashell_tab_tint"
-            app:itemTextAppearanceActiveBoldEnabled="false"
-            app:itemTextAppearanceActive="@style/ashell_tab_selected"
-            app:itemTextAppearanceInactive="@style/ashell_tab"
-            app:menu="@menu/menu_product_navigation" />
+            android:layout_height="@dimen/camera_tab_art_height"
+            android:layout_marginTop="@dimen/camera_tab_overlap_margin"
+            android:importantForAccessibility="no"
+            android:clipChildren="false">
+            <com.google.android.material.bottomnavigation.BottomNavigationView
+                android:id="@+id/product_navigation"
+                style="@style/Widget.STOG.BottomNavigation"
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/nav_min_height"
+                android:layout_gravity="bottom"
+                android:clipChildren="false"
+                android:clipToPadding="false"
+                app:itemHorizontalTranslationEnabled="false"
+                app:itemPaddingTop="@dimen/space_medium"
+                app:itemPaddingBottom="@dimen/space_medium"
+                app:activeIndicatorLabelPadding="@dimen/ashell_tab_gap"
+                app:measureBottomPaddingFromLabelBaseline="false"
+                app:itemIconTint="@color/ashell_tab_tint"
+                app:itemTextColor="@color/ashell_tab_tint"
+                app:itemTextAppearanceActiveBoldEnabled="false"
+                app:itemTextAppearanceActive="@style/ashell_tab_selected"
+                app:itemTextAppearanceInactive="@style/ashell_tab"
+                app:menu="@menu/menu_product_navigation" />
+        </FrameLayout>
     </LinearLayout>
 </FrameLayout>

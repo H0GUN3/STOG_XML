@@ -2,10 +2,14 @@ package com.stog.app;
 
 import android.content.res.ColorStateList;
 import android.graphics.Color;
+import android.graphics.Rect;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.view.Gravity;
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
+import android.view.TouchDelegate;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
@@ -89,7 +93,23 @@ public final class MainFragment extends Fragment {
             return true;
         });
         View cameraTab = binding.productNavigation.findViewById(R.id.record_camera_fab);
+        ((ViewGroup) cameraTab.getParent()).setClipChildren(false);
+        cameraTab.setBackgroundResource(R.drawable.ashell_camera_focus);
+        cameraTab.setForegroundGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         cameraTab.setForeground(requireContext().getDrawable(R.drawable.ashell_camera_tab));
+        binding.cameraTabHost.addOnLayoutChangeListener((host, l, t, r, b, ol, ot, or, ob) -> {
+            Rect hit = new Rect();
+            cameraTab.getDrawingRect(hit);
+            binding.cameraTabHost.offsetDescendantRectToMyCoords(cameraTab, hit);
+            int width = Math.min(hit.width(), getResources().getDimensionPixelSize(R.dimen.camera_tab_face_width));
+            int left = hit.centerX() - width / 2;
+            hit.set(left, 0, left + width, hit.bottom);
+            host.setTouchDelegate(new TouchDelegate(hit, cameraTab) {
+                @Override public boolean onTouchEvent(@NonNull MotionEvent event) {
+                    return cameraTab.isEnabled() && super.onTouchEvent(event);
+                }
+            });
+        });
         // The root reserves system bars once; Material must not add a second bottom inset.
         ViewCompat.setOnApplyWindowInsetsListener(binding.productNavigation, (nav, insets) -> insets);
         ViewCompat.setOnApplyWindowInsetsListener(view, (root, insets) -> {
