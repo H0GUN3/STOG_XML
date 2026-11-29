@@ -170,10 +170,9 @@
     <string name="place_detail_not_found">이 장소 정보를 찾을 수 없습니다.</string>
     <string name="place_detail_error">장소 정보를 불러오지 못했습니다.</string>
     <string name="place_image_missing">대표 이미지가 없습니다.</string>
-    <string name="place_road_address_missing">도로명 주소 정보 없음</string>
-    <string name="place_description_missing">설명 정보 없음</string>
     <string name="place_coordinates_missing">좌표 정보 없음</string>
-    <string name="place_detail_meta">카테고리: %1$s\n지역: %2$s\n주소: %3$s\n도로명 주소: %4$s</string>
+    <string name="place_detail_meta">카테고리: %1$s\n지역: %2$s\n주소: %3$s</string>
+    <string name="place_detail_road">도로명 주소: %1$s</string>
     <string name="place_save_action">바구니에 저장</string>
     <string name="place_save_needs_trip">바구니 저장은 여행 상세의 장소 찾기에서 할 수 있어요.</string>
     <string name="place_save_saving">바구니에 저장하고 있습니다.</string>

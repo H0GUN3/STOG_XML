@@ -113,13 +113,13 @@ public final class TripDetailFragment extends Fragment {
     private void renderCollaboration(TripViewModel.CollaborationState state) { binding.tripDetailCollaborationStatus.setText(switch (state.kind()) { case LOADING -> getString(R.string.trip_collaboration_loading); case RETRYABLE_ERROR -> getString(R.string.trip_collaboration_retryable); case VERSION_CONFLICT -> getString(R.string.trip_collaboration_conflict); case DATE_RANGE_CONFLICT -> getString(R.string.trip_collaboration_date_conflict); case ADMIN_REQUIRED -> getString(R.string.trip_collaboration_forbidden); case LAST_ADMIN_REQUIRED -> getString(R.string.trip_collaboration_last_admin); case INVITATION_UNUSABLE -> getString(R.string.trip_collaboration_invite_unusable); default -> ""; }); String inviteUri = model.consumePendingShareUri(); if (inviteUri != null) { startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, inviteUri), getString(R.string.trip_share_chooser))); model.invitationShared(); } }
     private void confirm(int title, Runnable action) { new MaterialAlertDialogBuilder(requireContext()).setTitle(title).setMessage(R.string.trip_confirm_body).setNegativeButton(R.string.trip_confirm_cancel, null).setPositiveButton(R.string.trip_confirm_continue, (dialog, which) -> action.run()).show(); }
     private void renderBasketMap(List<AuthApiClient.BasketItem> items) {
-        List<Point> points = new ArrayList<>();
-        for (AuthApiClient.BasketItem item : items) if (item.latitude() != null && item.longitude() != null) points.add(Point.fromLngLat(item.longitude(), item.latitude()));
-        if (points.isEmpty()) { binding.tripBasketMap.setVisibility(View.GONE); return; }
+        List<StogMap.MapPlace> places = new ArrayList<>();
+        for (AuthApiClient.BasketItem item : items) if (item.latitude() != null && item.longitude() != null) places.add(new StogMap.MapPlace(item.placeId(), item.placeName(), Point.fromLngLat(item.longitude(), item.latitude())));
+        if (places.isEmpty()) { binding.tripBasketMap.setVisibility(View.GONE); return; }
         if (basketMap == null) basketMap = StogMap.attach(binding.tripBasketMap);
         if (basketMap == null) { binding.tripBasketMap.setVisibility(View.GONE); return; }
         binding.tripBasketMap.setVisibility(View.VISIBLE);
-        StogMap.showPoints(basketMap, points);
+        StogMap.showPlaces(basketMap, places, placeId -> { model.selectPlace(placeId); open(new PlaceDetailFragment()); });
     }
     private void open(Fragment fragment) { requireParentFragment().getChildFragmentManager().beginTransaction().replace(R.id.trip_product_container, fragment).addToBackStack(null).commit(); }
     @Override public void onDestroyView() { binding.tripBasketMap.removeAllViews(); basketMap = null; invalidateAndClearDisplayedCover(); selectionGeneration++; binding.tripDetailRetry.setOnClickListener(null); binding.tripAddPlace.setOnClickListener(null); binding.tripDetailEdit.setOnClickListener(null); binding.tripDetailMembers.setOnClickListener(null); binding.tripDetailShare.setOnClickListener(null); binding.tripDetailStopShare.setOnClickListener(null); binding.tripDetailLeave.setOnClickListener(null); binding.tripDetailDelete.setOnClickListener(null); binding.tripCoverSelect.setOnClickListener(null); binding.tripCoverUpload.setOnClickListener(null); binding.tripCoverRemove.setOnClickListener(null); binding = null; super.onDestroyView(); }

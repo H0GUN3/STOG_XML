@@ -17,7 +17,6 @@ import com.stog.app.auth.AuthApiClient;
 import com.stog.app.databinding.FragmentPlaceDetailBinding;
 
 import java.util.List;
-import java.util.Locale;
 
 public final class PlaceDetailFragment extends Fragment {
     private FragmentPlaceDetailBinding binding;
@@ -38,16 +37,18 @@ public final class PlaceDetailFragment extends Fragment {
         String imageUrl = state.place() == null ? null : state.place().imageUrl();
         PlaceImageLoader.bind(binding.placeDetailImage, imageUrl, 1024); binding.placeImagePlaceholder.setVisibility(imageUrl == null ? View.VISIBLE : View.GONE);
         if (state.place() == null) { binding.placeDetailName.setText(switch (state.kind()) { case LOADING -> R.string.place_detail_loading; case NOT_FOUND -> R.string.place_detail_not_found; case AUTH_ENDED -> R.string.place_search_auth_ended; default -> R.string.place_detail_error; }); binding.placeDetailMeta.setText(""); binding.placeDetailDescription.setText(""); binding.placeCoordinateStatus.setText(""); binding.placeDetailMap.setVisibility(View.GONE); return; }
-        AuthApiClient.Place place = state.place(); String category = fallback(place.category(), R.string.place_category_missing); String region = fallback(place.regionLabel(), R.string.place_region_missing); String address = fallback(place.address(), R.string.place_address_missing); String road = fallback(place.roadAddress(), R.string.place_road_address_missing);
-        binding.placeDetailName.setText(place.name()); binding.placeDetailMeta.setText(getString(R.string.place_detail_meta, category, region, address, road)); binding.placeDetailDescription.setText(fallback(place.description(), R.string.place_description_missing));
-        binding.placeCoordinateStatus.setText(place.latitude() == null ? R.string.place_coordinates_missing : 0); if (place.latitude() != null) binding.placeCoordinateStatus.setText(String.format(Locale.ROOT, "%.6f, %.6f", place.latitude(), place.longitude())); renderMap(place); updateSaveEnabled();
+        AuthApiClient.Place place = state.place(); String category = fallback(place.category(), R.string.place_category_missing); String region = fallback(place.regionLabel(), R.string.place_region_missing); String address = fallback(place.address(), R.string.place_address_missing);
+        binding.placeDetailName.setText(place.name()); String meta = getString(R.string.place_detail_meta, category, region, address); if (place.roadAddress() != null) meta += "\n" + getString(R.string.place_detail_road, place.roadAddress()); binding.placeDetailMeta.setText(meta);
+        binding.placeDetailDescription.setVisibility(place.description() == null ? View.GONE : View.VISIBLE); binding.placeDetailDescription.setText(place.description() == null ? "" : place.description());
+        boolean located = place.latitude() != null && place.longitude() != null;
+        binding.placeCoordinateStatus.setVisibility(located ? View.GONE : View.VISIBLE); if (!located) binding.placeCoordinateStatus.setText(R.string.place_coordinates_missing); renderMap(place); updateSaveEnabled();
     }
     private void renderMap(AuthApiClient.Place place) {
         if (place.latitude() == null || place.longitude() == null) { binding.placeDetailMap.setVisibility(View.GONE); return; }
         if (map == null) map = StogMap.attach(binding.placeDetailMap);
         if (map == null) { binding.placeDetailMap.setVisibility(View.GONE); return; }
         binding.placeDetailMap.setVisibility(View.VISIBLE);
-        StogMap.showPoints(map, List.of(Point.fromLngLat(place.longitude(), place.latitude())));
+        StogMap.showPlaces(map, List.of(new StogMap.MapPlace(place.placeId(), place.name(), Point.fromLngLat(place.longitude(), place.latitude()))), null);
     }
     private String fallback(String value, int resource) { return value == null ? getString(resource) : value; }
     private void renderSave(TripViewModel.PlaceSaveState state) {
