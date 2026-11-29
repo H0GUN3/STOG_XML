@@ -1,0 +1,52 @@
+package com.stog.backend;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/** SOCIAL-001 in-app notification list, unread count and mark-all-read. No push delivery. */
+@RestController
+final class NotificationController {
+    private final NotificationService notifications;
+
+    NotificationController(NotificationService notifications) { this.notifications = notifications; }
+
+    @GetMapping("/api/notifications")
+    ResponseEntity<PageResponse> list(@RequestParam(required = false) String cursor, @RequestParam(required = false) Integer limit, Authentication authentication) {
+        NotificationService.Page page = notifications.list(ProfileController.principal(authentication), cursor, PostController.limit(limit));
+        return PostController.json(new PageResponse(page.notifications().stream().map(NotificationController::item).toList(), page.nextCursor(),
+            page.unreadCount()));
+    }
+
+    @GetMapping("/api/notifications/unread-count")
+    ResponseEntity<UnreadResponse> unread(Authentication authentication) {
+        return PostController.json(new UnreadResponse(notifications.unreadCount(ProfileController.principal(authentication))));
+    }
+
+    @PostMapping("/api/notifications/read")
+    ResponseEntity<UnreadResponse> read(Authentication authentication) {
+        notifications.markAllRead(ProfileController.principal(authentication));
+        return PostController.json(new UnreadResponse(0));
+    }
+
+    private static ItemResponse item(NotificationService.Item n) {
+        return new ItemResponse(n.notificationId(), n.type(), ProfileController.user(n.actor()), n.postId(), n.tripId(), n.tripName(), n.commentPreview(),
+            n.createdAt(), n.read());
+    }
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record ItemResponse(@JsonProperty("notification_id") UUID notificationId, String type, ProfileController.UserRefResponse actor,
+        @JsonProperty("post_id") UUID postId, @JsonProperty("trip_id") UUID tripId, @JsonProperty("trip_name") String tripName,
+        @JsonProperty("comment_preview") String commentPreview, @JsonProperty("created_at") Instant createdAt, boolean read) {}
+    record PageResponse(List<ItemResponse> notifications, @JsonProperty("next_cursor") String nextCursor, @JsonProperty("unread_count") long unreadCount) {}
+    record UnreadResponse(@JsonProperty("unread_count") long unreadCount) {}
+}

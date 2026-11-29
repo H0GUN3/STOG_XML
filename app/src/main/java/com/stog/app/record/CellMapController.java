@@ -1,0 +1,116 @@
+package com.stog.app.record;
+
+import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import androidx.annotation.Nullable;
+import androidx.fragment.app.Fragment;
+
+import com.google.android.material.bottomsheet.BottomSheetDialog;
+import com.mapbox.geojson.Point;
+import com.mapbox.maps.MapView;
+import com.stog.app.R;
+import com.stog.app.databinding.ItemCellRecordBinding;
+import com.stog.app.databinding.SheetCellRecordsBinding;
+import com.stog.app.trip.StogMap;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * My CELL map shared by Home and the Map tab: hexagons, hexagon-filling latest photos and the per-cell record sheet.
+ * It holds views of one fragment view lifecycle only; the owner calls {@link #release()} from onDestroyView.
+ */
+public final class CellMapController {
+    private static final double KOREA_SOUTH = 33.0, KOREA_WEST = 124.5, KOREA_NORTH = 38.7, KOREA_EAST = 131.0;
+    private static final int MAX_MAP_PHOTOS = 30;
+
+    private final Fragment owner;
+    private final RecordViewModel records;
+    private final int bottomInsetPx;
+    private FrameLayout container;
+    private View empty;
+    private MapView map;
+    private BottomSheetDialog sheet;
+    private int photoGeneration;
+
+    public CellMapController(Fragment owner, RecordViewModel records, FrameLayout container, View empty, int bottomInsetPx) {
+        this.owner = owner;
+        this.records = records;
+        this.container = container;
+        this.empty = empty;
+        this.bottomInsetPx = bottomInsetPx;
+        records.cells().observe(owner.getViewLifecycleOwner(), this::render);
+        records.cellRecords().observe(owner.getViewLifecycleOwner(), this::renderSheet);
+        records.loadCells(KOREA_SOUTH, KOREA_WEST, KOREA_NORTH, KOREA_EAST);
+    }
+
+    private void render(List<RecordViewModel.Cell> cells) {
+        if (container == null) return;
+        empty.setVisibility(cells.isEmpty() ? View.VISIBLE : View.GONE);
+        if (map == null) {
+            map = StogMap.attach(container);
+            if (map != null && bottomInsetPx > 0) StogMap.insetOrnaments(map, bottomInsetPx);
+        }
+        if (map == null) { container.setVisibility(View.GONE); return; }
+        if (cells.isEmpty()) { StogMap.center(map, 36.3, 127.8, 5.5); return; }
+        List<StogMap.CellShape> shapes = new ArrayList<>();
+        List<Point> centres = new ArrayList<>();
+        for (RecordViewModel.Cell cell : cells) {
+            shapes.add(new StogMap.CellShape(cell.cellId(), cell.ring()));
+            centres.add(StogMap.centroid(cell.ring()));
+        }
+        StogMap.showCells(map, shapes, records::openCell);
+        StogMap.fit(map, centres);
+        StogMap.clearCellPhotos(map);
+        int generation = ++photoGeneration;
+        for (int index = 0; index < cells.size() && index < MAX_MAP_PHOTOS; index++) {
+            RecordViewModel.Cell cell = cells.get(index);
+            if (cell.latestRecordId() == null) continue;
+            records.api().recordImage(cell.latestRecordId(), true, result -> {
+                if (map == null || generation != photoGeneration || result.bitmap() == null) return;
+                StogMap.showCellPhoto(map, cell.cellId(), cell.ring(), result.bitmap());
+            });
+        }
+    }
+
+    private void renderSheet(@Nullable RecordViewModel.CellRecords cell) {
+        if (container == null) return;
+        if (cell == null) { if (sheet != null) sheet.dismiss(); return; }
+        if (sheet == null) {
+            sheet = new BottomSheetDialog(owner.requireContext());
+            sheet.setContentView(SheetCellRecordsBinding.inflate(owner.getLayoutInflater()).getRoot());
+            sheet.setOnDismissListener(ignored -> { sheet = null; records.closeCell(); });
+            sheet.show();
+        }
+        LinearLayout entries = sheet.findViewById(R.id.cell_sheet_entries);
+        TextView status = sheet.findViewById(R.id.cell_sheet_status);
+        if (entries == null || status == null) return;
+        entries.removeAllViews();
+        if (cell.entries() == null) { status.setText(R.string.record_locating); return; }
+        status.setText(cell.entries().isEmpty() ? owner.getString(R.string.record_cell_visit_only) : "");
+        for (RecordViewModel.Entry entry : cell.entries()) {
+            ItemCellRecordBinding row = ItemCellRecordBinding.inflate(owner.getLayoutInflater(), entries, false);
+            row.cellRecordMemo.setText(entry.memo() == null ? "" : entry.memo());
+            row.cellRecordMeta.setText(owner.getString(entry.isPublic() ? R.string.record_cell_public : R.string.record_cell_private) + " · " + localTime(entry.capturedAt()));
+            records.api().recordImage(entry.recordId(), true, result -> { if (result.bitmap() != null) row.cellRecordPhoto.setImageBitmap(result.bitmap()); });
+            entries.addView(row.getRoot());
+        }
+    }
+
+    private static String localTime(String instant) {
+        try { return java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").format(java.time.Instant.parse(instant).atZone(java.time.ZoneId.systemDefault())); }
+        catch (java.time.format.DateTimeParseException invalid) { return ""; }
+    }
+
+    public void release() {
+        photoGeneration++;
+        if (sheet != null) { sheet.setOnDismissListener(null); sheet.dismiss(); sheet = null; }
+        if (container != null) container.removeAllViews();
+        map = null;
+        container = null;
+        empty = null;
+    }
+}

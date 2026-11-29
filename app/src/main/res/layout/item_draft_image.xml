@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="@dimen/draft_image_size"
+    android:layout_height="@dimen/draft_image_size"
+    android:layout_marginEnd="@dimen/space_small">
+    <ImageView
+        android:id="@+id/draft_image"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="centerCrop" />
+    <ImageButton
+        android:id="@+id/draft_remove"
+        android:layout_width="@dimen/control_min_height"
+        android:layout_height="@dimen/control_min_height"
+        android:layout_gravity="top|end"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/post_remove_image"
+        android:src="@drawable/ic_close_24" />
+</FrameLayout>

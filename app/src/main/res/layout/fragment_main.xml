@@ -181,23 +181,36 @@
         </com.google.android.material.appbar.MaterialToolbar>
 
         <FrameLayout
-            android:id="@+id/trip_product_container"
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_weight="1" />
+            android:layout_weight="1">
 
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="@dimen/divider_thickness"
-            android:background="?attr/colorOutlineVariant"
-            android:importantForAccessibility="no" />
+            <FrameLayout
+                android:id="@+id/trip_product_container"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:paddingBottom="@dimen/floating_nav_clearance" />
 
-        <com.google.android.material.bottomnavigation.BottomNavigationView
-            android:id="@+id/product_navigation"
-            style="@style/Widget.STOG.BottomNavigation"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            app:menu="@menu/menu_product_navigation" />
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom"
+                android:layout_marginHorizontal="@dimen/floating_nav_margin"
+                android:layout_marginBottom="@dimen/floating_nav_margin_bottom"
+                app:cardBackgroundColor="?attr/colorSurface"
+                app:cardCornerRadius="@dimen/floating_nav_radius"
+                app:cardElevation="@dimen/floating_nav_elevation"
+                app:strokeColor="?attr/colorOutlineVariant"
+                app:strokeWidth="@dimen/divider_thickness">
+
+                <com.google.android.material.bottomnavigation.BottomNavigationView
+                    android:id="@+id/product_navigation"
+                    style="@style/Widget.STOG.BottomNavigation"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:menu="@menu/menu_product_navigation" />
+            </com.google.android.material.card.MaterialCardView>
+        </FrameLayout>
     </LinearLayout>
     <com.google.android.material.floatingactionbutton.FloatingActionButton
         android:id="@+id/record_camera_fab"

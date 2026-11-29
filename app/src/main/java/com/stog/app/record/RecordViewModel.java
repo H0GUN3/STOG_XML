@@ -24,7 +24,8 @@ import java.util.UUID;
 public final class RecordViewModel extends AndroidViewModel {
     public record Draft(File photo, double latitude, double longitude, Double accuracyM, String capturedAt) {}
     public enum SaveKind { IDLE, SAVING, SAVED, TOO_COARSE, FAILED, AUTH_ENDED }
-    public record SaveState(SaveKind kind, boolean newCell, long cellCount) {}
+    public record SaveState(SaveKind kind, boolean newCell, long cellCount, boolean posted) {}
+    private final MutableLiveData<Long> regionCount = new MutableLiveData<>(null);
     public record Cell(String cellId, List<Point> ring, String latestRecordId, long recordCount) {}
     public record Entry(String recordId, String memo, boolean isPublic, String capturedAt) {}
     public record CellRecords(String cellId, List<Entry> entries) {}
@@ -34,7 +35,7 @@ public final class RecordViewModel extends AndroidViewModel {
     private final AuthApiClient api;
     private final RecordSessionStore store;
     private final MutableLiveData<Long> cellCount = new MutableLiveData<>(null);
-    private final MutableLiveData<SaveState> save = new MutableLiveData<>(new SaveState(SaveKind.IDLE, false, 0));
+    private final MutableLiveData<SaveState> save = new MutableLiveData<>(new SaveState(SaveKind.IDLE, false, 0, false));
     private final MutableLiveData<List<Cell>> cells = new MutableLiveData<>(List.of());
     private final MutableLiveData<CellRecords> cellRecords = new MutableLiveData<>(null);
     private final MutableLiveData<SessionState> session = new MutableLiveData<>(new SessionState(SessionKind.UNKNOWN, null, null));
@@ -48,6 +49,7 @@ public final class RecordViewModel extends AndroidViewModel {
     }
 
     public LiveData<Long> cellCount() { return cellCount; }
+    public LiveData<Long> regionCount() { return regionCount; }
     public LiveData<SaveState> save() { return save; }
     public LiveData<List<Cell>> cells() { return cells; }
     public LiveData<CellRecords> cellRecords() { return cellRecords; }
@@ -57,16 +59,17 @@ public final class RecordViewModel extends AndroidViewModel {
 
     public void loadSummary() {
         api.json("GET", "/api/records/summary", null, result -> {
-            if (result.outcome() == AuthApiClient.JsonOutcome.SUCCESS) cellCount.setValue(result.body().optLong("cell_count"));
+            if (result.outcome() == AuthApiClient.JsonOutcome.SUCCESS) { cellCount.setValue(result.body().optLong("cell_count")); regionCount.setValue(result.body().optLong("region_count")); }
         });
     }
 
     public void captured(Draft next) {
         if (draft != null && draft.photo() != null && !draft.photo().equals(next.photo())) draft.photo().delete();
-        draft = next; saveRequestId = UUID.randomUUID().toString(); save.setValue(new SaveState(SaveKind.IDLE, false, 0));
+        draft = next; saveRequestId = UUID.randomUUID().toString(); save.setValue(new SaveState(SaveKind.IDLE, false, 0, false));
     }
 
-    public void saveDraft(String memo, boolean isPublic, String tripId) {
+    /** Saves the draft record; a public record can also become a single-photo "daily" discover post once it is stored. */
+    public void saveDraft(String memo, boolean isPublic, String tripId, boolean shareToDiscover) {
         if (draft == null || save.getValue() != null && save.getValue().kind() == SaveKind.SAVING) return;
         JSONObject record;
         try {
@@ -75,21 +78,33 @@ public final class RecordViewModel extends AndroidViewModel {
             if (draft.accuracyM() != null) record.put("accuracy_m", draft.accuracyM());
             if (memo != null && !memo.isBlank()) record.put("memo", memo.strip());
             if (tripId != null) record.put("trip_id", tripId);
-        } catch (JSONException exception) { save.setValue(new SaveState(SaveKind.FAILED, false, 0)); return; }
-        save.setValue(new SaveState(SaveKind.SAVING, false, 0));
+        } catch (JSONException exception) { save.setValue(new SaveState(SaveKind.FAILED, false, 0, false)); return; }
+        save.setValue(new SaveState(SaveKind.SAVING, false, 0, false));
         api.uploadRecord(draft.photo(), "image/jpeg", record, result -> {
             switch (result.outcome()) {
                 case SUCCESS -> {
                     long count = result.body().optLong("cell_count");
                     if (draft != null) { draft.photo().delete(); draft = null; }
                     cellCount.setValue(count);
-                    save.setValue(new SaveState(SaveKind.SAVED, result.body().optBoolean("cell_activated"), count));
+                    boolean newCell = result.body().optBoolean("cell_activated");
+                    String recordId = result.body().optString("record_id", null);
+                    if (!isPublic || !shareToDiscover || recordId == null) { save.setValue(new SaveState(SaveKind.SAVED, newCell, count, false)); return; }
+                    shareDaily(recordId, memo, posted -> save.setValue(new SaveState(SaveKind.SAVED, newCell, count, posted)));
                 }
-                case AUTH_ENDED -> save.setValue(new SaveState(SaveKind.AUTH_ENDED, false, 0));
-                case REJECTED -> save.setValue(new SaveState("LOCATION_TOO_COARSE".equals(result.errorCode()) ? SaveKind.TOO_COARSE : SaveKind.FAILED, false, 0));
-                default -> save.setValue(new SaveState(SaveKind.FAILED, false, 0));
+                case AUTH_ENDED -> save.setValue(new SaveState(SaveKind.AUTH_ENDED, false, 0, false));
+                case REJECTED -> save.setValue(new SaveState("LOCATION_TOO_COARSE".equals(result.errorCode()) ? SaveKind.TOO_COARSE : SaveKind.FAILED, false, 0, false));
+                default -> save.setValue(new SaveState(SaveKind.FAILED, false, 0, false));
             }
         });
+    }
+
+    private void shareDaily(String recordId, String caption, java.util.function.Consumer<Boolean> done) {
+        JSONObject post;
+        try {
+            post = new JSONObject().put("request_id", UUID.randomUUID().toString()).put("kind", "DAILY")
+                .put("caption", caption == null ? "" : caption.strip()).put("record_ids", new JSONArray().put(recordId));
+        } catch (JSONException invalid) { done.accept(false); return; }
+        api.upload("POST", "/api/posts", List.of(), "images", "post", post, result -> done.accept(result.outcome() == AuthApiClient.JsonOutcome.SUCCESS));
     }
 
     public void loadCells(double south, double west, double north, double east) {

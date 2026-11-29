@@ -15,38 +15,69 @@ import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.bottomsheet.BottomSheetDialog;
-import com.google.android.material.snackbar.Snackbar;
+import com.stog.app.auth.AuthApiClient;
 import com.stog.app.databinding.FragmentAccountBinding;
 import com.stog.app.databinding.SheetAccountMoreBinding;
-import com.stog.app.trip.TripViewModel;
+import com.stog.app.social.Social;
+import com.stog.app.social.SocialViewModel;
 
-/** Profile header above a three-column post grid. The name and logout are real; bio, follow counts and posts are sample content. */
+import java.util.List;
+
+/** A user's profile (mine when no user id is given): avatar, name, bio, counts and a three-column grid of their posts. */
 public final class AccountFragment extends Fragment {
     private static final int COLUMNS = 3;
+    private static final String USER = "user";
     private FragmentAccountBinding binding;
+    private SocialViewModel social;
     @Nullable private BottomSheetDialog moreSheet;
+    @Nullable private String gridFeed;
+
+    static AccountFragment forUser(String userId) {
+        AccountFragment fragment = new AccountFragment();
+        Bundle arguments = new Bundle();
+        arguments.putString(USER, userId);
+        fragment.setArguments(arguments);
+        return fragment;
+    }
+
+    private String profileKey() {
+        String user = getArguments() == null ? null : getArguments().getString(USER);
+        return user == null ? SocialViewModel.ME : user;
+    }
+
+    boolean isMine() { return SocialViewModel.ME.equals(profileKey()); }
 
     @Override public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle state) {
         binding = FragmentAccountBinding.inflate(inflater, container, false);
+        return binding.getRoot();
+    }
+
+    @Override public void onViewCreated(@NonNull View view, @Nullable Bundle state) {
+        super.onViewCreated(view, state);
+        social = new ViewModelProvider(requireActivity()).get(SocialViewModel.class);
         GridLayoutManager layout = new GridLayoutManager(requireContext(), COLUMNS);
         layout.setSpanSizeLookup(new GridLayoutManager.SpanSizeLookup() {
             @Override public int getSpanSize(int position) { return position == 0 ? COLUMNS : 1; }
         });
         binding.accountContent.setLayoutManager(layout);
-        ProfileAdapter adapter = new ProfileAdapter();
+        ProfileAdapter adapter = new ProfileAdapter(social.api(), post -> {
+            if (gridFeed != null) ((MainFragment) requireParentFragment()).openPostList(gridFeed, post.postId());
+        });
         binding.accountContent.setAdapter(adapter);
-        return binding.getRoot();
-    }
-
-    @Override public void onViewCreated(@NonNull View view, @Nullable Bundle state) {
-        TripViewModel model = new ViewModelProvider(requireParentFragment()).get(TripViewModel.class);
-        ProfileAdapter adapter = (ProfileAdapter) binding.accountContent.getAdapter();
-        model.displayName().observe(getViewLifecycleOwner(), adapter::setDisplayName);
-        model.loadDisplayName();
-        model.list().observe(getViewLifecycleOwner(), list -> adapter.setTripCount(
-                list.kind() == TripViewModel.ListKind.CONTENT ? list.trips().size() : 0));
-        TripViewModel.ListState list = model.list().getValue();
-        if (list == null || list.kind() == TripViewModel.ListKind.IDLE) model.loadTrips();
+        binding.accountContent.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override public void onScrolled(@NonNull RecyclerView list, int dx, int dy) {
+                if (dy > 0 && gridFeed != null && layout.findLastVisibleItemPosition() >= adapter.getItemCount() - COLUMNS) social.loadFeed(gridFeed, true);
+            }
+        });
+        social.profile(profileKey()).observe(getViewLifecycleOwner(), profileState -> {
+            adapter.setProfile(profileState.profile());
+            if (profileState.profile() != null && gridFeed == null) {
+                gridFeed = SocialViewModel.userFeed(profileState.profile().userId());
+                social.feed(gridFeed).observe(getViewLifecycleOwner(), feed -> adapter.setPosts(feed.posts()));
+                social.loadFeed(gridFeed, false);
+            }
+        });
+        social.reloadProfile(profileKey());
     }
 
     void showMoreSheet() {
@@ -55,7 +86,7 @@ public final class AccountFragment extends Fragment {
         dialog.setContentView(sheet.getRoot());
         sheet.sheetEditProfile.setOnClickListener(ignored -> {
             dialog.dismiss();
-            Snackbar.make(binding.getRoot(), R.string.feature_coming_soon, Snackbar.LENGTH_SHORT).show();
+            ((MainFragment) requireParentFragment()).openProfileEdit();
         });
         sheet.sheetLogout.setOnClickListener(ignored -> {
             dialog.dismiss();
@@ -73,23 +104,23 @@ public final class AccountFragment extends Fragment {
         super.onDestroyView();
     }
 
+    private interface GridTap { void open(Social.Post post); }
+
     private static final class ProfileAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         private static final int HEADER = 0;
         private static final int PHOTO = 1;
-        @Nullable private String displayName;
-        private int tripCount;
+        private final AuthApiClient api;
+        private final GridTap tap;
+        @Nullable private Social.Profile profile;
+        private List<Social.Post> posts = List.of();
 
-        void setTripCount(int value) {
-            tripCount = value;
-            notifyItemChanged(0);
-        }
+        ProfileAdapter(AuthApiClient api, GridTap tap) { this.api = api; this.tap = tap; }
 
-        void setDisplayName(@Nullable String value) {
-            displayName = value;
-            notifyItemChanged(0);
-        }
+        void setProfile(@Nullable Social.Profile value) { profile = value; notifyItemChanged(0); }
+        void setPosts(List<Social.Post> value) { posts = value; notifyDataSetChanged(); }
 
         @Override public int getItemViewType(int position) { return position == 0 ? HEADER : PHOTO; }
+        @Override public int getItemCount() { return posts.size() + 1; }
 
         @NonNull @Override public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int type) {
             LayoutInflater inflater = LayoutInflater.from(parent.getContext());
@@ -101,25 +132,34 @@ public final class AccountFragment extends Fragment {
         @Override public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
             View view = holder.itemView;
             if (position == 0) {
-                ((TextView) view.findViewById(R.id.profile_name)).setText(displayName);
-                ((TextView) view.findViewById(R.id.profile_post_count)).setText(String.valueOf(SamplePosts.ALL.length));
-                bindStat(view.findViewById(R.id.profile_stat_trips), R.drawable.ic_trips_24, R.string.home_stat_trips, tripCount);
-                bindStat(view.findViewById(R.id.profile_stat_cells), R.drawable.ic_cell_24, R.string.home_stat_cells, 0);
-                bindStat(view.findViewById(R.id.profile_stat_regions), R.drawable.ic_place_24, R.string.home_stat_regions, 0);
+                Social.Profile shown = profile;
+                ((TextView) view.findViewById(R.id.profile_name)).setText(shown == null ? "" : shown.displayName());
+                TextView bio = view.findViewById(R.id.profile_bio);
+                bio.setText(shown == null ? "" : shown.bio());
+                bio.setVisibility(shown == null || shown.bio().isEmpty() ? View.GONE : View.VISIBLE);
+                ((TextView) view.findViewById(R.id.profile_post_count)).setText(String.valueOf(shown == null ? 0 : shown.postCount()));
+                ((TextView) view.findViewById(R.id.profile_region_count)).setText(String.valueOf(shown == null ? 0 : shown.regionCount()));
+                bindStat(view.findViewById(R.id.profile_stat_trips), R.drawable.ic_trips_24, R.string.home_stat_trips, shown == null ? 0 : shown.tripCount());
+                bindStat(view.findViewById(R.id.profile_stat_cells), R.drawable.ic_cell_24, R.string.home_stat_cells, shown == null ? 0 : shown.cellCount());
+                bindStat(view.findViewById(R.id.profile_stat_likes), R.drawable.ic_favorite_border_24, R.string.profile_likes, shown == null ? 0 : shown.likeCount());
+                if (shown != null) PostAdapter.bindAvatar(api, view.findViewById(R.id.profile_avatar), new Social.User(shown.userId(), shown.displayName(), shown.hasProfileImage()));
                 return;
             }
-            int[] post = SamplePosts.ALL[position - 1];
+            Social.Post post = posts.get(position - 1);
             ImageView photo = (ImageView) view;
-            photo.setImageResource(post[0]);
-            photo.setContentDescription(view.getContext().getString(post[2]));
+            photo.setTag(R.id.avatar_user, post.postId());
+            photo.setImageDrawable(null);
+            photo.setContentDescription(view.getContext().getString(R.string.post_image_description, post.author().displayName()));
+            photo.setOnClickListener(ignored -> tap.open(post));
+            if (!post.photos().isEmpty()) api.postPhoto(post.postId(), post.photos().get(0).index(), true, result -> {
+                if (result.bitmap() != null && post.postId().equals(photo.getTag(R.id.avatar_user))) photo.setImageBitmap(result.bitmap());
+            });
         }
 
-        @Override public int getItemCount() { return SamplePosts.ALL.length + 1; }
-
-        private static void bindStat(View stat, int icon, int label, int value) {
+        private static void bindStat(View stat, int icon, int label, long value) {
             ((ImageView) stat.findViewById(R.id.home_stat_icon)).setImageResource(icon);
             ((TextView) stat.findViewById(R.id.home_stat_label)).setText(label);
-            ((TextView) stat.findViewById(R.id.home_stat_value)).setText(stat.getContext().getString(R.string.home_stat_count, value));
+            ((TextView) stat.findViewById(R.id.home_stat_value)).setText(stat.getContext().getString(R.string.home_stat_count, (int) value));
         }
     }
 }

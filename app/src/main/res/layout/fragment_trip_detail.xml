@@ -9,7 +9,7 @@
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:paddingHorizontal="@dimen/screen_padding_horizontal"
-        android:paddingBottom="@dimen/screen_padding_vertical">
+        android:paddingBottom="@dimen/camera_fab_clearance">
         <com.google.android.material.progressindicator.LinearProgressIndicator
             android:id="@+id/trip_detail_progress"
             android:layout_width="match_parent"

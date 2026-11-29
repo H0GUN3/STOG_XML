@@ -9,13 +9,27 @@ import android.widget.FrameLayout;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 
+import com.mapbox.geojson.Feature;
+import com.mapbox.geojson.FeatureCollection;
 import com.mapbox.geojson.Point;
 import com.mapbox.maps.CameraOptions;
 import com.mapbox.maps.MapView;
 import com.mapbox.maps.MapboxMap;
+import com.mapbox.maps.QueriedRenderedFeature;
+import com.mapbox.maps.RenderedQueryGeometry;
+import com.mapbox.maps.RenderedQueryOptions;
 import com.mapbox.maps.Style;
 import com.mapbox.maps.extension.localization.StyleInterfaceExtensionKt;
+import com.mapbox.maps.extension.style.expressions.generated.Expression;
+import com.mapbox.maps.extension.style.layers.LayerUtils;
+import com.mapbox.maps.extension.style.layers.generated.RasterLayer;
+import com.mapbox.maps.extension.style.layers.generated.SymbolLayer;
+import com.mapbox.maps.extension.style.layers.properties.generated.LineJoin;
 import com.mapbox.maps.extension.style.layers.properties.generated.TextAnchor;
+import com.mapbox.maps.extension.style.sources.ImageSourceExtKt;
+import com.mapbox.maps.extension.style.sources.SourceUtils;
+import com.mapbox.maps.extension.style.sources.generated.GeoJsonSource;
+import com.mapbox.maps.extension.style.sources.generated.ImageSource;
 import com.mapbox.maps.plugin.annotation.AnnotationConfig;
 import com.mapbox.maps.plugin.annotation.AnnotationPlugin;
 import com.mapbox.maps.plugin.annotation.AnnotationsUtils;
@@ -33,9 +47,13 @@ import com.mapbox.maps.plugin.annotation.generated.PolylineAnnotationOptions;
 import com.mapbox.maps.plugin.annotation.generated.PolygonAnnotationManager;
 import com.mapbox.maps.plugin.annotation.generated.PolygonAnnotationManagerKt;
 import com.mapbox.maps.plugin.annotation.generated.PolygonAnnotationOptions;
+import com.mapbox.maps.plugin.attribution.AttributionUtils;
+import com.mapbox.maps.plugin.gestures.GesturesUtils;
+import com.mapbox.maps.plugin.logo.LogoUtils;
 import com.mapbox.maps.plugin.scalebar.ScaleBarUtils;
 import com.stog.app.R;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -45,6 +63,15 @@ import java.util.Map;
 public final class StogMap {
     private static final double PLACE_ZOOM = 14.0;
     private static final double TILE_SIZE = 512.0;
+    private static final String CELL_OUTLINE_LAYER = "stog-cell-outline", CELL_PHOTO_PREFIX = "stog-cell-photo-";
+    private static final String CELL_BADGE_SOURCE = "stog-cell-badges", CELL_BADGE_LAYER = "stog-cell-badge", CELL_CLUSTER_LAYER = "stog-cell-cluster";
+    private static final String CELL_BADGE_IMAGE_PREFIX = "stog-cell-badge-", CELL_CLUSTER_IMAGE = "stog-cell-cluster-badge";
+    private static final String CELL_ID = "cell_id", BADGE_IMAGE = "badge", POINT_COUNT = "point_count";
+    /** Below this zoom a res-10 hexagon is a few pixels wide, so fixed-size badges stand in for it; from here the real hexagons take over. */
+    private static final double CELL_BADGE_MAX_ZOOM = 14.0;
+    /** Badges closer than this many screen pixels merge into one counted badge; clustering stops one level before real hexagons appear. */
+    private static final long CELL_CLUSTER_RADIUS = 36L, CELL_CLUSTER_MAX_ZOOM = 13L;
+    private static final int CELL_PHOTO_WIDTH_PX = 256;
 
     record MapPlace(String placeId, String name, Point point) {}
     interface PlaceTap { void open(String placeId); }
@@ -108,7 +135,11 @@ public final class StogMap {
         fit(map, places.stream().map(MapPlace::point).toList());
     }
 
-    /** My CELLs as filled hexagons; tapping a hexagon reports its cell id. Annotation managers are kept per map so a redraw replaces them. */
+    /**
+     * My CELLs as filled hexagons; tapping a hexagon reports its cell id. Annotation managers are kept per map so a redraw replaces them.
+     * A res-10 hexagon vanishes at city zoom, so below {@link #CELL_BADGE_MAX_ZOOM} each cell is also a fixed-screen-size hexagon badge,
+     * and nearby badges merge into one badge showing their count. The outline layer has a fixed id so cell photos can be placed under it.
+     */
     public static void showCells(MapView map, List<CellShape> shapes, CellTap tap) {
         mapboxMap(map).getStyle(style -> {
             AnnotationPlugin annotations = AnnotationsUtils.getAnnotations(map);
@@ -116,49 +147,189 @@ public final class StogMap {
             PolygonAnnotationManager polygons = PolygonAnnotationManagerKt.createPolygonAnnotationManager(annotations, new AnnotationConfig());
             map.setTag(R.id.map_cell_manager, polygons);
             if (map.getTag(R.id.map_cell_outline) instanceof PolylineAnnotationManager previousOutline) annotations.removeAnnotationManager(previousOutline);
-            PolylineAnnotationManager outlines = PolylineAnnotationManagerKt.createPolylineAnnotationManager(annotations, new AnnotationConfig());
+            PolylineAnnotationManager outlines = PolylineAnnotationManagerKt.createPolylineAnnotationManager(annotations, new AnnotationConfig(null, CELL_OUTLINE_LAYER, CELL_OUTLINE_LAYER));
             map.setTag(R.id.map_cell_outline, outlines);
-            int fill = ContextCompat.getColor(map.getContext(), R.color.map_cell_fill), line = ContextCompat.getColor(map.getContext(), R.color.map_marker);
+            int dotStroke = ContextCompat.getColor(map.getContext(), R.color.map_marker_stroke);
+            List<Feature> badges = new ArrayList<>();
+            int fill = ContextCompat.getColor(map.getContext(), R.color.map_cell_fill), line = ContextCompat.getColor(map.getContext(), R.color.map_cell_line);
             Map<String, String> cellByShape = new HashMap<>();
             for (CellShape shape : shapes) {
-                PolygonAnnotation polygon = polygons.create(new PolygonAnnotationOptions().withPoints(List.of(shape.ring())).withFillColor(fill).withFillOpacity(0.45).withFillOutlineColor(line));
+                PolygonAnnotation polygon = polygons.create(new PolygonAnnotationOptions().withPoints(List.of(shape.ring())).withFillColor(fill).withFillOpacity(0.3).withFillOutlineColor(line));
                 cellByShape.put(polygon.getId(), shape.cellId());
-                outlines.create(new PolylineAnnotationOptions().withPoints(shape.ring()).withLineColor(line).withLineWidth(2.5));
+                // A light halo under the brand line keeps the edge readable on both photos and map tiles; round joins soften the corners.
+                outlines.create(new PolylineAnnotationOptions().withPoints(shape.ring()).withLineColor(dotStroke).withLineWidth(6.0)
+                    .withLineJoin(LineJoin.ROUND).withLineOpacity(0.9).withLineSortKey(0.0));
+                outlines.create(new PolylineAnnotationOptions().withPoints(shape.ring()).withLineColor(line).withLineWidth(3.0)
+                    .withLineJoin(LineJoin.ROUND).withLineSortKey(1.0));
+                Feature badge = Feature.fromGeometry(centroid(shape.ring()));
+                badge.addStringProperty(CELL_ID, shape.cellId());
+                badge.addStringProperty(BADGE_IMAGE, CELL_BADGE_IMAGE_PREFIX + shape.cellId());
+                badges.add(badge);
+                style.addImage(CELL_BADGE_IMAGE_PREFIX + shape.cellId(), cellBadge(map.getContext(), null, null));
             }
             polygons.addClickListener(polygon -> { String id = cellByShape.get(polygon.getId()); if (id != null) tap.open(id); return id != null; });
+            showBadges(map, style, FeatureCollection.fromFeatures(badges));
+            map.setTag(R.id.map_cell_tap, tap);
+            listenBadgeTaps(map);
         });
     }
 
-    /** Adds one latest-photo thumbnail at a cell centre; managers are kept per map so a redraw replaces them. */
-    public static void showCellPhoto(MapView map, Point center, android.graphics.Bitmap photo) {
-        mapboxMap(map).getStyle(style -> {
-            AnnotationPlugin annotations = AnnotationsUtils.getAnnotations(map);
-            PointAnnotationManager photos;
-            if (map.getTag(R.id.map_photo_manager) instanceof PointAnnotationManager existing) photos = existing;
-            else { photos = PointAnnotationManagerKt.createPointAnnotationManager(annotations, new AnnotationConfig()); map.setTag(R.id.map_photo_manager, photos); }
-            photos.create(new PointAnnotationOptions().withPoint(center).withIconImage(roundIcon(photo, ContextCompat.getColor(map.getContext(), R.color.map_marker_stroke))));
+    private static void showBadges(MapView map, Style style, FeatureCollection badges) {
+        for (String layer : List.of(CELL_CLUSTER_LAYER, CELL_BADGE_LAYER)) if (style.styleLayerExists(layer)) style.removeStyleLayer(layer);
+        if (style.styleSourceExists(CELL_BADGE_SOURCE)) style.removeStyleSource(CELL_BADGE_SOURCE);
+        SourceUtils.addSource(style, new GeoJsonSource.Builder(CELL_BADGE_SOURCE).featureCollection(badges)
+            .cluster(true).clusterRadius(CELL_CLUSTER_RADIUS).clusterMaxZoom(CELL_CLUSTER_MAX_ZOOM).build());
+        style.addImage(CELL_CLUSTER_IMAGE, cellBadge(map.getContext(), null, ContextCompat.getColor(map.getContext(), R.color.map_cell_line)));
+        LayerUtils.addLayer(style, new SymbolLayer(CELL_BADGE_LAYER, CELL_BADGE_SOURCE).filter(Expression.not(Expression.has(POINT_COUNT)))
+            .iconImage(Expression.get(BADGE_IMAGE)).iconAllowOverlap(true).iconIgnorePlacement(true).maxZoom(CELL_BADGE_MAX_ZOOM));
+        LayerUtils.addLayer(style, new SymbolLayer(CELL_CLUSTER_LAYER, CELL_BADGE_SOURCE).filter(Expression.has(POINT_COUNT))
+            .iconImage(CELL_CLUSTER_IMAGE).iconAllowOverlap(true).iconIgnorePlacement(true)
+            .textField(Expression.get("point_count_abbreviated")).textSize(12.0).textAllowOverlap(true).textIgnorePlacement(true)
+            .textColor(ContextCompat.getColor(map.getContext(), R.color.map_marker_stroke)).maxZoom(CELL_BADGE_MAX_ZOOM));
+    }
+
+    /** One click listener per map: a single badge opens its cell, a counted badge zooms in two levels around it. */
+    private static void listenBadgeTaps(MapView map) {
+        if (map.getTag(R.id.map_cell_badge_click) != null) return;
+        map.setTag(R.id.map_cell_badge_click, Boolean.TRUE);
+        GesturesUtils.getGestures(map).addOnMapClickListener(point -> {
+            MapboxMap mapbox = mapboxMap(map);
+            mapbox.queryRenderedFeatures(new RenderedQueryGeometry(mapbox.pixelForCoordinate(point)),
+                new RenderedQueryOptions(List.of(CELL_BADGE_LAYER, CELL_CLUSTER_LAYER), null), result -> map.post(() -> {
+                    List<QueriedRenderedFeature> hits = result.getValue();
+                    if (hits == null || hits.isEmpty()) return;
+                    Feature feature = hits.get(0).getQueriedFeature().getFeature();
+                    if (feature.hasProperty(POINT_COUNT) && feature.geometry() instanceof Point centre) {
+                        mapbox.setCamera(new CameraOptions.Builder().center(centre).zoom(mapbox.getCameraState().getZoom() + 2).build());
+                    } else if (feature.hasProperty(CELL_ID) && map.getTag(R.id.map_cell_tap) instanceof CellTap tap) {
+                        tap.open(feature.getStringProperty(CELL_ID));
+                    }
+                }));
+            return false;
         });
     }
 
-    /** Circular ARGB_8888 badge with a light ring so the photo sits inside the hexagon instead of covering it. */
-    private static android.graphics.Bitmap roundIcon(android.graphics.Bitmap photo, int ringColor) {
-        int size = Math.min(photo.getWidth(), photo.getHeight());
+    /**
+     * Fixed-size pointy-top hexagon badge: a light rim, a dark ring, then the photo (or a light face when there is none).
+     * A non-null face colour paints a solid face instead, used for counted badges.
+     */
+    private static android.graphics.Bitmap cellBadge(Context context, @Nullable android.graphics.Bitmap photo, @Nullable Integer face) {
+        float density = context.getResources().getDisplayMetrics().density;
+        int size = context.getResources().getDimensionPixelSize(R.dimen.cell_badge_size);
         android.graphics.Bitmap output = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888);
         android.graphics.Canvas canvas = new android.graphics.Canvas(output);
-        android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        float radius = size / 2f, ring = Math.max(2f, size / 14f);
-        paint.setColor(ringColor);
-        canvas.drawCircle(radius, radius, radius, paint);
-        paint.setShader(new android.graphics.BitmapShader(photo, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP));
-        android.graphics.Matrix shift = new android.graphics.Matrix();
-        shift.setTranslate(-(photo.getWidth() - size) / 2f, -(photo.getHeight() - size) / 2f);
-        paint.getShader().setLocalMatrix(shift);
-        canvas.drawCircle(radius, radius, radius - ring, paint);
+        android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG | android.graphics.Paint.FILTER_BITMAP_FLAG);
+        float centre = size / 2f, radius = size / 2f;
+        int light = ContextCompat.getColor(context, R.color.map_marker_stroke), dark = ContextCompat.getColor(context, R.color.map_cell_line);
+        paint.setColor(light);
+        canvas.drawPath(hexagon(centre, radius), paint);
+        paint.setColor(dark);
+        canvas.drawPath(hexagon(centre, radius - 2 * density), paint);
+        android.graphics.Path inner = hexagon(centre, radius - 4 * density);
+        if (face != null) { paint.setColor(face); canvas.drawPath(inner, paint); return output; }
+        if (photo == null) { paint.setColor(light); canvas.drawPath(inner, paint); return output; }
+        float scale = Math.max(size / (float) photo.getWidth(), size / (float) photo.getHeight());
+        android.graphics.Matrix cover = new android.graphics.Matrix();
+        cover.setScale(scale, scale);
+        cover.postTranslate((size - photo.getWidth() * scale) / 2f, (size - photo.getHeight() * scale) / 2f);
+        android.graphics.BitmapShader shader = new android.graphics.BitmapShader(photo, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP);
+        shader.setLocalMatrix(cover);
+        paint.setShader(shader);
+        canvas.drawPath(inner, paint);
         return output;
     }
 
+    private static android.graphics.Path hexagon(float centre, float radius) {
+        android.graphics.Path path = new android.graphics.Path();
+        for (int corner = 0; corner < 6; corner++) {
+            double angle = Math.toRadians(60 * corner - 90);
+            float x = centre + (float) (radius * Math.cos(angle)), y = centre + (float) (radius * Math.sin(angle));
+            if (corner == 0) path.moveTo(x, y); else path.lineTo(x, y);
+        }
+        path.close();
+        return path;
+    }
+
+    /**
+     * Fills one cell's hexagon with its latest photo. The photo is clipped to the hexagon in a bitmap that spans the ring's bounding box and
+     * is placed as a georeferenced image, so it scales with the map and stays inside the outline at every zoom.
+     */
+    public static void showCellPhoto(MapView map, String cellId, List<Point> ring, android.graphics.Bitmap photo) {
+        mapboxMap(map).getStyle(style -> {
+            double west = Double.MAX_VALUE, east = -Double.MAX_VALUE, south = Double.MAX_VALUE, north = -Double.MAX_VALUE;
+            for (Point point : ring) {
+                west = Math.min(west, point.longitude()); east = Math.max(east, point.longitude());
+                south = Math.min(south, point.latitude()); north = Math.max(north, point.latitude());
+            }
+            String id = CELL_PHOTO_PREFIX + cellId;
+            removeCellPhoto(style, id);
+            ImageSource source = new ImageSource.Builder(id).coordinates(List.of(
+                List.of(west, north), List.of(east, north), List.of(east, south), List.of(west, south))).build();
+            SourceUtils.addSource(style, source);
+            ImageSourceExtKt.updateImage(source, hexagonPhoto(ring, photo, west, south, east, north));
+            LayerUtils.addLayerBelow(style, new RasterLayer(id, id).rasterFadeDuration(0.0), CELL_OUTLINE_LAYER);
+            cellPhotos(map).add(id);
+            style.addImage(CELL_BADGE_IMAGE_PREFIX + cellId, cellBadge(map.getContext(), photo, null));
+        });
+    }
+
+    /** The photo centre-cropped to the ring's bounding box and masked to the hexagon; y uses Web Mercator so it matches the map projection. */
+    private static android.graphics.Bitmap hexagonPhoto(List<Point> ring, android.graphics.Bitmap photo, double west, double south, double east, double north) {
+        double x0 = mercatorX(west), spanX = mercatorX(east) - x0, y0 = mercatorY(north), spanY = mercatorY(south) - y0;
+        int width = CELL_PHOTO_WIDTH_PX, height = Math.max(1, (int) Math.round(width * spanY / spanX));
+        android.graphics.Path hexagon = new android.graphics.Path();
+        for (int index = 0; index < ring.size(); index++) {
+            float x = (float) ((mercatorX(ring.get(index).longitude()) - x0) / spanX * width);
+            float y = (float) ((mercatorY(ring.get(index).latitude()) - y0) / spanY * height);
+            if (index == 0) hexagon.moveTo(x, y); else hexagon.lineTo(x, y);
+        }
+        hexagon.close();
+        float scale = Math.max(width / (float) photo.getWidth(), height / (float) photo.getHeight());
+        android.graphics.Matrix cover = new android.graphics.Matrix();
+        cover.setScale(scale, scale);
+        cover.postTranslate((width - photo.getWidth() * scale) / 2f, (height - photo.getHeight() * scale) / 2f);
+        android.graphics.BitmapShader shader = new android.graphics.BitmapShader(photo, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP);
+        shader.setLocalMatrix(cover);
+        android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG | android.graphics.Paint.FILTER_BITMAP_FLAG);
+        paint.setShader(shader);
+        android.graphics.Bitmap output = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888);
+        new android.graphics.Canvas(output).drawPath(hexagon, paint);
+        return output;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<String> cellPhotos(MapView map) {
+        if (map.getTag(R.id.map_cell_photos) instanceof List<?> existing) return (List<String>) existing;
+        List<String> created = new ArrayList<>();
+        map.setTag(R.id.map_cell_photos, created);
+        return created;
+    }
+
+    private static void removeCellPhoto(Style style, String id) {
+        if (style.styleLayerExists(id)) style.removeStyleLayer(id);
+        if (style.styleSourceExists(id)) style.removeStyleSource(id);
+    }
+
+    /** Keeps the Mapbox logo and attribution visible above a bar that floats over the bottom of the map. */
+    public static void insetOrnaments(MapView map, int bottomPx) {
+        LogoUtils.getLogo(map).setMarginBottom(bottomPx);
+        AttributionUtils.getAttribution(map).setMarginBottom(bottomPx);
+    }
+
+    /** Vertex average of a hexagon ring, ignoring the closing point that repeats the first vertex. */
+    public static Point centroid(List<Point> ring) {
+        int count = ring.size() > 1 && ring.get(0).equals(ring.get(ring.size() - 1)) ? ring.size() - 1 : ring.size();
+        double lng = 0, lat = 0;
+        for (int i = 0; i < count; i++) { lng += ring.get(i).longitude(); lat += ring.get(i).latitude(); }
+        return Point.fromLngLat(lng / count, lat / count);
+    }
+
     public static void clearCellPhotos(MapView map) {
-        if (map.getTag(R.id.map_photo_manager) instanceof PointAnnotationManager existing) existing.deleteAll();
+        List<String> photos = cellPhotos(map);
+        if (photos.isEmpty()) return;
+        List<String> removed = new ArrayList<>(photos);
+        photos.clear();
+        mapboxMap(map).getStyle(style -> { for (String id : removed) removeCellPhoto(style, id); });
     }
 
     public static void center(MapView map, double latitude, double longitude, double zoom) {

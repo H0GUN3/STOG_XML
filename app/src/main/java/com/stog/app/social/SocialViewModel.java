@@ -1,0 +1,344 @@
+package com.stog.app.social;
+
+import android.app.Application;
+import android.graphics.Bitmap;
+import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.lifecycle.AndroidViewModel;
+import androidx.lifecycle.LiveData;
+import androidx.lifecycle.MutableLiveData;
+
+import com.stog.app.StogApplication;
+import com.stog.app.auth.AuthApiClient;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/** Activity-scoped state for the discover feed, profiles, comments, the post composer and notifications. */
+public final class SocialViewModel extends AndroidViewModel {
+    public enum Kind { LOADING, CONTENT, ERROR, AUTH_ENDED }
+    public enum SaveKind { IDLE, SAVING, SAVED, FAILED }
+    public record FeedState(Kind kind, List<Social.Post> posts, @Nullable String nextCursor) {}
+    public record ProfileState(Kind kind, @Nullable Social.Profile profile) {}
+    public record CommentsState(String postId, Kind kind, List<Social.Comment> comments) {}
+    public record NoticesState(Kind kind, List<Social.Notice> notices) {}
+    public record DraftImage(File file, Bitmap preview) {}
+
+    public static final String FEED = "feed", LIKED = "liked", ME = "me";
+    public static final int MAX_POST_IMAGES = 10;
+    private static final int PAGE = 20;
+
+    private final AuthApiClient api;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final ExecutorService imageWork = Executors.newSingleThreadExecutor();
+    private final Map<String, MutableLiveData<FeedState>> feeds = new HashMap<>();
+    private final Map<String, MutableLiveData<ProfileState>> profiles = new HashMap<>();
+    private final MutableLiveData<CommentsState> comments = new MutableLiveData<>(null);
+    private final MutableLiveData<NoticesState> notices = new MutableLiveData<>(new NoticesState(Kind.LOADING, List.of()));
+    private final MutableLiveData<Long> unread = new MutableLiveData<>(0L);
+    private final MutableLiveData<SaveKind> postSave = new MutableLiveData<>(SaveKind.IDLE);
+    private final MutableLiveData<SaveKind> profileSave = new MutableLiveData<>(SaveKind.IDLE);
+    private final MutableLiveData<List<DraftImage>> draft = new MutableLiveData<>(List.of());
+    private String postRequestId;
+    private String commentRequestId;
+
+    public SocialViewModel(@NonNull Application application) {
+        super(application);
+        api = StogApplication.api(application);
+    }
+
+    public AuthApiClient api() { return api; }
+    public static String userFeed(String userId) { return "user:" + userId; }
+    public static String singlePost(String postId) { return "post:" + postId; }
+
+
+    public LiveData<FeedState> feed(String key) { return feedData(key); }
+
+    private MutableLiveData<FeedState> feedData(String key) {
+        return feeds.computeIfAbsent(key, ignored -> new MutableLiveData<>(new FeedState(Kind.LOADING, List.of(), null)));
+    }
+
+    public void loadFeed(String key, boolean more) {
+        MutableLiveData<FeedState> data = feedData(key);
+        FeedState current = data.getValue();
+        if (more && (current == null || current.nextCursor() == null)) return;
+        if (key.startsWith("post:")) { loadSinglePost(data, key.substring("post:".length())); return; }
+        String base = FEED.equals(key) ? "/api/posts" : LIKED.equals(key) ? "/api/me/liked-posts" : "/api/users/" + key.substring("user:".length()) + "/posts";
+        String path = base + "?limit=" + PAGE + (more ? "&cursor=" + Uri.encode(current.nextCursor()) : "");
+        if (!more) data.setValue(new FeedState(Kind.LOADING, current == null ? List.of() : current.posts(), null));
+        api.json("GET", path, null, result -> {
+            if (result.outcome() != AuthApiClient.JsonOutcome.SUCCESS) {
+                data.setValue(new FeedState(result.outcome() == AuthApiClient.JsonOutcome.AUTH_ENDED ? Kind.AUTH_ENDED : Kind.ERROR,
+                    more && current != null ? current.posts() : List.of(), more && current != null ? current.nextCursor() : null));
+                return;
+            }
+            try {
+                List<Social.Post> posts = new ArrayList<>(more && current != null ? current.posts() : List.of());
+                JSONArray array = result.body().getJSONArray("posts");
+                for (int index = 0; index < array.length(); index++) posts.add(Social.post(array.getJSONObject(index)));
+                data.setValue(new FeedState(Kind.CONTENT, posts, result.body().isNull("next_cursor") ? null : result.body().optString("next_cursor", null)));
+            } catch (JSONException invalid) { data.setValue(new FeedState(Kind.ERROR, List.of(), null)); }
+        });
+    }
+
+    private void loadSinglePost(MutableLiveData<FeedState> data, String postId) {
+        api.json("GET", "/api/posts/" + postId, null, result -> {
+            if (result.outcome() != AuthApiClient.JsonOutcome.SUCCESS) { data.setValue(new FeedState(result.outcome() == AuthApiClient.JsonOutcome.AUTH_ENDED ? Kind.AUTH_ENDED : Kind.ERROR, List.of(), null)); return; }
+            try { data.setValue(new FeedState(Kind.CONTENT, List.of(Social.post(result.body())), null)); }
+            catch (JSONException invalid) { data.setValue(new FeedState(Kind.ERROR, List.of(), null)); }
+        });
+    }
+
+    /** Optimistic like toggle mirrored into every loaded feed; the server's counts replace the guess, a failure restores the post. */
+    public void toggleLike(Social.Post post) {
+        boolean liking = !post.likedByMe();
+        replacePost(post.withLike(Math.max(0, post.likeCount() + (liking ? 1 : -1)), liking));
+        api.json(liking ? "PUT" : "DELETE", "/api/posts/" + post.postId() + "/like", null, result -> {
+            if (result.outcome() == AuthApiClient.JsonOutcome.SUCCESS) {
+                replacePost(post.withLike(result.body().optLong("like_count"), result.body().optBoolean("liked_by_me")));
+                if (!liking) dropFromFeed(LIKED, post.postId()); else loadFeedIfLoaded(LIKED);
+            } else replacePost(post);
+        });
+    }
+
+    public void deletePost(String postId) {
+        api.json("DELETE", "/api/posts/" + postId, null, result -> {
+            if (result.outcome() == AuthApiClient.JsonOutcome.NO_CONTENT || result.outcome() == AuthApiClient.JsonOutcome.SUCCESS) {
+                for (String key : feeds.keySet()) dropFromFeed(key, postId);
+                reloadProfile(ME);
+            }
+        });
+    }
+
+    private void replacePost(Social.Post post) {
+        for (MutableLiveData<FeedState> data : feeds.values()) {
+            FeedState state = data.getValue();
+            if (state == null) continue;
+            List<Social.Post> posts = new ArrayList<>(state.posts());
+            boolean changed = false;
+            for (int index = 0; index < posts.size(); index++) if (posts.get(index).postId().equals(post.postId())) { posts.set(index, post); changed = true; }
+            if (changed) data.setValue(new FeedState(state.kind(), posts, state.nextCursor()));
+        }
+    }
+
+    private void dropFromFeed(String key, String postId) {
+        MutableLiveData<FeedState> data = feeds.get(key);
+        FeedState state = data == null ? null : data.getValue();
+        if (state == null) return;
+        List<Social.Post> posts = new ArrayList<>(state.posts());
+        if (posts.removeIf(post -> post.postId().equals(postId))) data.setValue(new FeedState(state.kind(), posts, state.nextCursor()));
+    }
+
+    private void loadFeedIfLoaded(String key) { if (feeds.containsKey(key)) loadFeed(key, false); }
+
+
+    public LiveData<ProfileState> profile(String key) { return profileData(key); }
+
+    private MutableLiveData<ProfileState> profileData(String key) {
+        return profiles.computeIfAbsent(key, ignored -> new MutableLiveData<>(new ProfileState(Kind.LOADING, null)));
+    }
+
+    public void reloadProfile(String key) {
+        MutableLiveData<ProfileState> data = profileData(key);
+        api.json("GET", ME.equals(key) ? "/api/me/profile" : "/api/users/" + key + "/profile", null, result -> {
+            if (result.outcome() != AuthApiClient.JsonOutcome.SUCCESS) {
+                ProfileState previous = data.getValue();
+                data.setValue(new ProfileState(result.outcome() == AuthApiClient.JsonOutcome.AUTH_ENDED ? Kind.AUTH_ENDED : Kind.ERROR, previous == null ? null : previous.profile()));
+                return;
+            }
+            try { data.setValue(new ProfileState(Kind.CONTENT, Social.profile(result.body()))); }
+            catch (JSONException invalid) { data.setValue(new ProfileState(Kind.ERROR, null)); }
+        });
+    }
+
+    public LiveData<SaveKind> profileSave() { return profileSave; }
+    public void resetProfileSave() { profileSave.setValue(SaveKind.IDLE); }
+
+    public void updateProfile(String displayName, String bio) {
+        if (profileSave.getValue() == SaveKind.SAVING) return;
+        JSONObject body;
+        try { body = new JSONObject().put("display_name", displayName).put("bio", bio); } catch (JSONException invalid) { profileSave.setValue(SaveKind.FAILED); return; }
+        profileSave.setValue(SaveKind.SAVING);
+        api.json("PATCH", "/api/me/profile", body, this::profileSaved);
+    }
+
+    public void setProfileImage(Uri image) {
+        if (profileSave.getValue() == SaveKind.SAVING) return;
+        profileSave.setValue(SaveKind.SAVING);
+        File directory = new File(getApplication().getCacheDir(), "social");
+        imageWork.execute(() -> {
+            try {
+                File file = ImageInput.jpegForUpload(getApplication().getContentResolver(), image, directory);
+                main.post(() -> api.upload("PUT", "/api/me/profile-image", List.of(file), "image", null, null, result -> { file.delete(); profileSaved(result); }));
+            } catch (IOException failure) { main.post(() -> profileSave.setValue(SaveKind.FAILED)); }
+        });
+    }
+
+    public void removeProfileImage() {
+        profileSave.setValue(SaveKind.SAVING);
+        api.json("DELETE", "/api/me/profile-image", null, this::profileSaved);
+    }
+
+    private void profileSaved(AuthApiClient.JsonResult result) {
+        if (result.outcome() != AuthApiClient.JsonOutcome.SUCCESS) { profileSave.setValue(SaveKind.FAILED); return; }
+        try { profileData(ME).setValue(new ProfileState(Kind.CONTENT, Social.profile(result.body()))); profileSave.setValue(SaveKind.SAVED); }
+        catch (JSONException invalid) { profileSave.setValue(SaveKind.FAILED); }
+    }
+
+
+    public LiveData<CommentsState> comments() { return comments; }
+
+    public void openComments(String postId) {
+        commentRequestId = UUID.randomUUID().toString();
+        comments.setValue(new CommentsState(postId, Kind.LOADING, List.of()));
+        loadComments(postId);
+    }
+
+    public void closeComments() { comments.setValue(null); }
+
+    private void loadComments(String postId) {
+        api.json("GET", "/api/posts/" + postId + "/comments?limit=50", null, result -> {
+            CommentsState open = comments.getValue();
+            if (open == null || !open.postId().equals(postId)) return;
+            if (result.outcome() != AuthApiClient.JsonOutcome.SUCCESS) { comments.setValue(new CommentsState(postId, Kind.ERROR, open.comments())); return; }
+            try {
+                List<Social.Comment> list = new ArrayList<>();
+                JSONArray array = result.body().getJSONArray("comments");
+                for (int index = 0; index < array.length(); index++) list.add(Social.comment(array.getJSONObject(index)));
+                comments.setValue(new CommentsState(postId, Kind.CONTENT, list));
+                updateCommentCount(postId, list.size());
+            } catch (JSONException invalid) { comments.setValue(new CommentsState(postId, Kind.ERROR, List.of())); }
+        });
+    }
+
+    public void addComment(String body) {
+        CommentsState open = comments.getValue();
+        if (open == null || body.isBlank()) return;
+        JSONObject request;
+        try { request = new JSONObject().put("request_id", commentRequestId).put("body", body.strip()); } catch (JSONException invalid) { return; }
+        api.json("POST", "/api/posts/" + open.postId() + "/comments", request, result -> {
+            if (result.outcome() == AuthApiClient.JsonOutcome.SUCCESS) commentRequestId = UUID.randomUUID().toString();
+            loadComments(open.postId());
+        });
+    }
+
+    public void deleteComment(String commentId) {
+        CommentsState open = comments.getValue();
+        if (open == null) return;
+        api.json("DELETE", "/api/posts/" + open.postId() + "/comments/" + commentId, null, result -> loadComments(open.postId()));
+    }
+
+    private void updateCommentCount(String postId, int count) {
+        for (MutableLiveData<FeedState> data : feeds.values()) {
+            FeedState state = data.getValue();
+            if (state == null) continue;
+            for (Social.Post post : state.posts()) if (post.postId().equals(postId) && post.commentCount() != count) { replacePost(post.withComments(count)); return; }
+        }
+    }
+
+
+    public LiveData<List<DraftImage>> draft() { return draft; }
+    public LiveData<SaveKind> postSave() { return postSave; }
+
+    public void addDraftImages(List<Uri> images) {
+        File directory = new File(getApplication().getCacheDir(), "social");
+        List<DraftImage> current = new ArrayList<>(draft.getValue());
+        imageWork.execute(() -> {
+            List<DraftImage> added = new ArrayList<>();
+            for (Uri image : images) {
+                if (current.size() + added.size() >= MAX_POST_IMAGES) break;
+                try {
+                    File file = ImageInput.jpegForUpload(getApplication().getContentResolver(), image, directory);
+                    Bitmap preview = AuthApiClient.decodeBounded(java.nio.file.Files.readAllBytes(file.toPath()), 512);
+                    if (preview != null) added.add(new DraftImage(file, preview)); else file.delete();
+                } catch (IOException skipped) { /* An unreadable selection is left out of the draft; the others still attach. */ }
+            }
+            main.post(() -> { List<DraftImage> next = new ArrayList<>(draft.getValue()); next.addAll(added); draft.setValue(next); });
+        });
+    }
+
+    public void removeDraftImage(int index) {
+        List<DraftImage> next = new ArrayList<>(draft.getValue());
+        if (index < 0 || index >= next.size()) return;
+        DraftImage removed = next.remove(index);
+        removed.file().delete();
+        draft.setValue(next);
+    }
+
+    public void startPost() { if (postRequestId == null) postRequestId = UUID.randomUUID().toString(); postSave.setValue(SaveKind.IDLE); }
+
+    public void submitPost(String caption) {
+        List<DraftImage> images = draft.getValue();
+        if (images.isEmpty() || postSave.getValue() == SaveKind.SAVING) return;
+        JSONObject post;
+        try { post = new JSONObject().put("request_id", postRequestId).put("kind", "GENERAL").put("caption", caption.strip()); }
+        catch (JSONException invalid) { postSave.setValue(SaveKind.FAILED); return; }
+        List<File> files = new ArrayList<>();
+        for (DraftImage image : images) files.add(image.file());
+        postSave.setValue(SaveKind.SAVING);
+        api.upload("POST", "/api/posts", files, "images", "post", post, result -> {
+            if (result.outcome() != AuthApiClient.JsonOutcome.SUCCESS) { postSave.setValue(SaveKind.FAILED); return; }
+            clearDraft();
+            postRequestId = null;
+            postSave.setValue(SaveKind.SAVED);
+            loadFeed(FEED, false);
+            reloadProfile(ME);
+        });
+    }
+
+    public void clearDraft() {
+        for (DraftImage image : draft.getValue()) { image.file().delete(); if (!image.preview().isRecycled()) image.preview().recycle(); }
+        draft.setValue(List.of());
+    }
+
+
+    public LiveData<NoticesState> notices() { return notices; }
+    public LiveData<Long> unread() { return unread; }
+
+    public void refreshUnread() {
+        api.json("GET", "/api/notifications/unread-count", null, result -> {
+            if (result.outcome() == AuthApiClient.JsonOutcome.SUCCESS) unread.setValue(result.body().optLong("unread_count"));
+        });
+    }
+
+    /** Loads the latest notifications, then marks them read on the server; the list keeps showing which ones were new. */
+    public void loadNotices() {
+        notices.setValue(new NoticesState(Kind.LOADING, notices.getValue() == null ? List.of() : notices.getValue().notices()));
+        api.json("GET", "/api/notifications?limit=50", null, result -> {
+            if (result.outcome() != AuthApiClient.JsonOutcome.SUCCESS) {
+                notices.setValue(new NoticesState(result.outcome() == AuthApiClient.JsonOutcome.AUTH_ENDED ? Kind.AUTH_ENDED : Kind.ERROR, List.of()));
+                return;
+            }
+            try {
+                List<Social.Notice> list = new ArrayList<>();
+                JSONArray array = result.body().getJSONArray("notifications");
+                for (int index = 0; index < array.length(); index++) list.add(Social.notice(array.getJSONObject(index)));
+                notices.setValue(new NoticesState(Kind.CONTENT, list));
+                if (result.body().optLong("unread_count") > 0) api.json("POST", "/api/notifications/read", null, read -> {
+                    if (read.outcome() == AuthApiClient.JsonOutcome.SUCCESS) unread.setValue(0L);
+                });
+            } catch (JSONException invalid) { notices.setValue(new NoticesState(Kind.ERROR, List.of())); }
+        });
+    }
+
+    @Override protected void onCleared() {
+        clearDraft();
+        imageWork.shutdownNow();
+        super.onCleared();
+    }
+}

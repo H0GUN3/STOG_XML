@@ -1,0 +1,71 @@
+package com.stog.app;
+
+import android.net.Uri;
+import android.os.Bundle;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.PickVisualMediaRequest;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.fragment.app.Fragment;
+import androidx.lifecycle.ViewModelProvider;
+
+import com.stog.app.databinding.FragmentProfileEditBinding;
+import com.stog.app.social.Social;
+import com.stog.app.social.SocialViewModel;
+
+/** Edits my display name, bio and profile image. */
+public final class ProfileEditFragment extends Fragment {
+    private FragmentProfileEditBinding binding;
+    private SocialViewModel social;
+    private boolean filled;
+    private final ActivityResultLauncher<PickVisualMediaRequest> picker = registerForActivityResult(
+        new ActivityResultContracts.PickVisualMedia(), this::picked);
+
+    @Override public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle state) {
+        binding = FragmentProfileEditBinding.inflate(inflater, container, false);
+        return binding.getRoot();
+    }
+
+    @Override public void onViewCreated(@NonNull View view, @Nullable Bundle state) {
+        super.onViewCreated(view, state);
+        filled = state != null;
+        social = new ViewModelProvider(requireActivity()).get(SocialViewModel.class);
+        social.resetProfileSave();
+        binding.editChangeImage.setOnClickListener(ignored -> picker.launch(new PickVisualMediaRequest.Builder()
+            .setMediaType(ActivityResultContracts.PickVisualMedia.ImageOnly.INSTANCE).build()));
+        binding.editRemoveImage.setOnClickListener(ignored -> social.removeProfileImage());
+        binding.editSave.setOnClickListener(ignored -> {
+            String name = String.valueOf(binding.editName.getText()).strip();
+            if (name.isEmpty()) { binding.editStatus.setText(R.string.profile_name_required); return; }
+            social.updateProfile(name, String.valueOf(binding.editBio.getText()).strip());
+        });
+        social.profile(SocialViewModel.ME).observe(getViewLifecycleOwner(), profileState -> {
+            Social.Profile profile = profileState.profile();
+            if (profile == null) return;
+            if (!filled) { filled = true; binding.editName.setText(profile.displayName()); binding.editBio.setText(profile.bio()); }
+            binding.editRemoveImage.setVisibility(profile.hasProfileImage() ? View.VISIBLE : View.GONE);
+            PostAdapter.bindAvatar(social.api(), binding.editAvatar, new Social.User(profile.userId(), profile.displayName(), profile.hasProfileImage()));
+        });
+        social.profileSave().observe(getViewLifecycleOwner(), save -> {
+            boolean saving = save == SocialViewModel.SaveKind.SAVING;
+            binding.editSave.setEnabled(!saving);
+            binding.editChangeImage.setEnabled(!saving);
+            binding.editStatus.setText(switch (save) {
+                case SAVING -> getString(R.string.profile_saving);
+                case SAVED -> getString(R.string.profile_saved);
+                case FAILED -> getString(R.string.profile_save_failed);
+                case IDLE -> "";
+            });
+        });
+        social.reloadProfile(SocialViewModel.ME);
+    }
+
+    private void picked(@Nullable Uri image) { if (image != null) social.setProfileImage(image); }
+
+    @Override public void onDestroyView() { binding = null; super.onDestroyView(); }
+}

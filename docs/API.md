@@ -132,7 +132,7 @@ SSE event name, 구독 route, real SSE transport와 full-trip/basket list synchr
 - `POST /api/auth/refresh`: `refresh_token` 하나를 받아 access/refresh를 모두 회전한다. used token replay는 session family를 revoke한다.
 - `POST /api/auth/logout`: refresh history로 현재 session을 찾아 idempotent `204`로 revoke한다.
 - `GET /api/me`: 인증된 본인의 `{ "display_name": string | null }`만 no-store `200`으로 반환한다. 미인증은 `401`이고 Kakao 등 이름이 없는 계정은 `null`이다. 요청으로 다른 사용자를 지정할 수 없다.
-- Native signup은 `username`, `password`, `display_name` 외 field를 받지 않고 성공 `201`, duplicate collision `409 ACCOUNT_NOT_CREATED`, rejected password `400 PASSWORD_NOT_ACCEPTABLE`, restricted-owner enabled `503 AUTH_REGISTRATION_UNAVAILABLE`를 사용한다. Native login은 `username`, `password`만 받고 성공 `200`이다.
+- Native signup은 `username`, `password`, `display_name`과 선택 `invitation_token` 외 field를 받지 않고 성공 `201`, duplicate collision `409 ACCOUNT_NOT_CREATED`, rejected password `400 PASSWORD_NOT_ACCEPTABLE`, restricted-owner enabled에서 유효한 초대가 없으면 `503 AUTH_REGISTRATION_UNAVAILABLE`를 사용한다. Native login은 `username`, `password`와 선택 `invitation_token`만 받고 성공 `200`이다. 제한 모드에서 허용되지 않은 계정은 유효한 초대가 있어야 로그인된다(없으면 generic `401`). `invitation_token`은 최대 64자 `[A-Za-z0-9_-]`다.
 - Username은 trim/lowercase 뒤 4-32 ASCII canonical key다. Password는 trim하지 않는 NFC 8-128 code point/1024 UTF-8 byte 경계와 offline blocklist를 사용한다.
 - 모든 `POST /api/auth/*` JSON body는 controller/Jackson 전에 8192 bytes로 제한한다. Declared length와 chunked/unknown-length body 모두 같은 `400 INVALID_REQUEST` no-store envelope로 중단되며 service/DB에 진입하지 않는다.
 - Password null/NUL은 malformed field `400 INVALID_REQUEST`, 8 code point 미만·128 초과·1024 UTF-8 byte 초과는 `400 PASSWORD_NOT_ACCEPTABLE`이다. 8개 이상의 space-only password와 NFC-equivalent Unicode는 허용된 password input이며 login/signup에서 같은 normalized secret로 취급한다.
@@ -185,3 +185,7 @@ PlaceDetail의 명시적 저장은 새 wire를 만들지 않고 기존 `POST /ap
 4. **추가 operation:** 현재 구현된 route, UUID 표현, response/error code는 source와 테스트가 기준이다. real SSE 구독 route와 OpenAPI 문서는 아직 없다.
 
 따라서 기존 basket save/current-item/auth operation과 R1 backend/Android/integrated local 제품 flow는 검증됐다. repository OpenAPI와 real SSE transport는 추가하지 않았고, 후속 operation은 별도 TASK에서 기록한다.
+
+## 프로필·게시물·알림 (SOCIAL-001)
+
+엔드포인트, 필드, 상태 코드의 권위 원본은 [SOCIAL-001](tasks/SOCIAL-001.md) "API 계약"과 증거 절의 차이 목록이다. 게시물·좋아요·댓글은 `plan_version`을 바꾸지 않고, 기록 사진은 작성자 본인의 PUBLIC 기록만 노출한다.

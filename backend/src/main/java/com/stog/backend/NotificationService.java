@@ -1,0 +1,80 @@
+package com.stog.backend;
+
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+
+/**
+ * SOCIAL-001 in-app notifications. Writers run inside the caller's transaction, so a notification exists exactly when its
+ * action committed. Nobody is notified about their own action, and one like notification exists per (recipient, actor, post).
+ */
+@Service
+final class NotificationService {
+    private final JdbcTemplate jdbc;
+    private final SocialCursorCodec cursors;
+
+    record Item(UUID notificationId, String type, ProfileService.UserRef actor, UUID postId, UUID tripId, String tripName, String commentPreview,
+        Instant createdAt, boolean read) {}
+    record Page(List<Item> notifications, String nextCursor, long unreadCount) {}
+
+    NotificationService(JdbcTemplate jdbc, SocialCursorCodec cursors) { this.jdbc = jdbc; this.cursors = cursors; }
+
+    void postLiked(UUID recipient, UUID actor, UUID postId) {
+        if (recipient.equals(actor)) return;
+        jdbc.update("INSERT INTO notification(id,recipient_user_id,actor_user_id,type,post_id) VALUES (?,?,?,'POST_LIKED',?) "
+            + "ON CONFLICT (recipient_user_id,actor_user_id,post_id) WHERE type='POST_LIKED' DO NOTHING", UUID.randomUUID(), recipient, actor, postId);
+    }
+
+    void postCommented(UUID recipient, UUID actor, UUID postId, UUID commentId, String preview) {
+        if (recipient.equals(actor)) return;
+        jdbc.update("INSERT INTO notification(id,recipient_user_id,actor_user_id,type,post_id,comment_id,comment_preview) VALUES (?,?,?,'POST_COMMENTED',?,?,?)",
+            UUID.randomUUID(), recipient, actor, postId, commentId, preview);
+    }
+
+    /** Every other member of the trip learns that {@code joined} became a member. */
+    void tripMemberJoined(UUID tripId, UUID joined) {
+        jdbc.update("INSERT INTO notification(id,recipient_user_id,actor_user_id,type,trip_id) "
+            + "SELECT gen_random_uuid(),m.user_id,?,'TRIP_MEMBER_JOINED',? FROM trip_member m WHERE m.trip_id=? AND m.user_id<>?", joined, tripId, tripId, joined);
+    }
+
+    Page list(UUID me, String cursor, int limit) {
+        SocialCursorCodec.Position after = cursor == null ? null : cursors.decode(cursor, me, SocialCursorCodec.Endpoint.NOTIFICATIONS, SocialCursorCodec.NO_SCOPE);
+        List<Object> parameters = new ArrayList<>(List.of(me));
+        String keyset = "";
+        if (after != null) {
+            keyset = " AND (n.created_at,n.id) < (?,?)";
+            parameters.add(Timestamp.from(after.at()));
+            parameters.add(after.id());
+        }
+        parameters.add(limit + 1);
+        // The trip name is shown only while the recipient can still see the trip.
+        List<Item> rows = jdbc.query("SELECT n.id,n.type," + ProfileService.USER_COLUMNS + ",n.post_id,n.trip_id,CASE WHEN t.deleted_at IS NULL AND EXISTS "
+                + "(SELECT 1 FROM trip_member m WHERE m.trip_id=n.trip_id AND m.user_id=n.recipient_user_id) THEN t.name END,n.comment_preview,n.created_at,"
+                + "n.read_at IS NOT NULL FROM notification n JOIN stog_user u ON u.id=n.actor_user_id LEFT JOIN trip t ON t.id=n.trip_id "
+                + "WHERE n.recipient_user_id=?" + keyset + " ORDER BY n.created_at DESC,n.id DESC LIMIT ?",
+            (rs, row) -> new Item(rs.getObject(1, UUID.class), rs.getString(2), ProfileService.user(rs, 3), rs.getObject(6, UUID.class),
+                rs.getObject(7, UUID.class), rs.getString(8), rs.getString(9), rs.getTimestamp(10).toInstant(), rs.getBoolean(11)), parameters.toArray());
+        String next = null;
+        if (rows.size() > limit) {
+            rows = rows.subList(0, limit);
+            Item last = rows.get(limit - 1);
+            next = cursors.encode(me, SocialCursorCodec.Endpoint.NOTIFICATIONS, SocialCursorCodec.NO_SCOPE,
+                new SocialCursorCodec.Position(last.createdAt(), last.notificationId()));
+        }
+        return new Page(rows, next, unreadCount(me));
+    }
+
+    long unreadCount(UUID me) {
+        Long count = jdbc.queryForObject("SELECT count(*) FROM notification WHERE recipient_user_id=? AND read_at IS NULL", Long.class, me);
+        return count == null ? 0 : count;
+    }
+
+    void markAllRead(UUID me) {
+        jdbc.update("UPDATE notification SET read_at=clock_timestamp() WHERE recipient_user_id=? AND read_at IS NULL", me);
+    }
+}

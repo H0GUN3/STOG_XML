@@ -64,7 +64,9 @@ final class TripScheduleService {
                 throw new TripCollaborationException(409, "ALREADY_IN_BASKET", "The place is already in the basket");
             List<UUID> day = date == null ? List.of() : jdbc.queryForList("SELECT id FROM trip_item WHERE trip_id=? AND schedule_date=? AND id<>? "
                 + "ORDER BY sort_order FOR UPDATE", UUID.class, tripId, date, itemId);
-            jdbc.update("UPDATE trip_item SET schedule_date=NULL,sort_order=NULL WHERE id=?", itemId);
+            // A day-to-day move must not pass through the basket state: the same place may already sit in the basket (one basket row per place).
+            if (date == null) jdbc.update("UPDATE trip_item SET schedule_date=NULL,sort_order=NULL WHERE id=?", itemId);
+            else jdbc.update("UPDATE trip_item SET schedule_date=?,sort_order=? WHERE id=?", date, Long.MAX_VALUE, itemId);
             if (item.date() != null) renumber(tripId, item.date());
             if (date != null) {
                 List<UUID> ordered = new java.util.ArrayList<>(day);

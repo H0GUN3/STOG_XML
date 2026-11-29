@@ -25,6 +25,7 @@ final class RecordService {
     static final double MAX_PHOTO_ACCURACY_M = 200;
     static final int MAX_MEMO = 500;
     static final int MAX_AREA_CELLS = 500;
+    static final int REGION_RADIUS_M = 3000;
 
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transaction;
@@ -76,13 +77,23 @@ final class RecordService {
         }
     }
 
+    /** Activates a cell once; its region is the sigungu of the nearest place within 3 km of the cell center (SOCIAL-001). */
     boolean activate(UUID owner, long cell, LatLng center, String source) {
-        return jdbc.update("INSERT INTO user_cell(owner_user_id,h3_cell,source,center_lat,center_lng) VALUES (?,?,?,?,?) ON CONFLICT DO NOTHING",
-            owner, cell, source, coordinate(center.lat), coordinate(center.lng)) == 1;
+        String point = "public.ST_SetSRID(public.ST_MakePoint(?,?),4326)::public.geography";
+        return jdbc.update("INSERT INTO user_cell(owner_user_id,h3_cell,source,center_lat,center_lng,sigungu_code) VALUES (?,?,?,?,?,(SELECT p.sigungu_code FROM place p "
+                + "WHERE p.sigungu_code IS NOT NULL AND p.location IS NOT NULL AND public.ST_DWithin(p.location," + point + "," + REGION_RADIUS_M + ") "
+                + "ORDER BY public.ST_Distance(p.location," + point + "),p.id LIMIT 1)) ON CONFLICT DO NOTHING",
+            owner, cell, source, coordinate(center.lat), coordinate(center.lng), center.lng, center.lat, center.lng, center.lat) == 1;
     }
 
     long cellCount(UUID owner) {
         Long count = jdbc.queryForObject("SELECT count(*) FROM user_cell WHERE owner_user_id=?", Long.class, owner);
+        return count == null ? 0 : count;
+    }
+
+    /** Distinct sigungu regions of the owner's filled cells. */
+    long regionCount(UUID owner) {
+        Long count = jdbc.queryForObject("SELECT count(DISTINCT sigungu_code) FROM user_cell WHERE owner_user_id=? AND sigungu_code IS NOT NULL", Long.class, owner);
         return count == null ? 0 : count;
     }
 

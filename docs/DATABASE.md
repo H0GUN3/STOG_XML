@@ -136,3 +136,7 @@ postgres-owned mode-600 private custom-format backup을 새로 만들고
 `auth_identity`, preexisting `auth_session` fingerprint와 모든 기존 domain
 count가 일치했다. 후속 native QA User/credential/trip/session은 명시적
 runtime acceptance가 만든 신규 row이며 기존 row 수정·삭제가 아니다.
+
+## V15 social (SOCIAL-001)
+
+`stog_user` 프로필 열(bio, 프로필 이미지), `user_cell.sigungu_code`(CELL 중심 3km 안 가장 가까운 `place.sigungu_code`, 기존 행은 마이그레이션에서 채움), `post`·`post_photo`(기록 참조 또는 업로드 이미지 중 하나)·`post_like`·`post_comment`·`notification`(자기 알림 금지, 좋아요 알림은 수신자·행위자·게시물당 하나). 상세는 [SOCIAL-001](tasks/SOCIAL-001.md).
