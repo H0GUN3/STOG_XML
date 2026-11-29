@@ -47,6 +47,8 @@ public class TripCollaborationService {
     private final TripCursorCodec cursors;
     private final TripPlanEventPublisher events;
     private final ObjectMapper json;
+    @org.springframework.beans.factory.annotation.Value("${stog.invite.link-prefix:stog://trip-invitations/}")
+    private String linkPrefix = "stog://trip-invitations/";
 
     public TripCollaborationService(JdbcTemplate jdbc, PlatformTransactionManager transactionManager,
             TripCursorCodec cursors, TripPlanEventPublisher events, ObjectMapper json) {
@@ -535,7 +537,7 @@ public class TripCollaborationService {
         catch (Exception exception) { throw new IllegalStateException("SHA-256 is unavailable", exception); }
     }
 
-    private static String uri(String token) { return "stog://trip-invitations/" + token; }
+    private String uri(String token) { return linkPrefix + token; }
     private static OffsetDateTime offset(Object value) {
         if (value instanceof OffsetDateTime offset) return offset;
         if (value instanceof Timestamp timestamp) return timestamp.toInstant().atOffset(ZoneOffset.UTC);

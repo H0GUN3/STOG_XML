@@ -1,0 +1,8 @@
+/*
+  X-Robots-Tag: noindex
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+/join/*
+  Cache-Control: no-store
+/.well-known/assetlinks.json
+  Content-Type: application/json

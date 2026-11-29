@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>STOG 여행 초대</title>
+<style>
+body{font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;margin:0;background:#f6f6f4;color:#1f1f1f}
+main{max-width:440px;margin:0 auto;padding:40px 24px}
+h1{font-size:30px;letter-spacing:-1px;margin:0 0 6px}
+p{line-height:1.6;color:#555}
+.card{background:#fff;border-radius:16px;padding:20px;margin-top:18px;box-shadow:0 1px 3px #0001}
+a.btn,button{display:block;width:100%;box-sizing:border-box;text-align:center;border:0;border-radius:12px;padding:15px;font-size:16px;margin-top:12px;text-decoration:none;cursor:pointer}
+.primary{background:#111;color:#fff}.secondary{background:#ececea;color:#111}
+ol{padding-left:20px;color:#555;line-height:1.7}.note{font-size:13px;color:#888}
+</style></head>
+<body><main>
+<h1>STOG</h1>
+<p id="lead">여행에 초대받았어요. STOG 앱에서 참여할 수 있어요.</p>
+<div class="card">
+  <a class="btn primary" id="open" href="#">STOG 앱에서 열기</a>
+  <button class="secondary" id="copy">초대 링크 복사</button>
+  <p class="note" id="status"></p>
+</div>
+<div class="card">
+  <strong>앱이 아직 없다면</strong>
+  <ol>
+    <li>아래에서 시험용 앱(Android)을 내려받아 설치해요.</li>
+    <li>설치 화면에서 &lsquo;출처를 알 수 없는 앱&rsquo; 허용을 물으면 허용해요.</li>
+    <li>로그인한 뒤 이 페이지로 돌아와 &lsquo;STOG 앱에서 열기&rsquo;를 눌러요.</li>
+  </ol>
+  <a class="btn secondary" href="https://github.com/H0GUN3/STOG_XML/releases/download/invite-test-20261129/stog-test-arm64.apk">시험용 앱 내려받기 (Android)</a>
+  <p class="note">초대는 보낸 뒤 10분 동안만 쓸 수 있어요. 시간이 지나면 새 초대를 부탁해 주세요.</p>
+</div>
+</main>
+<script>
+(function(){
+  var token=(location.hash||"").replace(/^#/,"");
+  var valid=/^[A-Za-z0-9_-]{43}$/.test(token);
+  var open=document.getElementById("open"), status=document.getElementById("status");
+  if(!valid){ document.getElementById("lead").textContent="초대 링크가 올바르지 않아요. 받은 링크를 그대로 열어 주세요."; open.style.display="none"; document.getElementById("copy").style.display="none"; return; }
+  open.href="stog://trip-invitations/"+token;
+  document.getElementById("copy").onclick=function(){
+    var link=location.origin+"/join#"+token;
+    if(navigator.clipboard){ navigator.clipboard.writeText(link).then(function(){status.textContent="복사했어요. STOG의 '초대 링크로 참여'에 붙여 넣어 주세요.";}); }
+    else { status.textContent=link; }
+  };
+})();
+</script>
+</body></html>

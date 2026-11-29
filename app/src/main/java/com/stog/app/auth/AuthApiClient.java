@@ -692,7 +692,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
             if (payload == CollaborationPayload.MEMBERS) return CollaborationResult.success(null, parseMemberPage(json), null, null);
             if (payload == CollaborationPayload.INVITATION) {
                 if (json.length() != 3 || !"ISSUED".equals(requiredString(json, "result")) || !json.has("invite_uri") || !json.has("expires_at")) throw new JSONException("Invalid invitation response");
-                String uri = requiredString(json, "invite_uri"); if (!uri.matches("stog://trip-invitations/[A-Za-z0-9_-]{43}")) throw new JSONException("Invalid invitation URI");
+                String uri = requiredString(json, "invite_uri"); if (com.stog.app.trip.InvitationInput.parse(uri) == null) throw new JSONException("Invalid invitation URI");
                 return CollaborationResult.success(null, null, null, uri);
             }
             if (payload == CollaborationPayload.JOIN) {

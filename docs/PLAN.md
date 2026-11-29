@@ -110,7 +110,7 @@ No migration, reset, new dependency, redesign or broader product scope.
 
 **일정 동기화 (2026-11-29): IMPLEMENTED, 로컬 API·에뮬레이터 VERIFIED.** 바구니↔날짜별 일정 이동·순서 변경(plan_version·request_id·트랜잭션), 커밋 후 SSE로 구성원 화면 자동 갱신, 여행 지도에 일정 표시. 다음 슬롯: AI 일정(사용자 진행 지시 대기). [TASK](tasks/SCHEDULE-SYNC-001.md)
 
-**초대 흐름 보완 (2026-11-29): IMPLEMENTED, 에뮬레이터 VERIFIED.** 초대 안내 문구, 공유창 STOG 제외, 공유받은 초대 문구·통째 붙여넣기 참여, 참여 화면 즉시 닫힘 수정, 참여 후 여행 상세 이동. [TASK](tasks/INVITE-FLOW-001.md)
+**초대 흐름 보완 (2026-11-29): IMPLEMENTED, 에뮬레이터 VERIFIED.** 초대 안내 문구, 공유창 STOG 제외, 공유받은 초대 문구·통째 붙여넣기 참여, 참여 화면 즉시 닫힘 수정, 참여 후 여행 상세 이동, https 초대 링크(Cloudflare Pages `stog-invite.pages.dev`, 앱 링크 verified, 시험용 APK는 GitHub Releases). 백엔드 공개는 미결정. [TASK](tasks/INVITE-FLOW-001.md)
 
 ### 대기 중 (위 작업의 적재 뒤 재개): MVP-TRIP-005 R3c pg_trgm ranked search
 

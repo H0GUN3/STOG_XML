@@ -38,6 +38,12 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="stog" android:host="trip-invitations" />
             </intent-filter>
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="${inviteHost}" android:path="/join" />
+            </intent-filter>
             <intent-filter android:label="@string/place_import_share_label">
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
