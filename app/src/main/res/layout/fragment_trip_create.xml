@@ -62,10 +62,10 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/trip_create_submit"
+            style="@style/aform_primary"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_large"
-            android:minHeight="@dimen/control_min_height"
+            android:layout_marginTop="@dimen/space_extra_large"
             android:text="@string/trip_create_submit" />
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/trip_create_status"

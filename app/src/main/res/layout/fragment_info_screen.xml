@@ -4,17 +4,18 @@
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:paddingHorizontal="@dimen/screen_padding_horizontal"
-    android:paddingVertical="@dimen/screen_padding_vertical">
+    android:paddingVertical="@dimen/space_large">
     <com.google.android.material.textview.MaterialTextView
         android:id="@+id/info_title"
-        style="@style/TextAppearance.Material3.HeadlineMedium"
+        style="@style/TextAppearance.Material3.TitleLarge"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content" />
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="@dimen/space_small"
+        android:textColor="?attr/colorOnSurface" />
     <com.google.android.material.textview.MaterialTextView
         android:id="@+id/info_body"
         style="@style/TextAppearance.Material3.BodyLarge"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/space_small"
         android:textColor="?attr/colorOnSurfaceVariant" />
 </LinearLayout>

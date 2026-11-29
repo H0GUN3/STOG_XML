@@ -1,39 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:gravity="center_vertical"
-    android:minHeight="@dimen/control_min_height"
-    android:orientation="horizontal">
-    <com.google.android.material.textview.MaterialTextView
-        android:id="@+id/trip_row_name"
-        style="@style/TextAppearance.Material3.BodyLarge"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:ellipsize="end"
-        android:maxLines="2" />
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/trip_row_up"
-        style="@style/Widget.Material3.Button.IconButton"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:contentDescription="@string/schedule_move_up"
-        android:visibility="gone"
-        app:icon="@drawable/ic_arrow_up_24" />
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/trip_row_down"
-        style="@style/Widget.Material3.Button.IconButton"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:contentDescription="@string/schedule_move_down"
-        android:visibility="gone"
-        app:icon="@drawable/ic_arrow_down_24" />
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/trip_row_action"
-        style="@style/Widget.Material3.Button.TextButton"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:minHeight="@dimen/control_min_height" />
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:baselineAligned="false"
+    android:gravity="center_vertical" android:minHeight="@dimen/adetail_stop" android:orientation="horizontal">
+    <FrameLayout android:id="@+id/adetail_timeline" android:layout_width="@dimen/adetail_number" android:layout_height="match_parent"
+        android:layout_marginEnd="@dimen/adetail_number_gap" android:importantForAccessibility="noHideDescendants" android:visibility="gone">
+        <LinearLayout android:layout_width="@dimen/adetail_connector" android:layout_height="match_parent"
+            android:layout_gravity="center" android:orientation="vertical">
+            <View android:id="@+id/adetail_line_up" android:layout_width="match_parent" android:layout_height="0dp"
+                android:layout_weight="1" android:background="@color/adetail_line" />
+            <View android:id="@+id/adetail_line_down" android:layout_width="match_parent" android:layout_height="0dp"
+                android:layout_weight="1" android:background="@color/adetail_line" />
+        </LinearLayout>
+        <com.google.android.material.textview.MaterialTextView android:id="@+id/adetail_number" android:layout_width="match_parent"
+            android:layout_height="@dimen/adetail_number" android:layout_gravity="center" android:background="@drawable/adetail_circle"
+            android:fontFamily="@font/pretendard_semibold" app:fontFamily="@font/pretendard_semibold" android:gravity="center" android:includeFontPadding="false"
+            android:textColor="@color/stog_on_banner" android:textSize="12sp" />
+    </FrameLayout>
+    <com.google.android.material.textview.MaterialTextView android:id="@+id/trip_row_name"
+        android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+        android:ellipsize="end" android:fontFamily="@font/pretendard_medium" app:fontFamily="@font/pretendard_medium" android:includeFontPadding="false" android:letterSpacing="-0.01"
+        android:maxLines="2" android:textColor="?attr/colorOnSurface" android:textSize="16sp" />
+    <com.google.android.material.button.MaterialButton android:id="@+id/trip_row_up" style="@style/adetail_move"
+        android:contentDescription="@string/schedule_move_up" app:icon="@drawable/adetail_caret_up_bold" />
+    <com.google.android.material.button.MaterialButton android:id="@+id/trip_row_down" style="@style/adetail_move"
+        android:contentDescription="@string/schedule_move_down" app:icon="@drawable/adetail_caret_down_bold" />
+    <com.google.android.material.button.MaterialButton android:id="@+id/trip_row_action" style="@style/adetail_flat_button"
+        android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="@dimen/adetail_link_height"
+        android:gravity="end|center_vertical" android:fontFamily="@font/pretendard_semibold" app:fontFamily="@font/pretendard_semibold"
+        android:textColor="?attr/colorPrimary" android:textSize="@dimen/adetail_body_size" />
 </LinearLayout>

@@ -51,9 +51,9 @@ public final class HomeFragment extends Fragment {
     @Override public void onViewCreated(@NonNull View view, @Nullable Bundle state) {
         super.onViewCreated(view, state);
         model = new ViewModelProvider(requireParentFragment()).get(TripViewModel.class);
-        bindStat(binding.homeStatTrips, R.drawable.ic_trips_24, R.string.home_stat_trips);
-        bindStat(binding.homeStatCells, R.drawable.ic_cell_24, R.string.home_stat_cells);
-        bindStat(binding.homeStatRegions, R.drawable.ic_place_24, R.string.home_stat_regions);
+        bindStat(binding.homeStatTrips, R.drawable.ahome_trip_fill, R.string.home_stat_trips);
+        bindStat(binding.homeStatCells, R.drawable.ahome_cell_fill, R.string.home_stat_cells);
+        bindStat(binding.homeStatRegions, R.drawable.ahome_pin_fill, R.string.home_stat_regions);
         binding.homeStatRegions.homeStatValue.setText(getString(R.string.home_stat_count, 0));
         records = new ViewModelProvider(requireActivity()).get(RecordViewModel.class);
         records.cellCount().observe(getViewLifecycleOwner(), count -> binding.homeStatCells.homeStatValue.setText(getString(R.string.home_stat_count, count == null ? 0 : count.intValue())));
@@ -109,7 +109,7 @@ public final class HomeFragment extends Fragment {
             cellSheet = new BottomSheetDialog(requireContext());
             cellSheet.setContentView(SheetCellRecordsBinding.inflate(getLayoutInflater()).getRoot());
             cellSheet.setOnDismissListener(ignored -> { cellSheet = null; records.closeCell(); });
-            cellSheet.show();
+            AppWindowBars.show(cellSheet);
         }
         LinearLayout entries = cellSheet.findViewById(R.id.cell_sheet_entries);
         android.widget.TextView status = cellSheet.findViewById(R.id.cell_sheet_status);

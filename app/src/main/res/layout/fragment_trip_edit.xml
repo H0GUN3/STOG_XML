@@ -10,7 +10,7 @@
         android:paddingHorizontal="@dimen/screen_padding_horizontal"
         android:paddingVertical="@dimen/space_large">
         <com.google.android.material.textview.MaterialTextView
-            style="@style/TextAppearance.Material3.BodyMedium"
+            style="@style/aform_intro"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/trip_edit_body"
@@ -28,12 +28,12 @@
             layout="@layout/view_trip_dates"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_medium" />
+            android:layout_marginTop="@dimen/space_extra_large" />
         <!-- Hold the selected ISO dates for the draft; the card above is the visible control. -->
         <EditText android:id="@+id/trip_edit_start" android:layout_width="1dp" android:layout_height="1dp" android:importantForAutofill="no" android:inputType="date" android:visibility="gone" />
         <EditText android:id="@+id/trip_edit_end" android:layout_width="1dp" android:layout_height="1dp" android:importantForAutofill="no" android:inputType="date" android:visibility="gone" />
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/trip_edit_submit" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/space_large" android:minHeight="@dimen/control_min_height" android:text="@string/trip_edit_submit" />
+            android:id="@+id/trip_edit_submit" style="@style/aform_primary" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/space_extra_large" android:text="@string/trip_edit_submit" />
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/trip_edit_status" style="@style/TextAppearance.Material3.BodyMedium" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/space_medium" android:accessibilityLiveRegion="polite" />
     </LinearLayout>

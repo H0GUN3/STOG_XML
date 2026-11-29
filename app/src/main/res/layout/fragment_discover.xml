@@ -3,14 +3,19 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical">
-    <ImageView
-        android:layout_width="wrap_content"
-        android:layout_height="@dimen/toolbar_logo_height"
-        android:layout_gravity="center_horizontal"
-        android:layout_marginVertical="@dimen/space_medium"
-        android:adjustViewBounds="true"
-        android:contentDescription="@string/app_name"
-        android:src="@drawable/stog_wordmark_tinted" />
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/asocial_masthead_height"
+        android:paddingHorizontal="@dimen/screen_padding_horizontal">
+        <ImageView
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/toolbar_logo_height"
+            android:layout_gravity="start|center_vertical"
+            android:adjustViewBounds="true"
+            android:contentDescription="@string/app_name"
+            android:src="@drawable/stog_wordmark_tinted" />
+    </FrameLayout>
+    <View style="@style/asocial_separator" />
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/discover_feed"
         android:layout_width="match_parent"

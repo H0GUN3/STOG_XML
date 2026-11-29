@@ -1,0 +1,44 @@
+<resources>
+    <dimen name="aform_mark_width">72dp</dimen>
+    <dimen name="aform_mark_height">80dp</dimen>
+    <dimen name="aform_space_16">16dp</dimen>
+    <dimen name="aform_title_size">28sp</dimen>
+    <dimen name="aform_section_size">19sp</dimen>
+
+    <style name="aform_title" parent="TextAppearance.Material3.HeadlineMedium">
+        <item name="android:textSize">@dimen/aform_title_size</item>
+        <item name="android:letterSpacing">-0.025</item>
+        <item name="fontFamily">@font/pretendard_semibold</item>
+        <item name="android:fontFamily">@font/pretendard_semibold</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+    </style>
+    <style name="aform_section" parent="aform_title">
+        <item name="android:textSize">@dimen/aform_section_size</item>
+        <item name="android:letterSpacing">-0.02</item>
+    </style>
+    <style name="aform_intro" parent="TextAppearance.Material3.BodyLarge">
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
+    </style>
+    <style name="aform_primary" parent="Widget.STOG.Button">
+        <item name="android:minHeight">@dimen/control_min_height</item>
+        <item name="fontFamily">@font/pretendard_semibold</item>
+        <item name="android:fontFamily">@font/pretendard_semibold</item>
+    </style>
+    <style name="aform_secondary" parent="Widget.STOG.Button.Text">
+        <item name="android:minHeight">@dimen/control_min_height</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+        <item name="fontFamily">@font/pretendard_medium</item>
+        <item name="android:fontFamily">@font/pretendard_medium</item>
+    </style>
+    <style name="aform_flat_card" parent="Widget.STOG.Card.Raised">
+        <item name="cardCornerRadius">0dp</item>
+        <item name="cardUseCompatPadding">false</item>
+        <item name="cardPreventCornerOverlap">false</item>
+    </style>
+    <style name="aform_rule" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">@dimen/divider_thickness</item>
+        <item name="android:background">?attr/colorOutlineVariant</item>
+        <item name="android:importantForAccessibility">no</item>
+    </style>
+</resources>

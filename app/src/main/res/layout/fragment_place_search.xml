@@ -7,26 +7,32 @@
     android:paddingHorizontal="@dimen/screen_padding_horizontal"
     android:paddingVertical="@dimen/space_large">
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/place_import_entry"
-        style="@style/Widget.Material3.Button.OutlinedButton"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:minHeight="@dimen/control_min_height"
-        android:text="@string/place_import_entry" />
-
-    <com.google.android.material.textfield.TextInputLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/space_medium"
-        android:hint="@string/place_query_label">
-        <com.google.android.material.textfield.TextInputEditText
-            android:id="@+id/place_query_input"
-            android:layout_width="match_parent"
+        android:baselineAligned="false"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+        <com.google.android.material.textfield.TextInputLayout
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:imeOptions="actionSearch"
-            android:inputType="text" />
-    </com.google.android.material.textfield.TextInputLayout>
+            android:layout_weight="1"
+            android:hint="@string/place_query_label">
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/place_query_input"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:imeOptions="actionSearch"
+                android:inputType="text" />
+        </com.google.android.material.textfield.TextInputLayout>
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/place_search_submit"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/space_small"
+            android:minHeight="@dimen/control_min_height"
+            android:text="@string/place_search_action" />
+    </LinearLayout>
 
     <com.google.android.material.textfield.TextInputLayout
         android:layout_width="match_parent"
@@ -57,19 +63,24 @@
         android:layout_height="wrap_content"
         android:orientation="horizontal">
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/place_search_clear"
+            android:id="@+id/place_import_entry"
             style="@style/Widget.STOG.Button.Text"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="@string/place_clear_action" />
+            android:gravity="start|center_vertical"
+            android:paddingStart="0dp"
+            android:text="@string/place_import_entry" />
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/place_search_submit"
-            android:layout_width="0dp"
+            android:id="@+id/place_search_clear"
+            style="@style/Widget.STOG.Button.Text"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/place_search_action" />
+            android:text="@string/place_clear_action"
+            android:textColor="?attr/colorOnSurfaceVariant" />
     </LinearLayout>
+
+    <View style="@style/aplace_rule" />
 
     <com.google.android.material.progressindicator.LinearProgressIndicator
         android:id="@+id/place_search_progress"
@@ -79,22 +90,9 @@
         android:indeterminate="true"
         android:visibility="gone" />
 
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/place_search_results"
-            android:layout_marginHorizontal="@dimen/card_shadow_outset"
-            android:clipToPadding="false"
-            android:paddingHorizontal="@dimen/card_shadow_inset"
-            android:paddingTop="@dimen/card_shadow_inset"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:layout_marginTop="@dimen/space_medium"
-        android:nestedScrollingEnabled="true"
-        app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
-
     <com.google.android.material.textview.MaterialTextView
         android:id="@+id/place_search_status"
-        style="@style/TextAppearance.Material3.BodyMedium"
+        style="@style/aplace_meta"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/space_small"
@@ -107,4 +105,13 @@
         android:layout_height="wrap_content"
         android:text="@string/trips_retry"
         android:visibility="gone" />
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/place_search_results"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:nestedScrollingEnabled="true"
+        app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
 </LinearLayout>

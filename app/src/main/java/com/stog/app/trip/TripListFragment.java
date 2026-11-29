@@ -69,6 +69,7 @@ public final class TripListFragment extends Fragment {
             case LOADING -> R.string.trips_loading; default -> 0;
         };
         binding.tripListStatus.setText(text == 0 ? "" : getString(text));
+        binding.tripListStatus.setVisibility(text == 0 ? View.GONE : View.VISIBLE);
     }
     private void captureAnchor() {
         if (binding == null || model.list().getValue() == null

@@ -1,0 +1,15 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 26% and 56% of the 448dp cover; the middle of the photograph remains clear. -->
+    <item android:height="116.48dp" android:gravity="top|fill_horizontal">
+        <shape>
+            <gradient android:angle="270" android:startColor="@color/adetail_scrim_top"
+                android:endColor="@android:color/transparent" />
+        </shape>
+    </item>
+    <item android:height="250.88dp" android:gravity="bottom|fill_horizontal">
+        <shape>
+            <gradient android:angle="270" android:startColor="@android:color/transparent"
+                android:endColor="@color/adetail_scrim_bottom" />
+        </shape>
+    </item>
+</layer-list>

@@ -62,7 +62,7 @@ public final class AccountFragment extends Fragment {
             ((MainFragment) requireParentFragment()).logout();
         });
         moreSheet = dialog;
-        dialog.show();
+        AppWindowBars.show(dialog);
     }
 
     @Override public void onDestroyView() {

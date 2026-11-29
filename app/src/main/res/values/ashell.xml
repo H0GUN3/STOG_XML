@@ -1,0 +1,25 @@
+<resources>
+    <item name="a_hero_scroll" type="id" />
+    <item name="a_hero_sheet" type="id" />
+    <dimen name="ashell_toolbar_height">52dp</dimen>
+    <dimen name="ashell_logo_height">22dp</dimen>
+    <dimen name="ashell_toolbar_title">17sp</dimen>
+    <dimen name="ashell_tab_label">11sp</dimen>
+    <dimen name="ashell_tab_gap">3dp</dimen>
+    <dimen name="ashell_icon">24dp</dimen>
+    <dimen name="ashell_camera_width">52dp</dimen>
+    <dimen name="ashell_camera_height">58dp</dimen>
+    <color name="ashell_tab_idle">#8B9097</color>
+    <style name="ashell_toolbar_title" parent="TextAppearance.Material3.TitleMedium">
+        <item name="android:textSize">@dimen/ashell_toolbar_title</item>
+    </style>
+    <style name="ashell_tab" parent="TextAppearance.Material3.LabelSmall">
+        <item name="android:textSize">@dimen/ashell_tab_label</item>
+        <item name="android:fontFamily">@font/pretendard_medium</item>
+        <item name="fontFamily">@font/pretendard_medium</item>
+    </style>
+    <style name="ashell_tab_selected" parent="ashell_tab">
+        <item name="android:fontFamily">@font/pretendard_semibold</item>
+        <item name="fontFamily">@font/pretendard_semibold</item>
+    </style>
+</resources>

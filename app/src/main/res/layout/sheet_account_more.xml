@@ -4,19 +4,15 @@
     android:layout_height="wrap_content"
     android:orientation="vertical"
     android:paddingHorizontal="@dimen/screen_padding_horizontal"
+    android:paddingTop="@dimen/asocial_space_16"
     android:paddingBottom="@dimen/space_large">
     <com.google.android.material.button.MaterialButton
         android:id="@+id/sheet_edit_profile"
-        style="@style/Widget.STOG.Button.Text"
-        android:layout_width="match_parent"
-        android:layout_height="@dimen/control_min_height"
-        android:gravity="start|center_vertical"
+        style="@style/asocial_sheet_action"
         android:text="@string/profile_edit" />
+    <View style="@style/asocial_separator" />
     <com.google.android.material.button.MaterialButton
         android:id="@+id/sheet_logout"
-        style="@style/Widget.STOG.Button.Text"
-        android:layout_width="match_parent"
-        android:layout_height="@dimen/control_min_height"
-        android:gravity="start|center_vertical"
+        style="@style/asocial_sheet_action"
         android:text="@string/auth_logout_action" />
 </LinearLayout>

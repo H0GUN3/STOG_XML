@@ -6,20 +6,29 @@
     android:paddingHorizontal="@dimen/screen_padding_horizontal"
     android:paddingVertical="@dimen/space_large">
     <com.google.android.material.textview.MaterialTextView
-        style="@style/TextAppearance.Material3.TitleMedium"
+        style="@style/ahome_section_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="@string/record_cell_title" />
-    <com.google.android.material.textview.MaterialTextView
-        android:id="@+id/cell_sheet_status"
-        style="@style/TextAppearance.Material3.BodyMedium"
+    <androidx.core.widget.NestedScrollView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/space_small"
-        android:textColor="?attr/colorOnSurfaceVariant" />
-    <LinearLayout
-        android:id="@+id/cell_sheet_entries"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical" />
+        android:layout_marginTop="@dimen/space_small">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+            <LinearLayout
+                android:id="@+id/cell_sheet_entries"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+            <com.google.android.material.textview.MaterialTextView
+                android:id="@+id/cell_sheet_status"
+                style="@style/aplace_meta"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:accessibilityLiveRegion="polite" />
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
 </LinearLayout>

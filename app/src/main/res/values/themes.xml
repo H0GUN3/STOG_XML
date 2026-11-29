@@ -1,6 +1,6 @@
 <resources>
     <style name="Base.Theme.STOG" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="colorPrimary">@color/stog_seed</item>
+        <item name="colorPrimary">@color/stog_accent</item>
         <item name="colorSecondary">@color/stog_seed</item>
         <item name="colorTertiary">@color/stog_seed</item>
         <item name="colorOnPrimary">@color/stog_surface</item>
@@ -52,6 +52,8 @@
     </style>
     <style name="Widget.STOG.Button.Outlined" parent="Widget.Material3.Button.OutlinedButton">
         <item name="cornerRadius">@dimen/corner_radius</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+        <item name="strokeColor">?attr/colorOutlineVariant</item>
     </style>
     <style name="Widget.STOG.Button.Text" parent="Widget.Material3.Button.TextButton">
         <item name="cornerRadius">@dimen/corner_radius</item>
@@ -63,6 +65,7 @@
         <item name="shapeAppearance">@style/ShapeAppearance.STOG</item>
     </style>
     <style name="ThemeOverlay.STOG.AlertDialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="elevationOverlayEnabled">false</item>
         <item name="alertDialogStyle">@style/Widget.STOG.AlertDialog</item>
     </style>
     <style name="Widget.STOG.BottomNavigation" parent="Widget.Material3.BottomNavigationView">
@@ -89,9 +92,17 @@
         <item name="elevationOverlayEnabled">false</item>
     </style>
     <style name="Widget.STOG.BottomSheet" parent="Widget.Material3.BottomSheet.Modal">
-        <item name="shapeAppearance">@style/ShapeAppearance.STOG</item>
+        <item name="backgroundTint">?attr/colorSurface</item>
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearanceOverlay.STOG.Sheet</item>
+    </style>
+    <style name="ShapeAppearanceOverlay.STOG.Sheet" parent="">
+        <item name="cornerSizeTopLeft">24dp</item>
+        <item name="cornerSizeTopRight">24dp</item>
+        <item name="cornerSizeBottomLeft">0dp</item>
+        <item name="cornerSizeBottomRight">0dp</item>
     </style>
     <style name="ThemeOverlay.STOG.BottomSheetDialog" parent="ThemeOverlay.Material3.BottomSheetDialog">
+        <item name="elevationOverlayEnabled">false</item>
         <item name="bottomSheetStyle">@style/Widget.STOG.BottomSheet</item>
     </style>
 </resources>

@@ -10,7 +10,7 @@
         android:paddingHorizontal="@dimen/screen_padding_horizontal"
         android:paddingVertical="@dimen/space_large">
         <com.google.android.material.textview.MaterialTextView
-            style="@style/TextAppearance.Material3.BodyMedium"
+            style="@style/aform_intro"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/trip_join_body"
@@ -45,10 +45,10 @@
         </com.google.android.material.textfield.TextInputLayout>
         <com.google.android.material.button.MaterialButton
             android:id="@+id/trip_join_submit"
+            style="@style/aform_primary"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_large"
-            android:minHeight="@dimen/control_min_height"
+            android:layout_marginTop="@dimen/space_extra_large"
             android:text="@string/trip_join_submit" />
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/trip_join_status"

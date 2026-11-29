@@ -8,11 +8,10 @@
     android:paddingVertical="@dimen/space_large">
 
     <com.google.android.material.textview.MaterialTextView
-        style="@style/TextAppearance.Material3.BodyMedium"
+        style="@style/aplace_meta"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="@string/place_import_intro"
-        android:textColor="?attr/colorOnSurfaceVariant" />
+        android:text="@string/place_import_intro" />
 
     <com.google.android.material.textfield.TextInputLayout
         android:id="@+id/import_trip_layout"
@@ -20,7 +19,8 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/space_medium"
-        android:hint="@string/place_import_trip_label">
+        android:hint="@string/place_import_trip_label"
+        app:shapeAppearance="@style/ShapeAppearance.STOG">
         <com.google.android.material.textfield.MaterialAutoCompleteTextView
             android:id="@+id/import_trip_input"
             android:layout_width="match_parent"
@@ -43,8 +43,9 @@
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/import_submit"
-        android:layout_width="match_parent"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:layout_gravity="end"
         android:layout_marginTop="@dimen/space_medium"
         android:minHeight="@dimen/control_min_height"
         android:text="@string/place_import_submit" />
@@ -60,7 +61,7 @@
 
     <com.google.android.material.textview.MaterialTextView
         android:id="@+id/import_status"
-        style="@style/TextAppearance.Material3.BodyMedium"
+        style="@style/aplace_meta"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/space_small"
