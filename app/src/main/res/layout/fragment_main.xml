@@ -11,6 +11,7 @@
         android:fillViewport="true">
 
         <LinearLayout
+            android:id="@+id/auth_content"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:focusableInTouchMode="true"
@@ -32,22 +33,6 @@
                     android:layout_gravity="bottom"
                     android:importantForAccessibility="no"
                     android:background="@drawable/auth_coast_fade" />
-                <FrameLayout
-                    android:layout_width="@dimen/aform_mark_width"
-                    android:layout_height="@dimen/aform_mark_height"
-                    android:layout_gravity="bottom|start"
-                    android:layout_marginStart="@dimen/screen_padding_horizontal">
-                    <ImageView
-                        android:id="@+id/auth_logo"
-                        android:layout_width="@dimen/logo_size"
-                        android:layout_height="@dimen/logo_size"
-                        android:layout_gravity="center"
-                        android:contentDescription="@null"
-                        android:importantForAccessibility="no"
-                        android:forceDarkAllowed="false"
-                        android:src="@drawable/stog_mark_tinted"
-                        android:visibility="visible" />
-                </FrameLayout>
             </FrameLayout>
 
             <LinearLayout
@@ -56,6 +41,14 @@
                 android:orientation="vertical"
                 android:paddingHorizontal="@dimen/screen_padding_horizontal"
                 android:paddingBottom="@dimen/screen_padding_vertical">
+
+            <ImageView
+                android:id="@+id/auth_logo"
+                android:layout_width="wrap_content"
+                android:layout_height="@dimen/auth_wordmark_height"
+                android:adjustViewBounds="true"
+                android:importantForAccessibility="no"
+                android:src="@drawable/stog_wordmark_tinted" />
 
             <com.google.android.material.textview.MaterialTextView
                 style="@style/aform_title"

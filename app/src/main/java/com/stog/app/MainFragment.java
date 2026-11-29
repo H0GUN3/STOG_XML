@@ -323,6 +323,7 @@ public final class MainFragment extends Fragment {
     }
 
     private void selectSignup() {
+        binding.authContent.requestFocus();
         clearPasswords();
         clearSignupErrors();
         auth.showSignup();
@@ -453,9 +454,8 @@ public final class MainFragment extends Fragment {
                 signup ? R.dimen.space_medium : R.dimen.space_small);
         binding.authTitle.setLayoutParams(titleParams);
         ViewGroup.LayoutParams logoParams = binding.authLogo.getLayoutParams();
-        int logoSize = getResources().getDimensionPixelSize(signup ? R.dimen.signup_logo_size : R.dimen.logo_size);
-        logoParams.width = logoSize;
-        logoParams.height = logoSize;
+        logoParams.height = getResources().getDimensionPixelSize(
+                signup ? R.dimen.signup_wordmark_height : R.dimen.auth_wordmark_height);
         binding.authLogo.setLayoutParams(logoParams);
         binding.authPassword.setImeOptions(signup ? EditorInfo.IME_ACTION_NEXT : EditorInfo.IME_ACTION_DONE);
         int message = message(state);

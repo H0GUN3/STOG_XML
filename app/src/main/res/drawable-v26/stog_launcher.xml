@@ -1,4 +1,16 @@
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@color/stog_seed" />
-    <foreground android:drawable="@drawable/stog_logo" />
+    <foreground>
+        <inset
+            android:insetLeft="22%"
+            android:insetTop="42%"
+            android:insetRight="22%"
+            android:insetBottom="42%">
+            <bitmap
+                android:src="@drawable/stog_wordmark"
+                android:gravity="fill"
+                android:filter="true"
+                android:tint="@color/stog_surface" />
+        </inset>
+    </foreground>
 </adaptive-icon>
