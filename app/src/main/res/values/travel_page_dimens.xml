@@ -1,0 +1,4 @@
+<resources>
+    <dimen name="home_trip_preview_height">112dp</dimen>
+    <dimen name="travel_detail_cover_height">360dp</dimen>
+</resources>

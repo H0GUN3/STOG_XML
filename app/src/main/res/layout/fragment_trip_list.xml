@@ -4,47 +4,57 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="?android:attr/colorBackground"
-    android:orientation="vertical"
-    android:paddingHorizontal="@dimen/screen_padding_horizontal"
-    android:paddingVertical="@dimen/space_large">
-
-    <com.google.android.material.textview.MaterialTextView
-        style="@style/aform_title"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="@string/trips_title"
-        android:textColor="?attr/colorOnSurface" />
-
-    <com.google.android.material.textview.MaterialTextView
-        style="@style/aform_intro"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/space_small"
-        android:text="@string/trips_subtitle"
-        android:textColor="?attr/colorOnSurfaceVariant" />
+    android:orientation="vertical">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/space_large"
-        android:baselineAligned="false"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/trip_create_action"
-            style="@style/aform_primary"
-            android:layout_width="0dp"
+        android:orientation="vertical"
+        android:background="?attr/colorSurface"
+        android:paddingHorizontal="@dimen/screen_padding_horizontal"
+        android:paddingTop="@dimen/space_medium"
+        android:paddingBottom="@dimen/aform_space_16">
+        <com.google.android.material.textview.MaterialTextView
+            style="@style/aform_title"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/trip_create_action" />
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/trip_join_action"
-            style="@style/aform_secondary"
-            android:layout_width="0dp"
+            android:text="@string/trips_title"
+            android:textColor="?attr/colorOnSurface" />
+
+        <com.google.android.material.textview.MaterialTextView
+            style="@style/aform_intro"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="@dimen/space_small"
-            android:layout_weight="1"
-            android:text="@string/trip_join_action" />
+            android:layout_marginTop="@dimen/ahome_space_4"
+            android:text="@string/trips_subtitle"
+            android:textColor="?attr/colorOnSurfaceVariant" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_medium"
+            android:baselineAligned="false"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/trip_create_action"
+                style="@style/aform_primary"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                app:icon="@drawable/ic_add_24"
+                app:iconSize="@dimen/adetail_small_icon"
+                app:iconGravity="textStart"
+                android:text="@string/trip_create_action" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/trip_join_action"
+                style="@style/aform_secondary"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/space_small"
+                android:layout_weight="1"
+                android:text="@string/trip_join_action" />
+        </LinearLayout>
     </LinearLayout>
 
     <com.google.android.material.progressindicator.LinearProgressIndicator
@@ -52,6 +62,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/space_medium"
+        android:layout_marginHorizontal="@dimen/screen_padding_horizontal"
         android:contentDescription="@string/trips_loading"
         android:indeterminate="true"
         android:visibility="gone" />
@@ -63,6 +74,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/space_medium"
         android:accessibilityLiveRegion="polite"
+        android:layout_marginHorizontal="@dimen/screen_padding_horizontal"
         android:textColor="?attr/colorOnSurfaceVariant" />
 
     <com.google.android.material.button.MaterialButton
@@ -72,6 +84,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/space_small"
         android:text="@string/trips_retry"
+        android:layout_marginStart="@dimen/screen_padding_horizontal"
         android:visibility="gone" />
 
     <androidx.recyclerview.widget.RecyclerView
@@ -79,6 +92,9 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_marginTop="@dimen/aform_space_16"
+        android:paddingHorizontal="@dimen/screen_padding_horizontal"
+        android:paddingBottom="@dimen/screen_padding_vertical"
+        android:clipToPadding="false"
         android:layout_weight="1"
         android:nestedScrollingEnabled="true"
         app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />

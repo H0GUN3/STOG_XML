@@ -169,6 +169,9 @@ public final class HomeFragment extends Fragment {
 
     private void addTripCard(AuthApiClient.Trip trip) {
         ItemTripBinding card = ItemTripBinding.inflate(getLayoutInflater(), binding.homeTripCards, true);
+        ViewGroup.LayoutParams photo = card.tripRowPhoto.getLayoutParams();
+        photo.height = getResources().getDimensionPixelSize(R.dimen.home_trip_preview_height);
+        card.tripRowPhoto.setLayoutParams(photo);
         int generation = cardGeneration;
         TripCard.bind(card, trip, (cover, callback) -> model.loadCoverImage(cover, true, result -> {
             if (binding == null || generation != cardGeneration) {

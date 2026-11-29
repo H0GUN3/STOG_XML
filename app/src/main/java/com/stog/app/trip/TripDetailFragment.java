@@ -9,7 +9,6 @@ import android.content.ContentResolver;
 import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
-import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -225,6 +224,7 @@ public final class TripDetailFragment extends Fragment {
         for (AuthApiClient.BasketItem item : state.basket().items()) {
             ItemTripRowBinding row = ItemTripRowBinding.inflate(getLayoutInflater(), binding.tripBasketRows, false);
             row.tripRowName.setText(item.placeName() == null ? getString(R.string.trip_basket_item) : item.placeName());
+            row.tripRowName.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_place_24, 0, 0, 0);
             row.tripRowAction.setText(R.string.schedule_add);
             row.tripRowAction.setVisibility(editable ? View.VISIBLE : View.GONE);
             row.tripRowAction.setOnClickListener(ignored -> pickDay(item.tripItemId()));
@@ -275,11 +275,6 @@ public final class TripDetailFragment extends Fragment {
         for (int index = 0; index < days.size(); index++) {
             String date = days.get(index).toString();
             TextView header = (TextView) getLayoutInflater().inflate(R.layout.adetail_day, binding.tripScheduleRows, false);
-            if (index > 0) {
-                header.setMinHeight(px(R.dimen.adetail_day_next_height));
-                header.setGravity(Gravity.BOTTOM);
-                header.setPadding(0, 0, 0, px(R.dimen.adetail_day_bottom));
-            }
             androidx.core.view.ViewCompat.setAccessibilityHeading(header, true);
             header.setText(dayLabel(index, days.get(index)));
             binding.tripScheduleRows.addView(header);

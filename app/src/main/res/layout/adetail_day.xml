@@ -1,3 +1,6 @@
 <com.google.android.material.textview.MaterialTextView xmlns:android="http://schemas.android.com/apk/res/android"
     style="@style/adetail_label" android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:layout_marginTop="@dimen/space_small"
+    android:paddingHorizontal="@dimen/space_medium"
+    android:background="?attr/colorSurfaceContainer"
     android:minHeight="@dimen/adetail_day_height" android:gravity="center_vertical" />
