@@ -57,8 +57,8 @@ final class AuthService {
         this.restrictedOwnerUserId = restrictedOwner(restrictedOwnerEnabled, restrictedOwnerUserId);
     }
 
-    Tokens signup(String rawUsername, String rawPassword, String rawDisplayName) {
-        if (restrictedOwnerUserId != null) throw AuthException.registrationUnavailable();
+    Tokens signup(String rawUsername, String rawPassword, String rawDisplayName, String invitationToken) {
+        if (restrictedOwnerUserId != null && invitationToken == null) throw AuthException.registrationUnavailable();
         String username = username(rawUsername);
         String displayName = displayName(rawDisplayName);
         String password = password(rawPassword);
@@ -67,8 +67,11 @@ final class AuthService {
         try {
             return transactions.execute(status -> {
                 Instant now = databaseNow();
+                boolean admitted = restrictedOwnerUserId != null;
+                if (admitted && !activeInvitation(invitationToken)) throw AuthException.registrationUnavailable();
                 UUID userId = UUID.randomUUID();
-                jdbc.update("INSERT INTO stog_user(id,display_name) VALUES (?,?)", userId, displayName);
+                jdbc.update("INSERT INTO stog_user(id,display_name,invite_admitted_at) VALUES (?,?,?)",
+                    userId, displayName, admitted ? at(now) : null);
                 jdbc.update("INSERT INTO auth_password_credential(user_id,username,password_hash,created_at,password_changed_at) "
                         + "VALUES (?,?,?,?,?)",
                     userId, username, passwordHash, at(now), at(now));
@@ -79,7 +82,7 @@ final class AuthService {
         }
     }
 
-    Tokens login(String rawUsername, String rawPassword) {
+    Tokens login(String rawUsername, String rawPassword, String invitationToken) {
         String username = username(rawUsername);
         String password = password(rawPassword);
         List<PasswordCredential> credentials = jdbc.query(
@@ -91,7 +94,7 @@ final class AuthService {
         String upgradedHash = matches && credential != null && passwordEncoder.upgradeEncoding(comparedHash)
             ? passwordEncoder.encode(password) : null;
         LoginOutcome outcome = transactions.execute(status ->
-            loginInTransaction(username, credential, matches, upgradedHash));
+            loginInTransaction(username, credential, matches, upgradedHash, invitationToken));
         if (!outcome.success()) throw AuthException.required();
         return outcome.tokens();
     }
@@ -114,7 +117,7 @@ final class AuthService {
             if (restrictedOwnerUserId != null) {
                 List<UUID> mappedUsers = jdbc.query("SELECT user_id FROM auth_identity WHERE provider='KAKAO' AND subject=?",
                     (result, row) -> result.getObject(1, UUID.class), identity.subject());
-                if (mappedUsers.size() != 1 || !restrictedOwnerUserId.equals(mappedUsers.get(0))) {
+                if (mappedUsers.size() != 1 || !accessAllowed(mappedUsers.get(0))) {
                     throw AuthException.required();
                 }
                 userId = mappedUsers.get(0);
@@ -138,7 +141,7 @@ final class AuthService {
     }
 
     private LoginOutcome loginInTransaction(String username, PasswordCredential credential, boolean matches,
-            String upgradedHash) {
+            String upgradedHash, String invitationToken) {
         Instant now = databaseNow();
         cleanupAttempts(now);
         boolean blocked = jdbc.query(
@@ -146,7 +149,7 @@ final class AuthService {
             (result, row) -> nullableInstant(result.getObject(1, OffsetDateTime.class)), username).stream()
             .anyMatch(until -> until != null && until.isAfter(now));
         UUID userId = credential == null ? null : credential.userId();
-        if (blocked || !matches || userId == null || !ownerAllowed(userId)) {
+        if (blocked || !matches || userId == null || !(accessAllowed(userId) || admit(userId, invitationToken, now))) {
             recordFailure(username, now);
             return LoginOutcome.failure();
         }
@@ -216,7 +219,7 @@ final class AuthService {
                 nullableInstant(result.getObject(5, OffsetDateTime.class)), result.getObject(6, UUID.class)), refreshHash);
         if (rows.isEmpty()) return RefreshOutcome.failure();
         RefreshRow row = rows.get(0);
-        if (!ownerAllowed(row.userId())) return RefreshOutcome.failure();
+        if (!accessAllowed(row.userId())) return RefreshOutcome.failure();
         if (row.usedAt() != null) {
             if (row.revokedAt() == null) jdbc.update("UPDATE auth_session SET revoked_at=? WHERE id=? AND revoked_at IS NULL", at(now), row.sessionId());
             return RefreshOutcome.failure();
@@ -252,11 +255,28 @@ final class AuthService {
         List<UUID> users = jdbc.query("SELECT user_id FROM auth_session WHERE access_token_hash=? AND revoked_at IS NULL "
                 + "AND access_expires_at>clock_timestamp() AND absolute_expires_at>clock_timestamp()",
             (result, row) -> result.getObject(1, UUID.class), hash(accessToken));
-        return users.size() == 1 && ownerAllowed(users.get(0)) ? new AuthenticatedUser(users.get(0)) : null;
+        return users.size() == 1 && accessAllowed(users.get(0)) ? new AuthenticatedUser(users.get(0)) : null;
     }
 
-    private boolean ownerAllowed(UUID userId) {
-        return restrictedOwnerUserId == null || restrictedOwnerUserId.equals(userId);
+    /** Restricted test mode admits the owner and accounts that presented a valid trip invitation. */
+    private boolean accessAllowed(UUID userId) {
+        if (restrictedOwnerUserId == null || restrictedOwnerUserId.equals(userId)) return true;
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+            "SELECT invite_admitted_at IS NOT NULL FROM stog_user WHERE id=?", Boolean.class, userId));
+    }
+
+    private boolean admit(UUID userId, String invitationToken, Instant now) {
+        if (!activeInvitation(invitationToken)) return false;
+        jdbc.update("UPDATE stog_user SET invite_admitted_at=? WHERE id=? AND invite_admitted_at IS NULL", at(now), userId);
+        return true;
+    }
+
+    private boolean activeInvitation(String invitationToken) {
+        if (invitationToken == null) return false;
+        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM trip_invitation i "
+                + "JOIN trip t ON t.id=i.trip_id WHERE i.token_hash=? AND i.revoked_at IS NULL "
+                + "AND i.expires_at>clock_timestamp() AND t.deleted_at IS NULL)",
+            Boolean.class, TripCollaborationService.tokenHash(invitationToken)));
     }
 
     private static UUID restrictedOwner(boolean enabled, String configuredUserId) {

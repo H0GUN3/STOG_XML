@@ -18,7 +18,7 @@ def settingValue = { String localName, String environmentName ->
 }
 
 String serverBaseUrl = settingValue('stog.server.baseUrl', 'STOG_SERVER_BASE_URL')
-String inviteHost = settingValue('stog.invite.host', 'STOG_INVITE_HOST') ?: 'stog-invite.pages.dev'
+String inviteHost = settingValue('stog.invite.host', 'STOG_INVITE_HOST') ?: 'invite.genn.club'
 String downloadAbi = providers.gradleProperty('stogAbi').orNull
 boolean localInstrumentationFixture = providers.gradleProperty('stogLocalInstrumentationFixture').orNull == 'true'
 boolean releaseRequested = gradle.startParameter.taskNames.any { it.toLowerCase(Locale.ROOT).contains('release') }
