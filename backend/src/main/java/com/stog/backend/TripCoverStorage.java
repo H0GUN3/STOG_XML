@@ -40,6 +40,7 @@ import javax.imageio.stream.ImageOutputStream;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -56,14 +57,22 @@ public class TripCoverStorage {
     private static final String GC_PENDING = ".gc-pending";
 
     private final String configuredRoot;
+    private final String area;
     private Path root;
     private Path tempRoot;
     private Path coversRoot;
     private final DirectoryCursor tempCursor = new DirectoryCursor();
     private final DirectoryCursor coversCursor = new DirectoryCursor();
 
+    @Autowired
     public TripCoverStorage(@Value("${stog.media.root:}") String configuredRoot) {
+        this(configuredRoot, "covers");
+    }
+
+    /** Same validation and layout for another media area (for example record photos) kept apart from cover reconciliation. */
+    TripCoverStorage(String configuredRoot, String area) {
         this.configuredRoot = configuredRoot;
+        this.area = area;
     }
 
     @PostConstruct
@@ -87,7 +96,7 @@ public class TripCoverStorage {
             Files.delete(probe);
             root = real;
             tempRoot = safeChild(root, "temp");
-            coversRoot = safeChild(root, "covers");
+            coversRoot = safeChild(root, area);
             Files.createDirectories(tempRoot);
             Files.createDirectories(coversRoot);
             assertPrivateDirectory(tempRoot);

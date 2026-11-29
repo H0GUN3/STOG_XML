@@ -71,6 +71,11 @@ public class ApiErrorHandler {
             .body(Map.of("error", detail));
     }
 
+    @ExceptionHandler(RecordException.class)
+    ResponseEntity<Map<String, Object>> recordError(RecordException exception) {
+        return error(exception.status(), exception.code(), exception.getMessage());
+    }
+
     @ExceptionHandler(PlaceCatalogException.class)
     ResponseEntity<Map<String, Object>> placeCatalogError(PlaceCatalogException exception) {
         return error(exception.status(), exception.code(), exception.getMessage());

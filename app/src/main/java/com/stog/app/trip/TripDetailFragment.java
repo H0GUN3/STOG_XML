@@ -32,6 +32,10 @@ import java.util.concurrent.Executors;
 
 public final class TripDetailFragment extends Fragment {
     private MapView basketMap;
+    private com.stog.app.record.RecordViewModel records;
+    private final androidx.activity.result.ActivityResultLauncher<String[]> recordPermissions = registerForActivityResult(
+        new androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions(), granted -> { if (recordPermitted()) runPendingRecordAction(); else if (this.binding != null) this.binding.tripRecordStatus.setText(R.string.record_session_permission); });
+    private Runnable pendingRecordAction;
     private FragmentTripDetailBinding binding;
     private TripViewModel model;
     private final ExecutorService coverWorker = Executors.newSingleThreadExecutor();
@@ -52,6 +56,7 @@ public final class TripDetailFragment extends Fragment {
     @Override public void onViewCreated(@NonNull View view, @Nullable Bundle state) {
         model = new ViewModelProvider(requireParentFragment()).get(TripViewModel.class);
         binding.tripDetailRetry.setOnClickListener(ignored -> model.loadDetail()); binding.tripAddPlace.setOnClickListener(ignored -> open(new PlaceSearchFragment())); binding.tripDetailEdit.setOnClickListener(ignored -> open(new TripEditFragment())); binding.tripDetailMembers.setOnClickListener(ignored -> open(new TripMembersFragment())); binding.tripDetailShare.setOnClickListener(ignored -> model.shareInvitation()); binding.tripDetailStopShare.setOnClickListener(ignored -> model.stopInvitation()); binding.tripDetailLeave.setOnClickListener(ignored -> confirm(R.string.trip_confirm_leave_title, model::leaveTrip)); binding.tripDetailDelete.setOnClickListener(ignored -> confirm(R.string.trip_confirm_delete_title, model::deleteTrip));
+        bindRecordSession();
         binding.tripCoverSelect.setOnClickListener(ignored -> { long selection = ++selectionGeneration; Uri injected = BuildConfig.DEBUG ? debugPickerUri : null; if (injected != null) selectedDocument(injected, selection); else picker.launch(new String[]{"image/jpeg", "image/png"}); }); binding.tripCoverUpload.setOnClickListener(ignored -> model.submitCover()); binding.tripCoverRemove.setOnClickListener(ignored -> confirm(R.string.trip_confirm_cover_remove_title, model::removeCover));
         model.detail().observe(getViewLifecycleOwner(), this::render); model.collaboration().observe(getViewLifecycleOwner(), this::renderCollaboration); model.cover().observe(getViewLifecycleOwner(), this::renderCover); model.loadDetail();
     }
@@ -112,6 +117,49 @@ public final class TripDetailFragment extends Fragment {
     }
     private void renderCollaboration(TripViewModel.CollaborationState state) { binding.tripDetailCollaborationStatus.setText(switch (state.kind()) { case LOADING -> getString(R.string.trip_collaboration_loading); case RETRYABLE_ERROR -> getString(R.string.trip_collaboration_retryable); case VERSION_CONFLICT -> getString(R.string.trip_collaboration_conflict); case DATE_RANGE_CONFLICT -> getString(R.string.trip_collaboration_date_conflict); case ADMIN_REQUIRED -> getString(R.string.trip_collaboration_forbidden); case LAST_ADMIN_REQUIRED -> getString(R.string.trip_collaboration_last_admin); case INVITATION_UNUSABLE -> getString(R.string.trip_collaboration_invite_unusable); default -> ""; }); String inviteUri = model.consumePendingShareUri(); if (inviteUri != null) { startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, inviteUri), getString(R.string.trip_share_chooser))); model.invitationShared(); } }
     private void confirm(int title, Runnable action) { new MaterialAlertDialogBuilder(requireContext()).setTitle(title).setMessage(R.string.trip_confirm_body).setNegativeButton(R.string.trip_confirm_cancel, null).setPositiveButton(R.string.trip_confirm_continue, (dialog, which) -> action.run()).show(); }
+    private void bindRecordSession() {
+        records = new ViewModelProvider(requireActivity()).get(com.stog.app.record.RecordViewModel.class);
+        records.session().observe(getViewLifecycleOwner(), this::renderRecordSession);
+        binding.tripRecordEnd.setOnClickListener(ignored -> records.endSession());
+        records.loadSession();
+    }
+
+    private void renderRecordSession(com.stog.app.record.RecordViewModel.SessionState state) {
+        if (binding == null) return;
+        String tripId = model.selectedTripId();
+        boolean mine = tripId != null && tripId.equals(state.tripId());
+        boolean other = !mine && (state.kind() == com.stog.app.record.RecordViewModel.SessionKind.ACTIVE || state.kind() == com.stog.app.record.RecordViewModel.SessionKind.PAUSED);
+        binding.tripRecordEnd.setVisibility(mine ? View.VISIBLE : View.GONE);
+        binding.tripRecordPrimary.setEnabled(!other && state.kind() != com.stog.app.record.RecordViewModel.SessionKind.UNKNOWN);
+        if (other) { binding.tripRecordStatus.setText(R.string.record_session_other_trip); binding.tripRecordPrimary.setText(R.string.record_session_start); binding.tripRecordPrimary.setOnClickListener(null); return; }
+        switch (mine ? state.kind() : com.stog.app.record.RecordViewModel.SessionKind.NONE) {
+            case ACTIVE -> { binding.tripRecordStatus.setText(R.string.record_session_active); binding.tripRecordPrimary.setText(R.string.record_session_pause); binding.tripRecordPrimary.setOnClickListener(ignored -> records.pauseSession()); }
+            case PAUSED -> { binding.tripRecordStatus.setText(R.string.record_session_paused); binding.tripRecordPrimary.setText(R.string.record_session_resume); binding.tripRecordPrimary.setOnClickListener(ignored -> withRecordPermission(() -> records.resumeSession())); }
+            default -> {
+                binding.tripRecordStatus.setText(state.kind() == com.stog.app.record.RecordViewModel.SessionKind.ERROR ? R.string.record_session_error : R.string.record_session_idle);
+                binding.tripRecordPrimary.setText(R.string.record_session_start);
+                binding.tripRecordPrimary.setOnClickListener(ignored -> withRecordPermission(() -> { String id = model.selectedTripId(); if (id != null) records.startSession(id); }));
+            }
+        }
+    }
+
+    private boolean recordPermitted() {
+        android.content.Context context = requireContext();
+        boolean location = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        boolean notifications = android.os.Build.VERSION.SDK_INT < 33 || androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        return location && notifications;
+    }
+
+    private void withRecordPermission(Runnable action) {
+        if (recordPermitted()) { action.run(); return; }
+        pendingRecordAction = action;
+        recordPermissions.launch(android.os.Build.VERSION.SDK_INT >= 33
+            ? new String[] {android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION, android.Manifest.permission.POST_NOTIFICATIONS}
+            : new String[] {android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION});
+    }
+
+    private void runPendingRecordAction() { Runnable action = pendingRecordAction; pendingRecordAction = null; if (action != null) action.run(); }
+
     private void renderBasketMap(List<AuthApiClient.BasketItem> items) {
         List<StogMap.MapPlace> places = new ArrayList<>();
         for (AuthApiClient.BasketItem item : items) if (item.latitude() != null && item.longitude() != null) places.add(new StogMap.MapPlace(item.placeId(), item.placeName(), Point.fromLngLat(item.longitude(), item.latitude())));
@@ -122,6 +170,6 @@ public final class TripDetailFragment extends Fragment {
         StogMap.showPlaces(basketMap, places, placeId -> { model.selectPlace(placeId); open(new PlaceDetailFragment()); });
     }
     private void open(Fragment fragment) { requireParentFragment().getChildFragmentManager().beginTransaction().replace(R.id.trip_product_container, fragment).addToBackStack(null).commit(); }
-    @Override public void onDestroyView() { binding.tripBasketMap.removeAllViews(); basketMap = null; invalidateAndClearDisplayedCover(); selectionGeneration++; binding.tripDetailRetry.setOnClickListener(null); binding.tripAddPlace.setOnClickListener(null); binding.tripDetailEdit.setOnClickListener(null); binding.tripDetailMembers.setOnClickListener(null); binding.tripDetailShare.setOnClickListener(null); binding.tripDetailStopShare.setOnClickListener(null); binding.tripDetailLeave.setOnClickListener(null); binding.tripDetailDelete.setOnClickListener(null); binding.tripCoverSelect.setOnClickListener(null); binding.tripCoverUpload.setOnClickListener(null); binding.tripCoverRemove.setOnClickListener(null); binding = null; super.onDestroyView(); }
+    @Override public void onDestroyView() { binding.tripRecordPrimary.setOnClickListener(null); binding.tripRecordEnd.setOnClickListener(null); pendingRecordAction = null; binding.tripBasketMap.removeAllViews(); basketMap = null; invalidateAndClearDisplayedCover(); selectionGeneration++; binding.tripDetailRetry.setOnClickListener(null); binding.tripAddPlace.setOnClickListener(null); binding.tripDetailEdit.setOnClickListener(null); binding.tripDetailMembers.setOnClickListener(null); binding.tripDetailShare.setOnClickListener(null); binding.tripDetailStopShare.setOnClickListener(null); binding.tripDetailLeave.setOnClickListener(null); binding.tripDetailDelete.setOnClickListener(null); binding.tripCoverSelect.setOnClickListener(null); binding.tripCoverUpload.setOnClickListener(null); binding.tripCoverRemove.setOnClickListener(null); binding = null; super.onDestroyView(); }
     @Override public void onDestroy() { coverWorker.shutdownNow(); super.onDestroy(); }
 }

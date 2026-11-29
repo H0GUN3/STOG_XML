@@ -16,6 +16,14 @@ import com.stog.app.databinding.ItemTripBinding;
 import com.stog.app.databinding.ViewHomeStatBinding;
 import com.stog.app.trip.TripCard;
 import com.stog.app.trip.TripViewModel;
+import com.stog.app.trip.StogMap;
+import com.stog.app.record.RecordViewModel;
+import com.stog.app.databinding.SheetCellRecordsBinding;
+import com.stog.app.databinding.ItemCellRecordBinding;
+import com.google.android.material.bottomsheet.BottomSheetDialog;
+import com.mapbox.geojson.Point;
+import com.mapbox.maps.MapView;
+import android.widget.LinearLayout;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -24,8 +32,15 @@ import java.util.List;
 public final class HomeFragment extends Fragment {
     private static final int MAX_TRIP_CARDS = 3;
 
+    private static final double KOREA_SOUTH = 33.0, KOREA_WEST = 124.5, KOREA_NORTH = 38.7, KOREA_EAST = 131.0;
+    private static final int MAX_MAP_PHOTOS = 30;
+
     private FragmentHomeBinding binding;
     private TripViewModel model;
+    private RecordViewModel records;
+    private MapView myMap;
+    private BottomSheetDialog cellSheet;
+    private int photoGeneration;
     private int cardGeneration;
 
     @Override public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle state) {
@@ -39,9 +54,13 @@ public final class HomeFragment extends Fragment {
         bindStat(binding.homeStatTrips, R.drawable.ic_trips_24, R.string.home_stat_trips);
         bindStat(binding.homeStatCells, R.drawable.ic_cell_24, R.string.home_stat_cells);
         bindStat(binding.homeStatRegions, R.drawable.ic_place_24, R.string.home_stat_regions);
-        // No CELL or visit record exists until the recording feature ships, so both counts are truly zero.
-        binding.homeStatCells.homeStatValue.setText(getString(R.string.home_stat_count, 0));
         binding.homeStatRegions.homeStatValue.setText(getString(R.string.home_stat_count, 0));
+        records = new ViewModelProvider(requireActivity()).get(RecordViewModel.class);
+        records.cellCount().observe(getViewLifecycleOwner(), count -> binding.homeStatCells.homeStatValue.setText(getString(R.string.home_stat_count, count == null ? 0 : count.intValue())));
+        records.cells().observe(getViewLifecycleOwner(), this::renderCells);
+        records.cellRecords().observe(getViewLifecycleOwner(), this::renderCellSheet);
+        records.loadSummary();
+        records.loadCells(KOREA_SOUTH, KOREA_WEST, KOREA_NORTH, KOREA_EAST);
         binding.homeCreateAction.setOnClickListener(ignored -> ((MainFragment) requireParentFragment()).openTripCreate());
         binding.homeRetryAction.setOnClickListener(ignored -> model.loadTrips());
         model.list().observe(getViewLifecycleOwner(), this::render);
@@ -50,6 +69,66 @@ public final class HomeFragment extends Fragment {
         model.loadDisplayName();
         if (model.list().getValue() == null || model.list().getValue().kind() == TripViewModel.ListKind.IDLE
                 || model.list().getValue().kind() == TripViewModel.ListKind.LOADING) model.loadTrips();
+    }
+
+    private void renderCells(List<RecordViewModel.Cell> cells) {
+        if (binding == null) return;
+        binding.homeMyMapEmpty.setVisibility(cells.isEmpty() ? View.VISIBLE : View.GONE);
+        if (myMap == null) myMap = StogMap.attach(binding.homeMyMap);
+        if (myMap == null) { binding.homeMyMap.setVisibility(View.GONE); return; }
+        if (cells.isEmpty()) { StogMap.center(myMap, 36.3, 127.8, 5.5); return; }
+        List<StogMap.CellShape> shapes = new ArrayList<>();
+        for (RecordViewModel.Cell cell : cells) shapes.add(new StogMap.CellShape(cell.cellId(), cell.ring()));
+        StogMap.showCells(myMap, shapes, cellId -> records.openCell(cellId));
+        List<Point> centres = new ArrayList<>();
+        for (RecordViewModel.Cell cell : cells) centres.add(centre(cell.ring()));
+        StogMap.fit(myMap, centres);
+        StogMap.clearCellPhotos(myMap);
+        int generation = ++photoGeneration;
+        int size = getResources().getDimensionPixelSize(R.dimen.cell_photo_size);
+        for (int index = 0; index < cells.size() && index < MAX_MAP_PHOTOS; index++) {
+            RecordViewModel.Cell cell = cells.get(index);
+            if (cell.latestRecordId() == null) continue;
+            Point centre = centre(cell.ring());
+            records.api().recordImage(cell.latestRecordId(), true, result -> {
+                if (binding == null || myMap == null || generation != photoGeneration || result.bitmap() == null) return;
+                StogMap.showCellPhoto(myMap, centre, android.graphics.Bitmap.createScaledBitmap(result.bitmap(), size, size, true));
+            });
+        }
+    }
+
+    private static Point centre(List<Point> ring) {
+        double latitude = 0, longitude = 0; int corners = ring.size() - 1;
+        for (int index = 0; index < corners; index++) { latitude += ring.get(index).latitude(); longitude += ring.get(index).longitude(); }
+        return Point.fromLngLat(longitude / corners, latitude / corners);
+    }
+
+    private void renderCellSheet(RecordViewModel.CellRecords cell) {
+        if (cell == null) { if (cellSheet != null) cellSheet.dismiss(); return; }
+        if (cellSheet == null) {
+            cellSheet = new BottomSheetDialog(requireContext());
+            cellSheet.setContentView(SheetCellRecordsBinding.inflate(getLayoutInflater()).getRoot());
+            cellSheet.setOnDismissListener(ignored -> { cellSheet = null; records.closeCell(); });
+            cellSheet.show();
+        }
+        LinearLayout entries = cellSheet.findViewById(R.id.cell_sheet_entries);
+        android.widget.TextView status = cellSheet.findViewById(R.id.cell_sheet_status);
+        if (entries == null || status == null) return;
+        entries.removeAllViews();
+        if (cell.entries() == null) { status.setText(R.string.record_locating); return; }
+        status.setText(cell.entries().isEmpty() ? getString(R.string.record_cell_visit_only) : "");
+        for (RecordViewModel.Entry entry : cell.entries()) {
+            ItemCellRecordBinding row = ItemCellRecordBinding.inflate(getLayoutInflater(), entries, false);
+            row.cellRecordMemo.setText(entry.memo() == null ? "" : entry.memo());
+            row.cellRecordMeta.setText(getString(entry.isPublic() ? R.string.record_cell_public : R.string.record_cell_private) + " · " + localTime(entry.capturedAt()));
+            records.api().recordImage(entry.recordId(), true, result -> { if (result.bitmap() != null) row.cellRecordPhoto.setImageBitmap(result.bitmap()); });
+            entries.addView(row.getRoot());
+        }
+    }
+
+    private static String localTime(String instant) {
+        try { return java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").format(java.time.Instant.parse(instant).atZone(java.time.ZoneId.systemDefault())); }
+        catch (java.time.format.DateTimeParseException invalid) { return ""; }
     }
 
     private void bindStat(ViewHomeStatBinding stat, int icon, int label) {
@@ -108,6 +187,9 @@ public final class HomeFragment extends Fragment {
         binding.homeCreateAction.setOnClickListener(null);
         binding.homeRetryAction.setOnClickListener(null);
         binding.homeTripCards.removeAllViews();
+        photoGeneration++;
+        if (cellSheet != null) { cellSheet.setOnDismissListener(null); cellSheet.dismiss(); cellSheet = null; }
+        binding.homeMyMap.removeAllViews(); myMap = null;
         binding = null;
         super.onDestroyView();
     }

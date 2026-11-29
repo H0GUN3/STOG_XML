@@ -20,4 +20,5 @@
     <color name="map_marker">#E5483A</color>
     <color name="map_marker_stroke">#FFFFFF</color>
     <color name="map_label">#1F1F1F</color>
+    <color name="map_cell_fill">#FF7A59</color>
 </resources>

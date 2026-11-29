@@ -116,6 +116,29 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
+        <com.google.android.material.textview.MaterialTextView
+            style="@style/TextAppearance.Material3.TitleMedium"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_large"
+            android:text="@string/record_my_map" />
+        <FrameLayout
+            android:id="@+id/home_my_map"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/my_map_height"
+            android:layout_marginTop="@dimen/space_small"
+            android:background="?attr/colorSurfaceContainer"
+            android:contentDescription="@string/record_map_description" />
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/home_my_map_empty"
+            style="@style/TextAppearance.Material3.BodyMedium"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_small"
+            android:text="@string/record_my_map_empty"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:visibility="gone" />
+
         <com.google.android.material.progressindicator.LinearProgressIndicator
             android:id="@+id/home_progress"
             android:layout_width="match_parent"

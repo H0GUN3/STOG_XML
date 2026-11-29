@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingHorizontal="@dimen/screen_padding_horizontal"
+        android:paddingVertical="@dimen/space_large">
+        <ImageView
+            android:id="@+id/compose_photo"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/record_photo_height"
+            android:background="?attr/colorSurfaceContainer"
+            android:importantForAccessibility="no"
+            android:scaleType="centerCrop" />
+        <com.google.android.material.textfield.TextInputLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_medium"
+            android:hint="@string/record_memo_label"
+            app:counterEnabled="true"
+            app:counterMaxLength="500"
+            xmlns:app="http://schemas.android.com/apk/res-auto">
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/compose_memo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:inputType="textMultiLine|textCapSentences"
+                android:maxLength="500"
+                android:minLines="2" />
+        </com.google.android.material.textfield.TextInputLayout>
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/compose_public"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_small"
+            android:minHeight="@dimen/control_min_height"
+            android:text="@string/record_public_label" />
+        <com.google.android.material.checkbox.MaterialCheckBox
+            android:id="@+id/compose_link_trip"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="@dimen/control_min_height"
+            android:visibility="gone" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/compose_save"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_medium"
+            android:minHeight="@dimen/control_min_height"
+            android:text="@string/record_save" />
+        <com.google.android.material.progressindicator.LinearProgressIndicator
+            android:id="@+id/compose_progress"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_small"
+            android:contentDescription="@string/record_saving"
+            android:indeterminate="true"
+            android:visibility="gone" />
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/compose_status"
+            style="@style/TextAppearance.Material3.BodyMedium"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_small"
+            android:accessibilityLiveRegion="polite" />
+    </LinearLayout>
+</ScrollView>

@@ -22,6 +22,8 @@ import com.stog.app.trip.TripDetailFragment;
 import com.stog.app.trip.TripJoinFragment;
 import com.stog.app.trip.TripListFragment;
 import com.stog.app.trip.TripViewModel;
+import com.stog.app.record.RecordCameraFragment;
+import com.stog.app.record.RecordComposeFragment;
 import com.stog.app.trip.PlaceImportFragment;
 import com.stog.app.trip.PlaceSearchFragment;
 import com.stog.app.trip.PlaceDetailFragment;
@@ -93,6 +95,7 @@ public final class MainFragment extends Fragment {
             }
         });
         getChildFragmentManager().addOnBackStackChangedListener(toolbarListener);
+        binding.recordCameraFab.setOnClickListener(ignored -> open(new RecordCameraFragment()));
         auth.state().observe(getViewLifecycleOwner(), this::render);
         auth.start();
     }
@@ -101,6 +104,7 @@ public final class MainFragment extends Fragment {
         if (binding == null) return;
         Fragment current = getChildFragmentManager().findFragmentById(R.id.trip_product_container);
         boolean nested = current != null && current.getTag() == null;
+        binding.recordCameraFab.setVisibility(signedIn && !(current instanceof RecordCameraFragment) && !(current instanceof RecordComposeFragment) ? View.VISIBLE : View.GONE);
         boolean account = current instanceof AccountFragment;
         binding.productToolbar.setVisibility(current instanceof DiscoverFragment ? View.GONE : View.VISIBLE);
         binding.productToolbar.getMenu().findItem(R.id.action_notifications).setVisible(!account);
@@ -127,6 +131,8 @@ public final class MainFragment extends Fragment {
         else if (current instanceof PlaceSearchFragment) title = R.string.place_search_title;
         else if (current instanceof PlaceDetailFragment) title = R.string.place_detail_toolbar;
         else if (current instanceof PlaceImportFragment) title = R.string.place_import_title;
+        else if (current instanceof RecordCameraFragment) title = R.string.record_camera_title;
+        else if (current instanceof RecordComposeFragment) title = R.string.record_compose_title;
         else if (current instanceof TripEditFragment) title = R.string.trip_edit_toolbar;
         else if (current instanceof TripMembersFragment) title = R.string.trip_members_toolbar;
         else if (nested && current instanceof InfoScreenFragment) title = R.string.notifications_title;
@@ -274,6 +280,7 @@ public final class MainFragment extends Fragment {
         boolean nowSignedIn = state.kind() == AuthStateMachine.Kind.SIGNED_IN;
         if (nowSignedIn && !signedIn) trips.clearEndedSession();
         signedIn = nowSignedIn;
+        updateToolbar();
         if (!nowSignedIn && state.kind() != AuthStateMachine.Kind.RESTORING) signedOutSeen = true;
         binding.authScroll.setVisibility(nowSignedIn ? View.GONE : View.VISIBLE);
         binding.signedInShell.setVisibility(nowSignedIn ? View.VISIBLE : View.GONE);
@@ -381,7 +388,7 @@ public final class MainFragment extends Fragment {
     @Override public void onDestroyView() {
         getChildFragmentManager().removeOnBackStackChangedListener(toolbarListener);
         binding.authSwitchMode.setOnClickListener(null);
-        binding.authPrimaryAction.setOnClickListener(null);
+        binding.authPrimaryAction.setOnClickListener(null); binding.recordCameraFab.setOnClickListener(null);
         clearSignupErrors();
         pendingInvitationInput = null;
         binding = null;

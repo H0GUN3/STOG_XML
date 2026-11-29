@@ -30,7 +30,7 @@ public final class AuthViewModel extends ViewModel {
     }
 
     private AuthViewModel(Context context) {
-        api = new AuthApiClient(AppConfig.serverBaseUri(), new SecureRefreshStore(context));
+        api = com.stog.app.StogApplication.api(context);
         machine = new AuthStateMachine(true, api);
         machine.setStateListener(state::setValue);
     }

@@ -26,6 +26,13 @@ import com.mapbox.maps.plugin.annotation.generated.CircleAnnotationOptions;
 import com.mapbox.maps.plugin.annotation.generated.PointAnnotationManager;
 import com.mapbox.maps.plugin.annotation.generated.PointAnnotationManagerKt;
 import com.mapbox.maps.plugin.annotation.generated.PointAnnotationOptions;
+import com.mapbox.maps.plugin.annotation.generated.PolygonAnnotation;
+import com.mapbox.maps.plugin.annotation.generated.PolylineAnnotationManager;
+import com.mapbox.maps.plugin.annotation.generated.PolylineAnnotationManagerKt;
+import com.mapbox.maps.plugin.annotation.generated.PolylineAnnotationOptions;
+import com.mapbox.maps.plugin.annotation.generated.PolygonAnnotationManager;
+import com.mapbox.maps.plugin.annotation.generated.PolygonAnnotationManagerKt;
+import com.mapbox.maps.plugin.annotation.generated.PolygonAnnotationOptions;
 import com.mapbox.maps.plugin.scalebar.ScaleBarUtils;
 import com.stog.app.R;
 
@@ -35,23 +42,25 @@ import java.util.Locale;
 import java.util.Map;
 
 /** Mapbox map inside a view-owned container; returns no map when the ignored local token resource is absent. */
-final class StogMap {
+public final class StogMap {
     private static final double PLACE_ZOOM = 14.0;
     private static final double TILE_SIZE = 512.0;
 
     record MapPlace(String placeId, String name, Point point) {}
     interface PlaceTap { void open(String placeId); }
+    public record CellShape(String cellId, List<Point> ring) {}
+    public interface CellTap { void open(String cellId); }
     private record Managers(CircleAnnotationManager markers, PointAnnotationManager labels) {}
 
     private StogMap() {}
 
-    static boolean available(Context context) {
+    public static boolean available(Context context) {
         return context.getResources().getIdentifier("mapbox_access_token", "string", context.getPackageName()) != 0;
     }
 
     @SuppressLint("ClickableViewAccessibility")
     @Nullable
-    static MapView attach(FrameLayout container) {
+    public static MapView attach(FrameLayout container) {
         container.removeAllViews();
         if (!available(container.getContext())) return null;
         MapView map = new MapView(container.getContext());
@@ -96,7 +105,69 @@ final class StogMap {
             if (placeId != null) tap.open(placeId);
             return placeId != null;
         });
-        List<Point> points = places.stream().map(MapPlace::point).toList();
+        fit(map, places.stream().map(MapPlace::point).toList());
+    }
+
+    /** My CELLs as filled hexagons; tapping a hexagon reports its cell id. Annotation managers are kept per map so a redraw replaces them. */
+    public static void showCells(MapView map, List<CellShape> shapes, CellTap tap) {
+        mapboxMap(map).getStyle(style -> {
+            AnnotationPlugin annotations = AnnotationsUtils.getAnnotations(map);
+            if (map.getTag(R.id.map_cell_manager) instanceof PolygonAnnotationManager previous) annotations.removeAnnotationManager(previous);
+            PolygonAnnotationManager polygons = PolygonAnnotationManagerKt.createPolygonAnnotationManager(annotations, new AnnotationConfig());
+            map.setTag(R.id.map_cell_manager, polygons);
+            if (map.getTag(R.id.map_cell_outline) instanceof PolylineAnnotationManager previousOutline) annotations.removeAnnotationManager(previousOutline);
+            PolylineAnnotationManager outlines = PolylineAnnotationManagerKt.createPolylineAnnotationManager(annotations, new AnnotationConfig());
+            map.setTag(R.id.map_cell_outline, outlines);
+            int fill = ContextCompat.getColor(map.getContext(), R.color.map_cell_fill), line = ContextCompat.getColor(map.getContext(), R.color.map_marker);
+            Map<String, String> cellByShape = new HashMap<>();
+            for (CellShape shape : shapes) {
+                PolygonAnnotation polygon = polygons.create(new PolygonAnnotationOptions().withPoints(List.of(shape.ring())).withFillColor(fill).withFillOpacity(0.45).withFillOutlineColor(line));
+                cellByShape.put(polygon.getId(), shape.cellId());
+                outlines.create(new PolylineAnnotationOptions().withPoints(shape.ring()).withLineColor(line).withLineWidth(2.5));
+            }
+            polygons.addClickListener(polygon -> { String id = cellByShape.get(polygon.getId()); if (id != null) tap.open(id); return id != null; });
+        });
+    }
+
+    /** Adds one latest-photo thumbnail at a cell centre; managers are kept per map so a redraw replaces them. */
+    public static void showCellPhoto(MapView map, Point center, android.graphics.Bitmap photo) {
+        mapboxMap(map).getStyle(style -> {
+            AnnotationPlugin annotations = AnnotationsUtils.getAnnotations(map);
+            PointAnnotationManager photos;
+            if (map.getTag(R.id.map_photo_manager) instanceof PointAnnotationManager existing) photos = existing;
+            else { photos = PointAnnotationManagerKt.createPointAnnotationManager(annotations, new AnnotationConfig()); map.setTag(R.id.map_photo_manager, photos); }
+            photos.create(new PointAnnotationOptions().withPoint(center).withIconImage(roundIcon(photo, ContextCompat.getColor(map.getContext(), R.color.map_marker_stroke))));
+        });
+    }
+
+    /** Circular ARGB_8888 badge with a light ring so the photo sits inside the hexagon instead of covering it. */
+    private static android.graphics.Bitmap roundIcon(android.graphics.Bitmap photo, int ringColor) {
+        int size = Math.min(photo.getWidth(), photo.getHeight());
+        android.graphics.Bitmap output = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas canvas = new android.graphics.Canvas(output);
+        android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        float radius = size / 2f, ring = Math.max(2f, size / 14f);
+        paint.setColor(ringColor);
+        canvas.drawCircle(radius, radius, radius, paint);
+        paint.setShader(new android.graphics.BitmapShader(photo, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP));
+        android.graphics.Matrix shift = new android.graphics.Matrix();
+        shift.setTranslate(-(photo.getWidth() - size) / 2f, -(photo.getHeight() - size) / 2f);
+        paint.getShader().setLocalMatrix(shift);
+        canvas.drawCircle(radius, radius, radius - ring, paint);
+        return output;
+    }
+
+    public static void clearCellPhotos(MapView map) {
+        if (map.getTag(R.id.map_photo_manager) instanceof PointAnnotationManager existing) existing.deleteAll();
+    }
+
+    public static void center(MapView map, double latitude, double longitude, double zoom) {
+        mapboxMap(map).setCamera(new CameraOptions.Builder().center(Point.fromLngLat(longitude, latitude)).zoom(zoom).build());
+    }
+
+    /** One point centres at street zoom; several are fitted once the view has a size. */
+    public static void fit(MapView map, List<Point> points) {
+        if (points.isEmpty()) return;
         if (points.size() == 1) {
             mapboxMap(map).setCamera(new CameraOptions.Builder().center(points.get(0)).zoom(PLACE_ZOOM).build());
             return;

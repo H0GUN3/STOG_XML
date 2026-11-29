@@ -316,6 +316,53 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
     }
     public synchronized void cancelCoverRequests() { coverGeneration++; }
 
+    /** Record and record-session calls return the raw JSON; the record package parses it. */
+    public void recordJson(String method, String path, JSONObject body, JsonCallback callback) {
+        final long generation; synchronized (this) { generation = authGeneration; }
+        executor.execute(() -> { JsonResult result = recordJsonNow(method, path, body, generation); main.post(() -> callback.completed(result)); });
+    }
+    /** Blocking form for background upload work; never call it on the main thread. */
+    public JsonResult recordJsonBlocking(String method, String path, JSONObject body) {
+        final long generation; synchronized (this) { generation = authGeneration; }
+        return recordJsonNow(method, path, body, generation);
+    }
+    public void uploadRecord(File photo, String mediaType, JSONObject record, JsonCallback callback) {
+        final long generation; synchronized (this) { generation = authGeneration; }
+        executor.execute(() -> {
+            JsonResult result;
+            try {
+                byte[] json = record.toString().getBytes(StandardCharsets.UTF_8);
+                ProtectedResponse response = protectedWith(bearer -> multipartRequest("/api/records", photo, mediaType, "record", json, bearer), generation);
+                result = response.authEnded() ? JsonResult.of(JsonOutcome.AUTH_ENDED) : jsonResult(response.response());
+            } catch (IOException | JSONException exception) { result = JsonResult.of(JsonOutcome.RETRYABLE_ERROR); }
+            JsonResult delivered = result; main.post(() -> callback.completed(delivered));
+        });
+    }
+    public void recordImage(String recordId, boolean thumbnail, CoverImageCallback callback) {
+        final long generation; synchronized (this) { generation = authGeneration; }
+        int cap = thumbnail ? MAX_THUMBNAIL_BYTES : MAX_DISPLAY_BYTES;
+        executor.execute(() -> {
+            CoverImageResult result;
+            try { ProtectedResponse response = protectedImageResponse("/api/records/" + recordId + "/" + (thumbnail ? "thumbnail" : "file"), cap, generation); result = response.authEnded() ? CoverImageResult.authEnded() : parseCoverImage(response.response(), cap); }
+            catch (IOException | JSONException exception) { result = CoverImageResult.error(); }
+            CoverImageResult delivered = result; main.post(() -> callback.completed(delivered));
+        });
+    }
+    private JsonResult recordJsonNow(String method, String path, JSONObject body, long generation) {
+        if (!path.startsWith("/api/records") && !path.startsWith("/api/record-sessions")) throw new IllegalArgumentException("Not a record path");
+        try {
+            ProtectedResponse response = protectedResponse(method, path, body, generation);
+            return response.authEnded() ? JsonResult.of(JsonOutcome.AUTH_ENDED) : jsonResult(response.response());
+        } catch (IOException | JSONException exception) { return JsonResult.of(JsonOutcome.RETRYABLE_ERROR); }
+    }
+    private static JsonResult jsonResult(Response response) throws JSONException {
+        int status = response.statusCode();
+        if (status == HttpURLConnection.HTTP_NO_CONTENT) return new JsonResult(JsonOutcome.NO_CONTENT, status, null, null);
+        if (status >= 200 && status < 300) return new JsonResult(JsonOutcome.SUCCESS, status, null, new JSONObject(response.body()));
+        if (status >= 500 || status == 408 || status == 429) return new JsonResult(JsonOutcome.RETRYABLE_ERROR, status, errorCodeValue(response), null);
+        return new JsonResult(JsonOutcome.REJECTED, status, errorCodeValue(response), null);
+    }
+
     /** R3a catalog reads and the existing basket command share the Bearer/refresh-once transport. */
     public void searchPlaces(String query, String region, String category, String cursor, PlacePageCallback callback) {
         if (cursor != null && !cursor.matches("[A-Za-z0-9_-]{1,4096}")) { main.post(() -> callback.completed(PlacePageResult.invalidCursor())); return; }
@@ -459,35 +506,28 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         });
     }
 
-    private ProtectedResponse protectedMultipartResponse(String tripId, CoverUpload upload, long generation) throws IOException, JSONException {
+    private interface BearerRequest { Response send(String bearer) throws IOException, JSONException; }
+    /** Sends once with the current access token and, on 401, refreshes once and retries; the same rule as JSON requests. */
+    private ProtectedResponse protectedWith(BearerRequest request, long generation) throws IOException, JSONException {
         String token = currentAccess(generation);
         if (token == null) return new ProtectedResponse(true, null);
-        Response response = authenticatedMultipartRequest(tripId, upload, token);
+        Response response = request.send(token);
         if (response.statusCode() != HttpURLConnection.HTTP_UNAUTHORIZED) return new ProtectedResponse(false, response);
         String refresh = store.read();
         if (refresh == null) { clearLocal(generation); return new ProtectedResponse(true, null); }
         try {
             Tokens tokens = tokenRequest("/api/auth/refresh", new JSONObject().put("refresh_token", refresh));
             if (!accept(tokens, generation)) return new ProtectedResponse(true, null);
-            response = authenticatedMultipartRequest(tripId, upload, tokens.accessToken());
+            response = request.send(tokens.accessToken());
             if (response.statusCode() != HttpURLConnection.HTTP_UNAUTHORIZED) return new ProtectedResponse(false, response);
         } catch (IOException | JSONException | GeneralSecurityException ignored) { }
         clearLocal(generation); return new ProtectedResponse(true, null);
     }
+    private ProtectedResponse protectedMultipartResponse(String tripId, CoverUpload upload, long generation) throws IOException, JSONException {
+        return protectedWith(bearer -> authenticatedMultipartRequest(tripId, upload, bearer), generation);
+    }
     private ProtectedResponse protectedImageResponse(String path, int cap, long generation) throws IOException, JSONException {
-        String token = currentAccess(generation);
-        if (token == null) return new ProtectedResponse(true, null);
-        Response response = authenticatedImageRequest(path, cap, token);
-        if (response.statusCode() != HttpURLConnection.HTTP_UNAUTHORIZED) return new ProtectedResponse(false, response);
-        String refresh = store.read();
-        if (refresh == null) { clearLocal(generation); return new ProtectedResponse(true, null); }
-        try {
-            Tokens tokens = tokenRequest("/api/auth/refresh", new JSONObject().put("refresh_token", refresh));
-            if (!accept(tokens, generation)) return new ProtectedResponse(true, null);
-            response = authenticatedImageRequest(path, cap, tokens.accessToken());
-            if (response.statusCode() != HttpURLConnection.HTTP_UNAUTHORIZED) return new ProtectedResponse(false, response);
-        } catch (IOException | JSONException | GeneralSecurityException ignored) { }
-        clearLocal(generation); return new ProtectedResponse(true, null);
+        return protectedWith(bearer -> authenticatedImageRequest(path, cap, bearer), generation);
     }
     private ProtectedResponse protectedResponse(String method, String path, JSONObject body, long generation)
             throws IOException, JSONException {
@@ -852,22 +892,25 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
     }
 
     private Response authenticatedMultipartRequest(String tripId, CoverUpload upload, String bearer) throws IOException, JSONException {
-        if (!upload.file().isFile() || upload.file().length() < 1 || upload.file().length() > 8L * 1024L * 1024L || !("image/jpeg".equals(upload.mediaType()) || "image/png".equals(upload.mediaType()))) throw new IOException("Invalid cover source");
-        String boundary = "stog-" + UUID.randomUUID();
-        byte[] imageHeader = ("--" + boundary + "\r\nContent-Disposition: form-data; name=\"image\"; filename=\"cover\"\r\nContent-Type: " + upload.mediaType() + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII);
         byte[] command = new JSONObject().put("expected_plan_version", upload.expectedPlanVersion()).put("request_id", upload.requestId()).toString().getBytes(StandardCharsets.UTF_8);
-        byte[] commandHeader = ("\r\n--" + boundary + "\r\nContent-Disposition: form-data; name=\"command\"\r\nContent-Type: application/json; charset=utf-8\r\n\r\n").getBytes(StandardCharsets.US_ASCII);
+        return multipartRequest("/api/trips/" + tripId + "/cover", upload.file(), upload.mediaType(), "command", command, bearer);
+    }
+    private Response multipartRequest(String path, File file, String mediaType, String partName, byte[] json, String bearer) throws IOException {
+        if (!file.isFile() || file.length() < 1 || file.length() > 8L * 1024L * 1024L || !("image/jpeg".equals(mediaType) || "image/png".equals(mediaType))) throw new IOException("Invalid image source");
+        String boundary = "stog-" + UUID.randomUUID();
+        byte[] imageHeader = ("--" + boundary + "\r\nContent-Disposition: form-data; name=\"image\"; filename=\"image\"\r\nContent-Type: " + mediaType + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII);
+        byte[] jsonHeader = ("\r\n--" + boundary + "\r\nContent-Disposition: form-data; name=\"" + partName + "\"\r\nContent-Type: application/json; charset=utf-8\r\n\r\n").getBytes(StandardCharsets.US_ASCII);
         byte[] end = ("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.US_ASCII);
-        HttpURLConnection connection = (HttpURLConnection) URI.create(baseUri + "/api/trips/" + tripId + "/cover").toURL().openConnection(); activeConnection = connection;
+        HttpURLConnection connection = (HttpURLConnection) URI.create(baseUri + path).toURL().openConnection(); activeConnection = connection;
         try {
             connection.setConnectTimeout(TIMEOUT_MILLIS); connection.setReadTimeout(TIMEOUT_MILLIS); connection.setInstanceFollowRedirects(false); connection.setRequestMethod("POST"); connection.setRequestProperty("Accept", "application/json"); connection.setRequestProperty("Authorization", "Bearer " + bearer); connection.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary); connection.setUseCaches(false); connection.setDoOutput(true);
-            connection.setFixedLengthStreamingMode((long) imageHeader.length + upload.file().length() + commandHeader.length + command.length + end.length);
-            try (OutputStream output = connection.getOutputStream(); InputStream input = new FileInputStream(upload.file())) { output.write(imageHeader); byte[] buffer = new byte[8192]; for (int read; (read = input.read(buffer)) != -1;) output.write(buffer, 0, read); output.write(commandHeader); output.write(command); output.write(end); }
+            connection.setFixedLengthStreamingMode((long) imageHeader.length + file.length() + jsonHeader.length + json.length + end.length);
+            try (OutputStream output = connection.getOutputStream(); InputStream input = new FileInputStream(file)) { output.write(imageHeader); byte[] buffer = new byte[8192]; for (int read; (read = input.read(buffer)) != -1;) output.write(buffer, 0, read); output.write(jsonHeader); output.write(json); output.write(end); }
             int status = connection.getResponseCode(); InputStream stream = status >= 400 ? connection.getErrorStream() : connection.getInputStream(); return new Response(status, stream == null ? "" : readLimited(stream));
         } finally { activeConnection = null; connection.disconnect(); }
     }
     private Response authenticatedImageRequest(String path, int cap, String bearer) throws IOException {
-        if (!path.matches("/api/trips/[0-9a-f-]{36}/covers/[0-9a-f-]{36}/(file|thumbnail)")) throw new IOException("Invalid cover path");
+        if (!path.matches("/api/trips/[0-9a-f-]{36}/covers/[0-9a-f-]{36}/(file|thumbnail)") && !path.matches("/api/records/[0-9a-f-]{36}/(file|thumbnail)")) throw new IOException("Invalid image path");
         HttpURLConnection connection = (HttpURLConnection) URI.create(baseUri + path).toURL().openConnection(); activeConnection = connection;
         try { connection.setConnectTimeout(TIMEOUT_MILLIS); connection.setReadTimeout(TIMEOUT_MILLIS); connection.setInstanceFollowRedirects(false); connection.setRequestMethod("GET"); connection.setRequestProperty("Accept", "image/jpeg"); connection.setRequestProperty("Authorization", "Bearer " + bearer); connection.setUseCaches(false); int status = connection.getResponseCode(); InputStream stream = status >= 400 ? connection.getErrorStream() : connection.getInputStream(); return status >= 400 ? new Response(status, stream == null ? "" : readLimited(stream)) : new Response(status, "", stream == null ? null : readLimitedBytes(stream, cap)); }
         finally { activeConnection = null; connection.disconnect(); }
@@ -1094,6 +1137,9 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         static PlaceResult authEnded() { return new PlaceResult(PlaceOutcome.AUTH_ENDED, null); }
     }
     public enum BasketSaveOutcome { CREATED, ALREADY_EXISTS, VERSION_CONFLICT, TRIP_ENDED, TRIP_INACCESSIBLE, RETRYABLE_ERROR, AUTH_ENDED }
+    public enum JsonOutcome { SUCCESS, NO_CONTENT, REJECTED, RETRYABLE_ERROR, AUTH_ENDED }
+    public record JsonResult(JsonOutcome outcome, int status, String errorCode, JSONObject body) { static JsonResult of(JsonOutcome outcome) { return new JsonResult(outcome, 0, null, null); } }
+    public interface JsonCallback { void completed(JsonResult result); }
     public enum ImportOutcome { SUCCESS, UNSUPPORTED_LINK, BUSY, NOT_FOUND, RETRYABLE_ERROR, AUTH_ENDED }
     public record ImportCandidate(String name, String address, String matchStatus, Place place) {}
     public record ImportJob(String jobId, String status, String failureCode, List<ImportCandidate> candidates) {}
