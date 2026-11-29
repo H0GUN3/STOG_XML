@@ -56,7 +56,7 @@ public final class RecordViewModel extends AndroidViewModel {
     public AuthApiClient api() { return api; }
 
     public void loadSummary() {
-        api.recordJson("GET", "/api/records/summary", null, result -> {
+        api.json("GET", "/api/records/summary", null, result -> {
             if (result.outcome() == AuthApiClient.JsonOutcome.SUCCESS) cellCount.setValue(result.body().optLong("cell_count"));
         });
     }
@@ -94,7 +94,7 @@ public final class RecordViewModel extends AndroidViewModel {
 
     public void loadCells(double south, double west, double north, double east) {
         String path = String.format(Locale.ROOT, "/api/records/cells?south=%.5f&west=%.5f&north=%.5f&east=%.5f", south, west, north, east);
-        api.recordJson("GET", path, null, result -> {
+        api.json("GET", path, null, result -> {
             if (result.outcome() != AuthApiClient.JsonOutcome.SUCCESS) return;
             List<Cell> parsed = new ArrayList<>();
             JSONArray array = result.body().optJSONArray("cells");
@@ -116,7 +116,7 @@ public final class RecordViewModel extends AndroidViewModel {
 
     public void openCell(String cellId) {
         cellRecords.setValue(new CellRecords(cellId, null));
-        api.recordJson("GET", "/api/records/cells/" + cellId, null, result -> {
+        api.json("GET", "/api/records/cells/" + cellId, null, result -> {
             if (result.outcome() != AuthApiClient.JsonOutcome.SUCCESS) { cellRecords.setValue(new CellRecords(cellId, List.of())); return; }
             List<Entry> entries = new ArrayList<>();
             JSONArray array = result.body().optJSONArray("records");
@@ -132,7 +132,7 @@ public final class RecordViewModel extends AndroidViewModel {
     public void closeCell() { cellRecords.setValue(null); }
 
     public void loadSession() {
-        api.recordJson("GET", "/api/record-sessions/open", null, result -> {
+        api.json("GET", "/api/record-sessions/open", null, result -> {
             switch (result.outcome()) {
                 case SUCCESS -> applySession(result.body());
                 case NO_CONTENT -> { store.clear(); RecordLocationService.stop(getApplication()); session.setValue(new SessionState(SessionKind.NONE, null, null)); }
@@ -156,7 +156,7 @@ public final class RecordViewModel extends AndroidViewModel {
     }
 
     private void sessionCommand(String method, String path, JSONObject body) {
-        api.recordJson(method, path, body, result -> {
+        api.json(method, path, body, result -> {
             if (result.outcome() == AuthApiClient.JsonOutcome.SUCCESS) applySession(result.body());
             else session.setValue(new SessionState(SessionKind.ERROR, current(SessionState::sessionId), current(SessionState::tripId)));
         });

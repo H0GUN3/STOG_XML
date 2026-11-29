@@ -316,15 +316,15 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
     }
     public synchronized void cancelCoverRequests() { coverGeneration++; }
 
-    /** Record and record-session calls return the raw JSON; the record package parses it. */
-    public void recordJson(String method, String path, JSONObject body, JsonCallback callback) {
+    /** Record, record-session and schedule calls return the raw JSON; their view models parse it. */
+    public void json(String method, String path, JSONObject body, JsonCallback callback) {
         final long generation; synchronized (this) { generation = authGeneration; }
-        executor.execute(() -> { JsonResult result = recordJsonNow(method, path, body, generation); main.post(() -> callback.completed(result)); });
+        executor.execute(() -> { JsonResult result = jsonNow(method, path, body, generation); main.post(() -> callback.completed(result)); });
     }
     /** Blocking form for background upload work; never call it on the main thread. */
-    public JsonResult recordJsonBlocking(String method, String path, JSONObject body) {
+    public JsonResult jsonBlocking(String method, String path, JSONObject body) {
         final long generation; synchronized (this) { generation = authGeneration; }
-        return recordJsonNow(method, path, body, generation);
+        return jsonNow(method, path, body, generation);
     }
     public void uploadRecord(File photo, String mediaType, JSONObject record, JsonCallback callback) {
         final long generation; synchronized (this) { generation = authGeneration; }
@@ -348,8 +348,8 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
             CoverImageResult delivered = result; main.post(() -> callback.completed(delivered));
         });
     }
-    private JsonResult recordJsonNow(String method, String path, JSONObject body, long generation) {
-        if (!path.startsWith("/api/records") && !path.startsWith("/api/record-sessions")) throw new IllegalArgumentException("Not a record path");
+    private JsonResult jsonNow(String method, String path, JSONObject body, long generation) {
+        if (!path.startsWith("/api/records") && !path.startsWith("/api/record-sessions") && !path.startsWith("/api/trips/")) throw new IllegalArgumentException("Unsupported JSON path");
         try {
             ProtectedResponse response = protectedResponse(method, path, body, generation);
             return response.authEnded() ? JsonResult.of(JsonOutcome.AUTH_ENDED) : jsonResult(response.response());
@@ -361,6 +361,48 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         if (status >= 200 && status < 300) return new JsonResult(JsonOutcome.SUCCESS, status, null, new JSONObject(response.body()));
         if (status >= 500 || status == 408 || status == 429) return new JsonResult(JsonOutcome.RETRYABLE_ERROR, status, errorCodeValue(response), null);
         return new JsonResult(JsonOutcome.REJECTED, status, errorCodeValue(response), null);
+    }
+
+    /**
+     * Listens to a trip's server-sent plan changes on its own thread and calls back on the main thread for each event,
+     * including the first one after every (re)connection, so the caller always re-reads over REST. Close to stop.
+     */
+    public java.io.Closeable tripEvents(String tripId, Runnable changed) {
+        java.util.concurrent.atomic.AtomicBoolean closed = new java.util.concurrent.atomic.AtomicBoolean();
+        java.util.concurrent.atomic.AtomicReference<HttpURLConnection> open = new java.util.concurrent.atomic.AtomicReference<>();
+        Thread listener = new Thread(() -> {
+            long delay = 2000;
+            while (!closed.get()) {
+                long generation; synchronized (this) { generation = authGeneration; }
+                String token = currentAccess(generation);
+                if (token == null) return;
+                HttpURLConnection connection = null;
+                try {
+                    connection = (HttpURLConnection) URI.create(baseUri + "/api/trips/" + tripId + "/events").toURL().openConnection();
+                    open.set(connection);
+                    connection.setConnectTimeout(TIMEOUT_MILLIS); connection.setReadTimeout(30 * 60 * 1000); connection.setInstanceFollowRedirects(false);
+                    connection.setRequestProperty("Accept", "text/event-stream"); connection.setRequestProperty("Authorization", "Bearer " + token); connection.setUseCaches(false);
+                    int status = connection.getResponseCode();
+                    if (status == HttpURLConnection.HTTP_NOT_FOUND || status == HttpURLConnection.HTTP_FORBIDDEN) return;
+                    if (status == HttpURLConnection.HTTP_OK) {
+                        delay = 2000;
+                        try (java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8))) {
+                            for (String line; !closed.get() && (line = reader.readLine()) != null;) if (line.startsWith("data:")) main.post(() -> { if (!closed.get()) changed.run(); });
+                        }
+                    }
+                } catch (IOException ignored) {
+                } finally {
+                    if (connection != null) connection.disconnect();
+                    open.set(null);
+                }
+                if (closed.get()) return;
+                try { Thread.sleep(delay); } catch (InterruptedException interrupted) { return; }
+                delay = Math.min(delay * 2, 30_000);
+            }
+        }, "trip-events");
+        listener.setDaemon(true);
+        listener.start();
+        return () -> { closed.set(true); HttpURLConnection connection = open.get(); if (connection != null) connection.disconnect(); listener.interrupt(); };
     }
 
     /** R3a catalog reads and the existing basket command share the Bearer/refresh-once transport. */

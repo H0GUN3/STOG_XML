@@ -49,7 +49,7 @@ public final class RecordUploadWorker extends Worker {
             for (RecordSample sample : pending) bySession.computeIfAbsent(sample.sessionId, ignored -> new ArrayList<>()).add(sample);
             for (Map.Entry<String, List<RecordSample>> entry : bySession.entrySet()) {
                 AuthApiClient.JsonResult result;
-                try { result = api.recordJsonBlocking("POST", "/api/record-sessions/" + entry.getKey() + "/samples", body(entry.getValue())); }
+                try { result = api.jsonBlocking("POST", "/api/record-sessions/" + entry.getKey() + "/samples", body(entry.getValue())); }
                 catch (JSONException exception) { result = new AuthApiClient.JsonResult(AuthApiClient.JsonOutcome.REJECTED, 400, null, null); }
                 switch (result.outcome()) {
                     case SUCCESS, REJECTED -> samples.delete(ids(entry.getValue()));

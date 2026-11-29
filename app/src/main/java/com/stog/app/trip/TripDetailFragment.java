@@ -32,6 +32,10 @@ import java.util.concurrent.Executors;
 
 public final class TripDetailFragment extends Fragment {
     private MapView basketMap;
+    private TripScheduleViewModel schedule;
+    private java.io.Closeable tripEvents;
+    private final android.os.Handler refreshHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable refresh = () -> { if (this.model != null && this.model.selectedTripId() != null) { schedule.load(this.model.selectedTripId()); this.model.loadDetail(); } };
     private com.stog.app.record.RecordViewModel records;
     private final androidx.activity.result.ActivityResultLauncher<String[]> recordPermissions = registerForActivityResult(
         new androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions(), granted -> { if (recordPermitted()) runPendingRecordAction(); else if (this.binding != null) this.binding.tripRecordStatus.setText(R.string.record_session_permission); });
@@ -57,6 +61,9 @@ public final class TripDetailFragment extends Fragment {
         model = new ViewModelProvider(requireParentFragment()).get(TripViewModel.class);
         binding.tripDetailRetry.setOnClickListener(ignored -> model.loadDetail()); binding.tripAddPlace.setOnClickListener(ignored -> open(new PlaceSearchFragment())); binding.tripDetailEdit.setOnClickListener(ignored -> open(new TripEditFragment())); binding.tripDetailMembers.setOnClickListener(ignored -> open(new TripMembersFragment())); binding.tripDetailShare.setOnClickListener(ignored -> model.shareInvitation()); binding.tripDetailStopShare.setOnClickListener(ignored -> model.stopInvitation()); binding.tripDetailLeave.setOnClickListener(ignored -> confirm(R.string.trip_confirm_leave_title, model::leaveTrip)); binding.tripDetailDelete.setOnClickListener(ignored -> confirm(R.string.trip_confirm_delete_title, model::deleteTrip));
         bindRecordSession();
+        schedule = new ViewModelProvider(requireParentFragment()).get(TripScheduleViewModel.class);
+        schedule.state().observe(getViewLifecycleOwner(), this::renderSchedule);
+        if (model.selectedTripId() != null) schedule.load(model.selectedTripId());
         binding.tripCoverSelect.setOnClickListener(ignored -> { long selection = ++selectionGeneration; Uri injected = BuildConfig.DEBUG ? debugPickerUri : null; if (injected != null) selectedDocument(injected, selection); else picker.launch(new String[]{"image/jpeg", "image/png"}); }); binding.tripCoverUpload.setOnClickListener(ignored -> model.submitCover()); binding.tripCoverRemove.setOnClickListener(ignored -> confirm(R.string.trip_confirm_cover_remove_title, model::removeCover));
         model.detail().observe(getViewLifecycleOwner(), this::render); model.collaboration().observe(getViewLifecycleOwner(), this::renderCollaboration); model.cover().observe(getViewLifecycleOwner(), this::renderCover); model.loadDetail();
     }
@@ -85,8 +92,9 @@ public final class TripDetailFragment extends Fragment {
         binding.tripAddPlace.setVisibility(state.kind() == TripViewModel.DetailKind.CONTENT && state.trip() != null ? View.VISIBLE : View.GONE);
         if (state.trip() == null) { invalidateAndClearDisplayedCover(); binding.tripDetailName.setText(loading ? R.string.trip_detail_loading : R.string.trips_error); binding.tripDetailMeta.setText(""); binding.tripBasketStatus.setText(""); binding.tripCollaborationCard.setVisibility(View.GONE); return; }
          AuthApiClient.Trip trip = state.trip(); binding.tripDetailName.setText(trip.name() == null ? getString(R.string.trip_title_missing) : trip.name()); String region = trip.regionLabel() == null ? getString(R.string.trip_region_missing) : trip.regionLabel(); binding.tripDetailMeta.setText(getString(R.string.trip_detail_meta, region, trip.startDate(), trip.endDate(), status(trip.status()), role(trip.role()), trip.memberCount()));
-        if (state.basket() == null) binding.tripBasketStatus.setText(R.string.trip_basket_error); else if (state.basket().items().isEmpty()) binding.tripBasketStatus.setText(R.string.trip_basket_empty); else { StringBuilder text = new StringBuilder(); for (AuthApiClient.BasketItem item : state.basket().items()) { if (text.length() > 0) text.append('\n'); text.append(item.placeName() == null ? getString(R.string.trip_basket_item) : item.placeName()); } binding.tripBasketStatus.setText(text); }
-        renderBasketMap(state.basket() == null ? List.of() : state.basket().items());
+        renderBasket(state);
+        renderSchedule(schedule.state().getValue());
+        renderTripMap();
         boolean admin = "ADMIN".equals(trip.role()); binding.tripCollaborationCard.setVisibility(View.VISIBLE); binding.tripDetailEdit.setVisibility(View.VISIBLE); binding.tripDetailMembers.setVisibility(admin ? View.VISIBLE : View.GONE); binding.tripDetailShare.setVisibility(admin ? View.VISIBLE : View.GONE); binding.tripDetailStopShare.setVisibility(admin ? View.VISIBLE : View.GONE); binding.tripDetailDelete.setVisibility(admin ? View.VISIBLE : View.GONE); binding.tripDetailLeave.setVisibility(admin ? View.GONE : View.VISIBLE);
         loadDisplayCover(trip.cover());
     }
@@ -160,8 +168,115 @@ public final class TripDetailFragment extends Fragment {
 
     private void runPendingRecordAction() { Runnable action = pendingRecordAction; pendingRecordAction = null; if (action != null) action.run(); }
 
-    private void renderBasketMap(List<AuthApiClient.BasketItem> items) {
+    @Override public void onStart() {
+        super.onStart();
+        String tripId = model == null ? null : model.selectedTripId();
+        if (tripId != null) tripEvents = schedule.api().tripEvents(tripId, () -> { refreshHandler.removeCallbacks(refresh); refreshHandler.postDelayed(refresh, 300); });
+    }
+
+    @Override public void onStop() {
+        refreshHandler.removeCallbacks(refresh);
+        if (tripEvents != null) { try { tripEvents.close(); } catch (java.io.IOException ignored) { } tripEvents = null; }
+        super.onStop();
+    }
+
+    private void renderBasket(TripViewModel.DetailState state) {
+        binding.tripBasketRows.removeAllViews();
+        if (state.basket() == null) { binding.tripBasketStatus.setText(R.string.trip_basket_error); return; }
+        binding.tripBasketStatus.setText(state.basket().items().isEmpty() ? getString(R.string.trip_basket_empty) : "");
+        boolean editable = !"PAST".equals(state.trip().status());
+        for (AuthApiClient.BasketItem item : state.basket().items()) {
+            com.stog.app.databinding.ItemTripRowBinding row = com.stog.app.databinding.ItemTripRowBinding.inflate(getLayoutInflater(), binding.tripBasketRows, false);
+            row.tripRowName.setText(item.placeName() == null ? getString(R.string.trip_basket_item) : item.placeName());
+            row.tripRowAction.setText(R.string.schedule_add);
+            row.tripRowAction.setVisibility(editable ? View.VISIBLE : View.GONE);
+            row.tripRowAction.setOnClickListener(ignored -> pickDay(item.tripItemId()));
+            binding.tripBasketRows.addView(row.getRoot());
+        }
+    }
+
+    private List<java.time.LocalDate> tripDays() {
+        TripViewModel.DetailState state = model.detail().getValue();
+        List<java.time.LocalDate> days = new ArrayList<>();
+        if (state == null || state.trip() == null) return days;
+        try {
+            java.time.LocalDate start = java.time.LocalDate.parse(state.trip().startDate()), end = java.time.LocalDate.parse(state.trip().endDate());
+            for (java.time.LocalDate day = start; !day.isAfter(end) && days.size() < 60; day = day.plusDays(1)) days.add(day);
+        } catch (java.time.format.DateTimeParseException ignored) { }
+        return days;
+    }
+
+    private String dayLabel(int index, java.time.LocalDate day) {
+        return getString(R.string.schedule_day, index + 1, day.format(java.time.format.DateTimeFormatter.ofPattern("M월 d일 (E)", java.util.Locale.KOREAN)));
+    }
+
+    private void pickDay(String tripItemId) {
+        List<java.time.LocalDate> days = tripDays();
+        TripScheduleViewModel.State state = schedule.state().getValue();
+        if (days.isEmpty() || state.planVersion() < 0) return;
+        String[] labels = new String[days.size()];
+        for (int index = 0; index < days.size(); index++) labels[index] = dayLabel(index, days.get(index));
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.schedule_pick_day)
+            .setItems(labels, (dialog, which) -> schedule.place(tripItemId, days.get(which).toString(), null, state.planVersion(), model::loadDetail)).show();
+    }
+
+    private void renderSchedule(TripScheduleViewModel.State state) {
+        if (binding == null || state == null) return;
+        binding.tripScheduleRows.removeAllViews();
+        binding.tripScheduleStatus.setText(switch (state.notice()) {
+            case CONFLICT -> getString(R.string.schedule_conflict);
+            case FAILED -> getString(R.string.schedule_failed);
+            case ALREADY_IN_BASKET -> getString(R.string.schedule_already_in_basket);
+            case NONE -> state.kind() == TripScheduleViewModel.Kind.LOADING ? getString(R.string.schedule_loading)
+                : state.kind() == TripScheduleViewModel.Kind.ERROR ? getString(R.string.schedule_error) : "";
+        });
+        if (state.kind() != TripScheduleViewModel.Kind.CONTENT) return;
+        TripViewModel.DetailState detail = model.detail().getValue();
+        boolean editable = detail != null && detail.trip() != null && !"PAST".equals(detail.trip().status()) && !state.busy();
+        List<java.time.LocalDate> days = tripDays();
+        for (int index = 0; index < days.size(); index++) {
+            String date = days.get(index).toString();
+            com.google.android.material.textview.MaterialTextView header = new com.google.android.material.textview.MaterialTextView(requireContext());
+            header.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_LabelLarge);
+            header.setPadding(0, getResources().getDimensionPixelSize(R.dimen.space_medium), 0, 0);
+            header.setText(dayLabel(index, days.get(index)));
+            binding.tripScheduleRows.addView(header);
+            List<TripScheduleViewModel.Item> items = new ArrayList<>();
+            for (TripScheduleViewModel.Item item : state.items()) if (date.equals(item.date())) items.add(item);
+            if (items.isEmpty()) {
+                com.google.android.material.textview.MaterialTextView empty = new com.google.android.material.textview.MaterialTextView(requireContext());
+                empty.setText(R.string.schedule_day_empty);
+                binding.tripScheduleRows.addView(empty);
+            }
+            for (int position = 0; position < items.size(); position++) {
+                TripScheduleViewModel.Item item = items.get(position);
+                int target = position + 1;
+                com.stog.app.databinding.ItemTripRowBinding row = com.stog.app.databinding.ItemTripRowBinding.inflate(getLayoutInflater(), binding.tripScheduleRows, false);
+                row.tripRowName.setText(getString(R.string.schedule_row, target, item.name() == null ? getString(R.string.trip_basket_item) : item.name()));
+                row.tripRowUp.setVisibility(editable && position > 0 ? View.VISIBLE : View.INVISIBLE);
+                row.tripRowDown.setVisibility(editable && position < items.size() - 1 ? View.VISIBLE : View.INVISIBLE);
+                row.tripRowUp.setOnClickListener(ignored -> schedule.place(item.tripItemId(), date, target - 1, state.planVersion(), model::loadDetail));
+                row.tripRowDown.setOnClickListener(ignored -> schedule.place(item.tripItemId(), date, target + 1, state.planVersion(), model::loadDetail));
+                row.tripRowAction.setText(R.string.schedule_to_basket);
+                row.tripRowAction.setVisibility(editable ? View.VISIBLE : View.GONE);
+                row.tripRowAction.setOnClickListener(ignored -> schedule.place(item.tripItemId(), null, null, state.planVersion(), model::loadDetail));
+                binding.tripScheduleRows.addView(row.getRoot());
+            }
+        }
+        renderTripMap();
+    }
+
+    private void renderTripMap() {
+        if (binding == null) return;
+        TripViewModel.DetailState detail = model.detail().getValue();
+        List<AuthApiClient.BasketItem> items = detail == null || detail.basket() == null ? List.of() : detail.basket().items();
         List<StogMap.MapPlace> places = new ArrayList<>();
+        TripScheduleViewModel.State planned = schedule == null ? null : schedule.state().getValue();
+        List<java.time.LocalDate> days = tripDays();
+        if (planned != null) for (TripScheduleViewModel.Item item : planned.items()) if (item.latitude() != null && item.longitude() != null) {
+            int day = days.indexOf(java.time.LocalDate.parse(item.date())) + 1;
+            places.add(new StogMap.MapPlace(item.placeId(), getString(R.string.schedule_map_label, day, item.name()), Point.fromLngLat(item.longitude(), item.latitude())));
+        }
         for (AuthApiClient.BasketItem item : items) if (item.latitude() != null && item.longitude() != null) places.add(new StogMap.MapPlace(item.placeId(), item.placeName(), Point.fromLngLat(item.longitude(), item.latitude())));
         if (places.isEmpty()) { binding.tripBasketMap.setVisibility(View.GONE); return; }
         if (basketMap == null) basketMap = StogMap.attach(binding.tripBasketMap);
