@@ -227,6 +227,7 @@ public final class MainFragment extends Fragment {
         int ink = overPhoto ? requireContext().getColor(R.color.stog_on_banner)
                 : MaterialColors.getColor(binding.getRoot(), com.google.android.material.R.attr.colorOnSurface);
         binding.ashellHeader.setBackgroundColor(overPhoto ? Color.TRANSPARENT : surface);
+        binding.ashellHeader.setElevation(overPhoto ? 0 : getResources().getDimension(R.dimen.surface_elevation));
         binding.productToolbar.setTitleTextColor(ink);
         binding.productToolbar.setNavigationIconTint(ink);
         binding.productToolbarLogo.setImageTintList(ColorStateList.valueOf(ink));

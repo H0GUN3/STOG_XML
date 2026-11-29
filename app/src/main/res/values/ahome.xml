@@ -4,7 +4,6 @@
     <dimen name="ahome_hero_top_shade_height">102dp</dimen>
     <dimen name="ahome_hero_bottom_shade_height">156dp</dimen>
     <dimen name="ahome_sheet_overlap">-32dp</dimen>
-    <dimen name="ahome_sheet_radius">24dp</dimen>
     <dimen name="ahome_stat_height">76dp</dimen>
     <dimen name="ahome_stat_rule_height">44dp</dimen>
     <dimen name="ahome_map_height">168dp</dimen>

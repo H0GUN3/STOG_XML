@@ -5,7 +5,6 @@
     <color name="adetail_scrim_bottom">#bd000000</color>
     <dimen name="adetail_hero_height">448dp</dimen>
     <dimen name="adetail_overlap">-32dp</dimen>
-    <dimen name="adetail_radius">24dp</dimen>
     <dimen name="adetail_hero_bottom">48dp</dimen>
     <dimen name="adetail_gutter">20dp</dimen>
     <dimen name="adetail_gap">6dp</dimen>

@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@id/a_hero_scroll"
     android:layout_width="match_parent" android:layout_height="match_parent"
-    android:background="?attr/colorSurface" android:fillViewport="true" android:scrollbars="none">
+    android:background="?android:attr/colorBackground" android:fillViewport="true" android:scrollbars="none">
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="vertical" android:paddingBottom="@dimen/screen_padding_vertical">
         <FrameLayout android:id="@+id/trip_cover_card"
@@ -31,8 +31,9 @@
             </LinearLayout>
         </FrameLayout>
         <LinearLayout android:id="@id/a_hero_sheet"
+            style="@style/Widget.STOG.HeroSurface"
             android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/adetail_overlap" android:background="@drawable/adetail_sheet"
+            android:layout_marginTop="@dimen/adetail_overlap"
             android:orientation="vertical">
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:baselineAligned="false" android:gravity="center_vertical" android:orientation="horizontal"
@@ -46,7 +47,9 @@
                     style="@style/adetail_cover_action" android:text="@string/trip_cover_remove" app:icon="@drawable/adetail_trash" />
             </LinearLayout>
             <com.google.android.material.textview.MaterialTextView android:id="@+id/trip_cover_status" style="@style/adetail_feedback" />
-            <View android:layout_width="match_parent" android:layout_height="@dimen/space_small" android:background="?attr/colorSurfaceContainer" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_medium" android:orientation="vertical" android:background="?attr/colorSurface">
             <com.google.android.material.progressindicator.LinearProgressIndicator android:id="@+id/trip_detail_progress"
                 android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:contentDescription="@string/trip_detail_loading" android:indeterminate="true" android:visibility="gone" />
@@ -115,7 +118,7 @@
                         android:minHeight="@dimen/control_min_height" />
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/trip_record_end"
-                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        style="@style/Widget.STOG.Button.Outlined"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="@dimen/space_small"

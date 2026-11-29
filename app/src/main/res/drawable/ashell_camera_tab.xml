@@ -1,4 +1,37 @@
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:gravity="center" android:width="@dimen/ashell_camera_width"
-        android:height="@dimen/ashell_camera_height" android:drawable="@drawable/ashell_capture" />
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android" android:paddingMode="stack">
+    <item android:width="@dimen/camera_tab_art_width" android:height="@dimen/camera_tab_art_height" android:gravity="center">
+        <vector android:width="@dimen/camera_tab_art_width" android:height="@dimen/camera_tab_art_height"
+            android:viewportWidth="58" android:viewportHeight="64">
+            <group android:translateX="3.125" android:scaleX="0.89224" android:scaleY="0.859375">
+                <group android:translateX="2" android:translateY="7" android:scaleX="1.03846" android:scaleY="0.98103">
+                    <path android:fillColor="@color/stog_accent" android:fillAlpha="0.22"
+                        android:pathData="M22,1.6a8,8 0,0 1,8 0l18,10.4a8,8 0,0 1,4 6.9v20.2a8,8 0,0 1,-4 6.9L30,56.4a8,8 0,0 1,-8 0L4,46a8,8 0,0 1,-4 -6.9V18.9a8,8 0,0 1,4 -6.9z" />
+                </group>
+                <group android:translateX="3" android:translateY="8" android:scaleX="1" android:scaleY="0.92414">
+                    <path android:fillColor="@color/camera_tab_edge"
+                        android:pathData="M22,1.6a8,8 0,0 1,8 0l18,10.4a8,8 0,0 1,4 6.9v20.2a8,8 0,0 1,-4 6.9L30,56.4a8,8 0,0 1,-8 0L4,46a8,8 0,0 1,-4 -6.9V18.9a8,8 0,0 1,4 -6.9z" />
+                </group>
+                <path android:fillColor="@color/stog_accent" android:fillAlpha="0.29"
+                    android:pathData="M3,34 L29,48 V61.6 Q26.8,61.6 24.8,60.4 L7,50.8 Q3,48.6 3,44.3 Z" />
+            </group>
+        </vector>
+    </item>
+    <item android:width="@dimen/camera_tab_art_width" android:height="@dimen/camera_tab_art_height" android:gravity="center">
+        <selector>
+            <item android:state_pressed="true">
+                <layer-list>
+                    <item android:width="@dimen/camera_tab_face_width" android:height="@dimen/camera_tab_face_height"
+                        android:top="@dimen/camera_tab_pressed_y" android:gravity="top|center_horizontal"
+                        android:drawable="@drawable/ashell_capture" />
+                </layer-list>
+            </item>
+            <item>
+                <layer-list>
+                    <item android:width="@dimen/camera_tab_face_width" android:height="@dimen/camera_tab_face_height"
+                        android:top="@dimen/camera_tab_rest_y" android:gravity="top|center_horizontal"
+                        android:drawable="@drawable/ashell_capture" />
+                </layer-list>
+            </item>
+        </selector>
+    </item>
 </layer-list>

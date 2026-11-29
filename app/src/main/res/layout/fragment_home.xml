@@ -4,7 +4,7 @@
     android:id="@id/a_hero_scroll"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="?attr/colorSurface"
+    android:background="?android:attr/colorBackground"
     android:scrollbars="none"
     android:fillViewport="true">
 
@@ -72,10 +72,10 @@
 
         <LinearLayout
             android:id="@id/a_hero_sheet"
+            style="@style/Widget.STOG.HeroSurface"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/ahome_sheet_overlap"
-            android:background="@drawable/ahome_sheet"
             android:baselineAligned="false"
             android:gravity="center_vertical"
             android:minHeight="@dimen/ahome_stat_height"
@@ -110,11 +110,6 @@
                 android:layout_weight="1" />
         </LinearLayout>
 
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="@dimen/space_small"
-            android:background="?attr/colorSurfaceContainer"
-            android:importantForAccessibility="no" />
         <com.google.android.material.textview.MaterialTextView
             style="@style/ahome_section_title"
             android:layout_width="match_parent"

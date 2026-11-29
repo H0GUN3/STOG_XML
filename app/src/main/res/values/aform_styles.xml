@@ -24,9 +24,8 @@
         <item name="fontFamily">@font/pretendard_semibold</item>
         <item name="android:fontFamily">@font/pretendard_semibold</item>
     </style>
-    <style name="aform_secondary" parent="Widget.STOG.Button.Text">
+    <style name="aform_secondary" parent="Widget.STOG.Button.Outlined">
         <item name="android:minHeight">@dimen/control_min_height</item>
-        <item name="android:textColor">?attr/colorOnSurface</item>
         <item name="fontFamily">@font/pretendard_medium</item>
         <item name="android:fontFamily">@font/pretendard_medium</item>
     </style>

@@ -19,6 +19,9 @@
     <dimen name="home_banner_text_bottom">52dp</dimen>
     <dimen name="home_stat_overlap">-36dp</dimen>
     <dimen name="card_elevation">0dp</dimen>
+    <dimen name="surface_elevation">2dp</dimen>
+    <dimen name="modal_elevation">8dp</dimen>
+    <dimen name="sheet_corner_radius">24dp</dimen>
     <dimen name="card_shadow_inset">6dp</dimen>
     <dimen name="card_shadow_outset">-6dp</dimen>
     <dimen name="home_stat_icon_size">20dp</dimen>
