@@ -18,6 +18,7 @@ import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.snackbar.Snackbar;
 import com.stog.app.databinding.FragmentAccountBinding;
 import com.stog.app.databinding.SheetAccountMoreBinding;
+import com.stog.app.record.RecordViewModel;
 import com.stog.app.trip.TripViewModel;
 
 /** Profile header above a three-column post grid. The name and logout are real; bio, follow counts and posts are sample content. */
@@ -41,6 +42,9 @@ public final class AccountFragment extends Fragment {
     @Override public void onViewCreated(@NonNull View view, @Nullable Bundle state) {
         TripViewModel model = new ViewModelProvider(requireParentFragment()).get(TripViewModel.class);
         ProfileAdapter adapter = (ProfileAdapter) binding.accountContent.getAdapter();
+        RecordViewModel records = new ViewModelProvider(requireActivity()).get(RecordViewModel.class);
+        records.cellCount().observe(getViewLifecycleOwner(), count -> adapter.setCellCount(count == null ? 0 : count.intValue()));
+        records.loadSummary();
         model.displayName().observe(getViewLifecycleOwner(), adapter::setDisplayName);
         model.loadDisplayName();
         model.list().observe(getViewLifecycleOwner(), list -> adapter.setTripCount(
@@ -78,6 +82,12 @@ public final class AccountFragment extends Fragment {
         private static final int PHOTO = 1;
         @Nullable private String displayName;
         private int tripCount;
+        private int cellCount;
+
+        void setCellCount(int value) {
+            cellCount = value;
+            notifyItemChanged(0);
+        }
 
         void setTripCount(int value) {
             tripCount = value;
@@ -94,7 +104,6 @@ public final class AccountFragment extends Fragment {
         @NonNull @Override public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int type) {
             LayoutInflater inflater = LayoutInflater.from(parent.getContext());
             View view = inflater.inflate(type == HEADER ? R.layout.item_profile_header : R.layout.item_profile_photo, parent, false);
-            if (type == PHOTO) view.getLayoutParams().height = parent.getMeasuredWidth() / COLUMNS;
             return new RecyclerView.ViewHolder(view) { };
         }
 
@@ -102,10 +111,13 @@ public final class AccountFragment extends Fragment {
             View view = holder.itemView;
             if (position == 0) {
                 ((TextView) view.findViewById(R.id.profile_name)).setText(displayName);
+                ((TextView) view.findViewById(R.id.profile_initial)).setText(
+                        displayName == null || displayName.isEmpty() ? null
+                                : displayName.substring(0, displayName.offsetByCodePoints(0, 1)));
                 ((TextView) view.findViewById(R.id.profile_post_count)).setText(String.valueOf(SamplePosts.ALL.length));
-                bindStat(view.findViewById(R.id.profile_stat_trips), R.drawable.ic_trips_24, R.string.home_stat_trips, tripCount);
-                bindStat(view.findViewById(R.id.profile_stat_cells), R.drawable.ic_cell_24, R.string.home_stat_cells, 0);
-                bindStat(view.findViewById(R.id.profile_stat_regions), R.drawable.ic_place_24, R.string.home_stat_regions, 0);
+                bindStat(view.findViewById(R.id.profile_stat_trips), R.drawable.ahome_trip_fill, R.string.home_stat_trips, tripCount);
+                bindStat(view.findViewById(R.id.profile_stat_cells), R.drawable.ahome_cell_fill, R.string.home_stat_cells, cellCount);
+                bindStat(view.findViewById(R.id.profile_stat_regions), R.drawable.ahome_pin_fill, R.string.home_stat_regions, 0);
                 return;
             }
             int[] post = SamplePosts.ALL[position - 1];

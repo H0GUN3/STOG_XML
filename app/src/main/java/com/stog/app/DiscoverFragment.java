@@ -35,7 +35,6 @@ public final class DiscoverFragment extends Fragment {
     private static final class FeedAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         @NonNull @Override public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int type) {
             View view = LayoutInflater.from(parent.getContext()).inflate(R.layout.item_post, parent, false);
-            view.findViewById(R.id.post_image).getLayoutParams().height = parent.getMeasuredWidth();
             return new RecyclerView.ViewHolder(view) { };
         }
 

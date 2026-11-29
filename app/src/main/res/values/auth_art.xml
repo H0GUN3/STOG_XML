@@ -1,0 +1,5 @@
+<resources>
+    <dimen name="auth_landscape_height">228dp</dimen>
+    <dimen name="auth_landscape_editing_height">96dp</dimen>
+    <dimen name="auth_fade_height">118dp</dimen>
+</resources>

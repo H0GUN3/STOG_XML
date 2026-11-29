@@ -13,26 +13,49 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="start|center_vertical"
-            android:orientation="vertical"
-            android:paddingHorizontal="@dimen/screen_padding_horizontal"
-            android:paddingVertical="@dimen/screen_padding_vertical">
+            android:focusableInTouchMode="true"
+            android:orientation="vertical">
 
-            <!-- The square logo asset includes generous transparent margins. -->
             <FrameLayout
-                android:layout_width="@dimen/aform_mark_width"
-                android:layout_height="@dimen/aform_mark_height">
+                android:id="@+id/auth_hero"
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/auth_landscape_height">
                 <ImageView
-                    android:id="@+id/auth_logo"
-                    android:layout_width="@dimen/logo_size"
-                    android:layout_height="@dimen/logo_size"
-                    android:layout_gravity="center"
-                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
                     android:importantForAccessibility="no"
-                    android:forceDarkAllowed="false"
-                    android:src="@drawable/stog_mark_tinted"
-                    android:visibility="visible" />
+                    android:scaleType="centerCrop"
+                    android:src="@drawable/auth_coast" />
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="@dimen/auth_fade_height"
+                    android:layout_gravity="bottom"
+                    android:importantForAccessibility="no"
+                    android:background="@drawable/auth_coast_fade" />
+                <FrameLayout
+                    android:layout_width="@dimen/aform_mark_width"
+                    android:layout_height="@dimen/aform_mark_height"
+                    android:layout_gravity="bottom|start"
+                    android:layout_marginStart="@dimen/screen_padding_horizontal">
+                    <ImageView
+                        android:id="@+id/auth_logo"
+                        android:layout_width="@dimen/logo_size"
+                        android:layout_height="@dimen/logo_size"
+                        android:layout_gravity="center"
+                        android:contentDescription="@null"
+                        android:importantForAccessibility="no"
+                        android:forceDarkAllowed="false"
+                        android:src="@drawable/stog_mark_tinted"
+                        android:visibility="visible" />
+                </FrameLayout>
             </FrameLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingHorizontal="@dimen/screen_padding_horizontal"
+                android:paddingBottom="@dimen/screen_padding_vertical">
 
             <com.google.android.material.textview.MaterialTextView
                 style="@style/aform_title"
@@ -159,6 +182,7 @@
                 <EditText android:id="@+id/trip_item_id_input" android:layout_width="1dp" android:layout_height="1dp" />
                 <TextView android:id="@+id/trip_item_status" android:layout_width="1dp" android:layout_height="1dp" />
                 <Button android:id="@+id/trip_item_load_action" android:layout_width="1dp" android:layout_height="1dp" />
+            </LinearLayout>
             </LinearLayout>
         </LinearLayout>
     </ScrollView>

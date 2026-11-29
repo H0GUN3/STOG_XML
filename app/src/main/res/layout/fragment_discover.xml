@@ -6,6 +6,7 @@
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="@dimen/asocial_masthead_height"
+        android:background="?attr/colorSurface"
         android:paddingHorizontal="@dimen/screen_padding_horizontal">
         <ImageView
             android:layout_width="wrap_content"

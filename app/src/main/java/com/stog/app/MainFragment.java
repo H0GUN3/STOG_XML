@@ -118,6 +118,13 @@ public final class MainFragment extends Fragment {
             root.setPadding(bars.left, 0, bars.right, bottom);
             binding.ashellHeader.setPadding(0, bars.top, 0, 0);
             setTopMargin(binding.authScroll, bars.top);
+            ViewGroup.LayoutParams hero = binding.authHero.getLayoutParams();
+            int height = getResources().getDimensionPixelSize(insets.isVisible(WindowInsetsCompat.Type.ime())
+                ? R.dimen.auth_landscape_editing_height : R.dimen.auth_landscape_height);
+            if (hero.height != height) {
+                hero.height = height;
+                binding.authHero.setLayoutParams(hero);
+            }
             updateContentInset();
             return insets;
         });
