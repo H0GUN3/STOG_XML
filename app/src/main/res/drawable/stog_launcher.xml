@@ -1,3 +1,15 @@
-<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
-    android:src="@drawable/stog_logo"
-    android:gravity="fill" />
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:width="48dp" android:height="48dp" android:gravity="center">
+        <shape>
+            <solid android:color="@color/stog_seed" />
+            <corners android:radius="5dp" />
+        </shape>
+    </item>
+    <item android:width="39.2dp" android:height="11.2dp" android:gravity="center">
+        <bitmap
+            android:src="@drawable/stog_wordmark"
+            android:gravity="fill"
+            android:filter="true"
+            android:tint="@color/stog_surface" />
+    </item>
+</layer-list>
