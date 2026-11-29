@@ -33,8 +33,15 @@ public final class MainActivity extends AppCompatActivity {
         super.onNewIntent(intent); setIntent(intent); dispatchInvitationIntent(intent);
     }
     private void dispatchInvitationIntent(android.content.Intent intent) {
-        if (intent == null || !android.content.Intent.ACTION_VIEW.equals(intent.getAction()) || intent.getData() == null) return;
+        if (intent == null) return;
         androidx.fragment.app.Fragment fragment = getSupportFragmentManager().findFragmentById(R.id.fragment_container);
-        if (fragment instanceof MainFragment main) main.receiveInvitation(intent.getDataString());
+        if (!(fragment instanceof MainFragment main)) return;
+        if (android.content.Intent.ACTION_SEND.equals(intent.getAction()) && "text/plain".equals(intent.getType())) {
+            CharSequence text = intent.getCharSequenceExtra(android.content.Intent.EXTRA_TEXT);
+            if (text != null) main.receiveSharedLink(text.toString());
+            intent.setAction(null);
+            return;
+        }
+        if (android.content.Intent.ACTION_VIEW.equals(intent.getAction()) && intent.getData() != null) main.receiveInvitation(intent.getDataString());
     }
 }

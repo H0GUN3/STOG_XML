@@ -29,6 +29,8 @@ public final class TripViewModel extends ViewModel {
     public enum MembersKind { IDLE, LOADING, CONTENT, EMPTY, ERROR, AUTH_ENDED }
     public enum CollaborationKind { IDLE, INVALID_INPUT, LOADING, SUCCESS, RETRYABLE_ERROR, VERSION_CONFLICT, DATE_RANGE_CONFLICT, ADMIN_REQUIRED, LAST_ADMIN_REQUIRED, INVITATION_UNUSABLE, AUTH_ENDED }
     public enum CoverKind { IDLE, PREVIEW, UPLOADING, CONTENT, MISSING, ERROR, PERMISSION_DENIED, VERSION_CONFLICT, AUTH_ENDED }
+    public enum ImportKind { IDLE, INVALID_LINK, SUBMITTING, WORKING, CONTENT, EMPTY, FAILED, RETRYABLE_ERROR, BUSY, AUTH_ENDED }
+    public record ImportState(ImportKind kind, AuthApiClient.ImportJob job) {}
     public enum PlaceSearchKind { IDLE, INVALID_QUERY, LOADING, CONTENT, EMPTY, RETRYABLE_ERROR, AUTH_ENDED }
     public enum PlaceDetailKind { IDLE, LOADING, CONTENT, NOT_FOUND, RETRYABLE_ERROR, AUTH_ENDED }
     public enum PlaceSaveKind { IDLE, SAVING, CREATED, ALREADY_EXISTS, VERSION_CONFLICT, TRIP_ENDED, TRIP_INACCESSIBLE, RETRYABLE_ERROR, AUTH_ENDED }
@@ -63,6 +65,10 @@ public final class TripViewModel extends ViewModel {
     private static final String EDIT_END = "trip.edit.end";
     private static final String EDIT_REQUEST_ID = "trip.edit.request_id";
     private static final String EDIT_KEY = "trip.edit.intent_key";
+    private static final String IMPORT_LINK = "import.link";
+    private static final String IMPORT_JOB = "import.job";
+    private static final int MAX_IMPORT_POLLS = 40;
+    private static final java.util.regex.Pattern INSTAGRAM_URL = java.util.regex.Pattern.compile("https://(?:www\\.|m\\.)?instagram\\.com/[^\\s?#\\\\\"'<>]+");
     private static final String PLACE_DRAFT_QUERY = "place.draft.query";
     private static final String PLACE_DRAFT_REGION = "place.draft.region";
     private static final String PLACE_DRAFT_CATEGORY = "place.draft.category";
@@ -88,6 +94,12 @@ public final class TripViewModel extends ViewModel {
     private final MutableLiveData<CoverState> cover = new MutableLiveData<>(new CoverState(CoverKind.IDLE, null, null));
     private final MutableLiveData<PlaceSearchState> placeSearch = new MutableLiveData<>(new PlaceSearchState(PlaceSearchKind.IDLE, List.of(), null));
     private final MutableLiveData<PlaceDetailState> placeDetail = new MutableLiveData<>(new PlaceDetailState(PlaceDetailKind.IDLE, null));
+    private final MutableLiveData<ImportState> placeImport = new MutableLiveData<>(new ImportState(ImportKind.IDLE, null));
+    private final android.os.Handler importHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private String importLink = "";
+    private String importJobId;
+    private long importGeneration;
+    private int importPolls;
     private final MutableLiveData<PlaceSaveState> placeSave = new MutableLiveData<>(new PlaceSaveState(PlaceSaveKind.IDLE));
     private String selectedTripId;
     private long listGeneration;
@@ -141,6 +153,8 @@ public final class TripViewModel extends ViewModel {
     public LiveData<CoverState> cover() { return cover; }
     public LiveData<PlaceSearchState> placeSearch() { return placeSearch; }
     public LiveData<PlaceDetailState> placeDetail() { return placeDetail; }
+    public LiveData<ImportState> placeImport() { return placeImport; }
+    public String importLink() { return importLink; }
     public LiveData<PlaceSaveState> placeSave() { return placeSave; }
     public EditDraft editDraft() { return editDraft; }
     public boolean hasPendingJoin() { return joinToken != null; }
@@ -302,6 +316,71 @@ public final class TripViewModel extends ViewModel {
             if (restoring && loadedPlacePageDepth < restoredPlacePageDepth && result.page().nextCursor() != null) searchPlacesInternal(result.page().nextCursor(), true);
             else if (restoring) { restoredPlacePageDepth = 0; placeCursorRecoveryUsed = false; }
         });
+    }
+
+    public void updateImportLink(String text) { importLink = value(text); saved.set(IMPORT_LINK, importLink); }
+
+    /** Shared text may carry other words; keep only the first Instagram link and start from a clean result. */
+    public void receiveSharedText(String text) {
+        String url = instagramUrl(text);
+        updateImportLink(url == null ? value(text) : url);
+        importGeneration++; importJobId = null; saved.set(IMPORT_JOB, null); importHandler.removeCallbacksAndMessages(null);
+        placeImport.setValue(new ImportState(ImportKind.IDLE, null));
+    }
+
+    public void submitImport() {
+        String url = instagramUrl(importLink);
+        if (url == null) { placeImport.setValue(new ImportState(ImportKind.INVALID_LINK, null)); return; }
+        if (api == null) return;
+        long generation = ++importGeneration; importPolls = 0; importHandler.removeCallbacksAndMessages(null);
+        placeImport.setValue(new ImportState(ImportKind.SUBMITTING, null));
+        api.createPlaceImport(url, java.util.UUID.randomUUID().toString(), result -> handleImport(result, generation));
+    }
+
+    /** After recreation the job id survives; resume polling instead of submitting again. */
+    public void resumeImport() {
+        ImportState state = placeImport.getValue();
+        if (api == null || importJobId == null || (state != null && state.kind() != ImportKind.IDLE)) return;
+        long generation = ++importGeneration; importPolls = 0;
+        placeImport.setValue(new ImportState(ImportKind.WORKING, null));
+        pollImport(generation);
+    }
+
+    public void searchImportedName(String name) {
+        placeDraftQuery = value(name); placeDraftRegion = ""; placeDraftCategory = ""; savePlaceSmallState(); submitPlaceSearch();
+    }
+
+    private void handleImport(AuthApiClient.ImportResult result, long generation) {
+        if (generation != importGeneration) return;
+        switch (result.outcome()) {
+            case AUTH_ENDED -> { placeImport.setValue(new ImportState(ImportKind.AUTH_ENDED, null)); return; }
+            case UNSUPPORTED_LINK -> { placeImport.setValue(new ImportState(ImportKind.INVALID_LINK, null)); return; }
+            case BUSY -> { placeImport.setValue(new ImportState(ImportKind.BUSY, null)); return; }
+            case NOT_FOUND, RETRYABLE_ERROR -> { importJobId = null; saved.set(IMPORT_JOB, null); placeImport.setValue(new ImportState(ImportKind.RETRYABLE_ERROR, null)); return; }
+            default -> { }
+        }
+        AuthApiClient.ImportJob job = result.job();
+        importJobId = job.jobId(); saved.set(IMPORT_JOB, importJobId);
+        switch (job.status()) {
+            case "DONE" -> placeImport.setValue(new ImportState(job.candidates().isEmpty() ? ImportKind.EMPTY : ImportKind.CONTENT, job));
+            case "FAILED" -> placeImport.setValue(new ImportState(ImportKind.FAILED, job));
+            default -> {
+                placeImport.setValue(new ImportState(ImportKind.WORKING, job));
+                if (++importPolls > MAX_IMPORT_POLLS) { placeImport.setValue(new ImportState(ImportKind.RETRYABLE_ERROR, null)); return; }
+                importHandler.postDelayed(() -> pollImport(generation), 1000);
+            }
+        }
+    }
+
+    private void pollImport(long generation) {
+        if (generation != importGeneration || importJobId == null || api == null) return;
+        api.placeImport(importJobId, result -> handleImport(result, generation));
+    }
+
+    private static String instagramUrl(String text) {
+        if (text == null) return null;
+        java.util.regex.Matcher matcher = INSTAGRAM_URL.matcher(text);
+        return matcher.find() ? matcher.group() : null;
     }
 
     public void startPlaceSearchWithoutTrip() { clearAffectedTrip(); }
@@ -539,10 +618,11 @@ public final class TripViewModel extends ViewModel {
         if (placeSearch.getValue() != null && placeSearch.getValue().kind() == PlaceSearchKind.AUTH_ENDED) placeSearch.setValue(new PlaceSearchState(PlaceSearchKind.IDLE, List.of(), null));
         if (placeDetail.getValue() != null && placeDetail.getValue().kind() == PlaceDetailKind.AUTH_ENDED) placeDetail.setValue(new PlaceDetailState(PlaceDetailKind.IDLE, null));
         if (placeSave.getValue() != null && placeSave.getValue().kind() == PlaceSaveKind.AUTH_ENDED) placeSave.setValue(new PlaceSaveState(PlaceSaveKind.IDLE));
+        if (placeImport.getValue() != null && placeImport.getValue().kind() == ImportKind.AUTH_ENDED) placeImport.setValue(new ImportState(ImportKind.IDLE, null));
     }
 
     private void discardPendingCover() { if (pendingCover != null) { if (pendingCover.preview() != null && !pendingCover.preview().isRecycled()) pendingCover.preview().recycle(); pendingCover.file().delete(); pendingCover = null; } }
-    @Override protected void onCleared() { if (api != null) { api.cancelCoverRequests(); api.cancelPlaceRequests(); } discardPendingCover(); super.onCleared(); }
+    @Override protected void onCleared() { importHandler.removeCallbacksAndMessages(null); if (api != null) { api.cancelCoverRequests(); api.cancelPlaceRequests(); } discardPendingCover(); super.onCleared(); }
     private void restoreSmallState() {
         flow.restore(new TripFlowState.Saved(new TripFlowState.Draft(string(DRAFT_NAME), string(DRAFT_REGION), string(DRAFT_START), string(DRAFT_END)),
             saved.get(PENDING_ID) == null ? null : new TripFlowState.Pending(new TripFlowState.Draft(string(PENDING_NAME), string(PENDING_REGION), string(PENDING_START), string(PENDING_END)), saved.get(PENDING_ID))));
@@ -553,6 +633,7 @@ public final class TripViewModel extends ViewModel {
         restorationTargetDepth = depth == null ? 0 : Math.max(0, Math.min(depth, MAX_RESTORED_PAGE_DEPTH));
         placeDraftQuery = string(PLACE_DRAFT_QUERY); placeDraftRegion = string(PLACE_DRAFT_REGION); placeDraftCategory = string(PLACE_DRAFT_CATEGORY);
         submittedPlaceQuery = saved.get(PLACE_QUERY); submittedPlaceRegion = saved.get(PLACE_REGION); submittedPlaceCategory = saved.get(PLACE_CATEGORY); selectedPlaceId = saved.get(PLACE_SELECTED_ID);
+        importLink = string(IMPORT_LINK); importJobId = saved.get(IMPORT_JOB);
         Integer placeDepth = saved.get(PLACE_PAGE_DEPTH); restoredPlacePageDepth = placeDepth == null ? 0 : Math.max(0, Math.min(placeDepth, MAX_RESTORED_PAGE_DEPTH));
     }
     private void savePlaceSmallState() {

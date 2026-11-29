@@ -47,6 +47,7 @@ public final class PlaceSearchFragment extends Fragment {
         binding.placeSearchSubmit.setOnClickListener(ignored -> submit());
         binding.placeSearchClear.setOnClickListener(ignored -> { binding.placeQueryInput.setText(""); binding.placeRegionInput.setText(""); binding.placeCategoryInput.setText(""); model.clearPlaceFlow(); });
         binding.placeSearchRetry.setOnClickListener(ignored -> model.submitPlaceSearch());
+        binding.placeImportEntry.setOnClickListener(ignored -> requireParentFragment().getChildFragmentManager().beginTransaction().replace(R.id.trip_product_container, new PlaceImportFragment()).addToBackStack(null).commit());
         binding.placeQueryInput.setOnEditorActionListener((text, action, event) -> { if (action == EditorInfo.IME_ACTION_SEARCH) { submit(); return true; } return false; });
         model.placeSearch().observe(getViewLifecycleOwner(), this::render);
         model.restoreOrSearchPlaces();
@@ -77,7 +78,7 @@ public final class PlaceSearchFragment extends Fragment {
 
     @Override public void onDestroyView() {
         persistDraft(); captureAnchor(); binding.placeQueryInput.removeTextChangedListener(watcher); binding.placeRegionInput.removeTextChangedListener(watcher); binding.placeCategoryInput.removeTextChangedListener(watcher); binding.placeQueryInput.setOnEditorActionListener(null);
-        binding.placeSearchResults.removeOnScrollListener(scrollListener); binding.placeSearchResults.setAdapter(null); binding.placeSearchSubmit.setOnClickListener(null); binding.placeSearchClear.setOnClickListener(null); binding.placeSearchRetry.setOnClickListener(null); binding = null; super.onDestroyView();
+        binding.placeSearchResults.removeOnScrollListener(scrollListener); binding.placeSearchResults.setAdapter(null); binding.placeSearchSubmit.setOnClickListener(null); binding.placeSearchClear.setOnClickListener(null); binding.placeSearchRetry.setOnClickListener(null); binding.placeImportEntry.setOnClickListener(null); binding = null; super.onDestroyView();
     }
 
     private interface Selected { void select(AuthApiClient.Place place); }

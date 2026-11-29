@@ -22,6 +22,7 @@ import com.stog.app.trip.TripDetailFragment;
 import com.stog.app.trip.TripJoinFragment;
 import com.stog.app.trip.TripListFragment;
 import com.stog.app.trip.TripViewModel;
+import com.stog.app.trip.PlaceImportFragment;
 import com.stog.app.trip.PlaceSearchFragment;
 import com.stog.app.trip.PlaceDetailFragment;
 import com.stog.app.trip.TripEditFragment;
@@ -33,6 +34,7 @@ public final class MainFragment extends Fragment {
     private AuthViewModel auth;
     private TripViewModel trips;
     private String pendingInvitationInput;
+    private String pendingSharedText;
     private boolean signedIn;
     private boolean signedOutSeen;
     private final boolean[] signupEdited = new boolean[4];
@@ -124,6 +126,7 @@ public final class MainFragment extends Fragment {
         else if (current instanceof TripJoinFragment) title = R.string.trip_join_title;
         else if (current instanceof PlaceSearchFragment) title = R.string.place_search_title;
         else if (current instanceof PlaceDetailFragment) title = R.string.place_detail_toolbar;
+        else if (current instanceof PlaceImportFragment) title = R.string.place_import_title;
         else if (current instanceof TripEditFragment) title = R.string.trip_edit_toolbar;
         else if (current instanceof TripMembersFragment) title = R.string.trip_members_toolbar;
         else if (nested && current instanceof InfoScreenFragment) title = R.string.notifications_title;
@@ -131,6 +134,18 @@ public final class MainFragment extends Fragment {
         binding.productToolbarLogo.setVisibility(showLogo ? View.VISIBLE : View.GONE);
         if (showLogo) binding.productToolbar.setTitle(null);
         else binding.productToolbar.setTitle(title);
+    }
+
+    /** Text shared from another app (an Instagram post link) opens the link import screen once signed in. */
+    public void receiveSharedLink(String text) {
+        pendingSharedText = text;
+        if (signedIn && trips != null) openSharedLink();
+    }
+
+    private void openSharedLink() {
+        trips.receiveSharedText(pendingSharedText);
+        pendingSharedText = null;
+        open(new PlaceImportFragment());
     }
 
     public void receiveInvitation(String raw) {
@@ -269,6 +284,7 @@ public final class MainFragment extends Fragment {
                 pendingInvitationInput = null;
                 openJoin();
             }
+            if (pendingSharedText != null) openSharedLink();
             return;
         }
         getChildFragmentManager().popBackStack(null, androidx.fragment.app.FragmentManager.POP_BACK_STACK_INCLUSIVE);

@@ -338,6 +338,53 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         });
     }
 
+    public void createPlaceImport(String url, String requestId, ImportCallback callback) {
+        sendImport("POST", "/api/place-imports", url, requestId, callback);
+    }
+
+    public void placeImport(String jobId, ImportCallback callback) {
+        sendImport("GET", "/api/place-imports/" + jobId, null, null, callback);
+    }
+
+    private void sendImport(String method, String path, String url, String requestId, ImportCallback callback) {
+        final long generation; synchronized (this) { generation = authGeneration; }
+        executor.execute(() -> {
+            ImportResult result;
+            try {
+                JSONObject body = url == null ? null : new JSONObject().put("url", url).put("request_id", requestId);
+                ProtectedResponse response = protectedResponse(method, path, body, generation, MAX_PLACE_RESPONSE_BYTES);
+                result = response.authEnded() ? ImportResult.of(ImportOutcome.AUTH_ENDED) : parseImport(response.response());
+            } catch (IOException | JSONException exception) { result = ImportResult.of(ImportOutcome.RETRYABLE_ERROR); }
+            ImportResult delivered = result; main.post(() -> callback.completed(delivered));
+        });
+    }
+
+    private static ImportResult parseImport(Response response) throws JSONException {
+        int status = response.statusCode();
+        if (status == HttpURLConnection.HTTP_BAD_REQUEST && "UNSUPPORTED_LINK".equals(errorCodeValue(response))) return ImportResult.of(ImportOutcome.UNSUPPORTED_LINK);
+        if (status == 429) return ImportResult.of(ImportOutcome.BUSY);
+        if (status == HttpURLConnection.HTTP_NOT_FOUND) return ImportResult.of(ImportOutcome.NOT_FOUND);
+        if (status != HttpURLConnection.HTTP_OK && status != HttpURLConnection.HTTP_ACCEPTED) return ImportResult.of(ImportOutcome.RETRYABLE_ERROR);
+        JSONObject json = new JSONObject(response.body());
+        String jobStatus = requiredString(json, "status");
+        if (!java.util.Set.of("QUEUED", "RUNNING", "DONE", "FAILED").contains(jobStatus)) throw new JSONException("Invalid import status");
+        List<ImportCandidate> candidates = new ArrayList<>();
+        org.json.JSONArray array = json.getJSONArray("candidates");
+        for (int index = 0; index < array.length() && index < 10; index++) {
+            JSONObject item = array.getJSONObject(index);
+            String match = requiredString(item, "match_status");
+            if (!java.util.Set.of("MATCHED", "AMBIGUOUS", "UNMATCHED").contains(match)) throw new JSONException("Invalid match status");
+            Place place = null;
+            if (item.has("place") && !item.isNull("place")) {
+                JSONObject summary = item.getJSONObject("place");
+                place = new Place(canonicalUuid(requiredString(summary, "place_id")), requiredString(summary, "name"), optionalString(summary, "category"),
+                    optionalString(summary, "region_label"), optionalString(summary, "address"), null, null, null, null, optionalString(summary, "image_url"));
+            }
+            candidates.add(new ImportCandidate(optionalString(item, "name"), requiredString(item, "address"), match, place));
+        }
+        return new ImportResult(ImportOutcome.SUCCESS, new ImportJob(canonicalUuid(requiredString(json, "job_id")), jobStatus, optionalString(json, "failure_code"), candidates));
+    }
+
     public void savePlaceToBasket(String tripId, String placeId, long expectedVersion, String requestId, BasketSaveCallback callback) {
         final long request; final long generation;
         synchronized (this) { request = ++placeGeneration; generation = authGeneration; }
@@ -1047,6 +1094,11 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         static PlaceResult authEnded() { return new PlaceResult(PlaceOutcome.AUTH_ENDED, null); }
     }
     public enum BasketSaveOutcome { CREATED, ALREADY_EXISTS, VERSION_CONFLICT, TRIP_ENDED, TRIP_INACCESSIBLE, RETRYABLE_ERROR, AUTH_ENDED }
+    public enum ImportOutcome { SUCCESS, UNSUPPORTED_LINK, BUSY, NOT_FOUND, RETRYABLE_ERROR, AUTH_ENDED }
+    public record ImportCandidate(String name, String address, String matchStatus, Place place) {}
+    public record ImportJob(String jobId, String status, String failureCode, List<ImportCandidate> candidates) {}
+    public record ImportResult(ImportOutcome outcome, ImportJob job) { static ImportResult of(ImportOutcome outcome) { return new ImportResult(outcome, null); } }
+    public interface ImportCallback { void completed(ImportResult result); }
     public record BasketSave(String tripItemId, String placeId, long planVersion) {}
     public record BasketSaveResult(BasketSaveOutcome outcome, BasketSave saved) {
         static BasketSaveResult created(BasketSave saved) { return new BasketSaveResult(BasketSaveOutcome.CREATED, saved); }

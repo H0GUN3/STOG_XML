@@ -268,4 +268,27 @@
     <string name="trip_role_member">구성원</string>
     <string name="place_map_description">장소 위치 지도</string>
     <string name="trip_basket_map_description">바구니 장소 지도</string>
+    <string name="place_import_title">링크로 장소 가져오기</string>
+    <string name="place_import_entry">인스타그램 링크로 가져오기</string>
+    <string name="place_import_intro">인스타그램 게시물 링크를 붙여 넣으면 본문에 적힌 장소를 찾아 드려요. 확인한 장소만 바구니에 담겨요.</string>
+    <string name="place_import_trip_label">담을 여행</string>
+    <string name="place_import_no_trip">담을 여행을 고르면 바구니에 바로 저장할 수 있어요.</string>
+    <string name="place_import_link_label">인스타그램 게시물 링크</string>
+    <string name="place_import_submit">장소 가져오기</string>
+    <string name="place_import_working">게시물에서 장소를 찾는 중이에요…</string>
+    <string name="place_import_invalid">인스타그램 게시물 링크(instagram.com/p/…)만 가져올 수 있어요.</string>
+    <string name="place_import_busy">이미 가져오는 중인 링크가 많아요. 잠시 후 다시 시도해 주세요.</string>
+    <string name="place_import_retry">게시물을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.</string>
+    <string name="place_import_login_required">인스타그램이 로그인을 요구해서 불러올 수 없어요.</string>
+    <string name="place_import_post_missing">게시물을 찾을 수 없어요. 삭제됐거나 비공개일 수 있어요.</string>
+    <string name="place_import_empty">본문에서 장소 이름이나 주소를 찾지 못했어요. 장소 검색으로 직접 찾아 주세요.</string>
+    <string name="place_import_found">장소 %1$d곳을 찾았어요. 눌러서 확인하고 바구니에 담아 주세요.</string>
+    <string name="place_import_matched">찾음</string>
+    <string name="place_import_ambiguous">확인 필요</string>
+    <string name="place_import_unmatched">STOG에 없는 장소</string>
+    <string name="place_import_unnamed">이름 없는 장소</string>
+    <string name="place_import_open">장소 확인하고 담기</string>
+    <string name="place_import_search">이름으로 검색하기</string>
+    <string name="place_import_place_line">%1$s · %2$s</string>
+    <string name="place_import_share_label">STOG에 장소 담기</string>
 </resources>

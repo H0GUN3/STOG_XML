@@ -7,6 +7,14 @@
     android:paddingHorizontal="@dimen/screen_padding_horizontal"
     android:paddingVertical="@dimen/space_large">
 
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/place_import_entry"
+        style="@style/Widget.Material3.Button.OutlinedButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="@dimen/control_min_height"
+        android:text="@string/place_import_entry" />
+
     <com.google.android.material.textfield.TextInputLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

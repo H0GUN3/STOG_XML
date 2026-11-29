@@ -104,6 +104,8 @@ No migration, reset, new dependency, redesign or broader product scope.
 
 **지도 첫 단계 (2026-11-29): IMPLEMENTED, 에뮬레이터 VERIFIED.** Mapbox Maps SDK 11.36.0으로 장소 상세 지도와 여행 바구니 지도(marker). 길찾기·한국어 라벨은 후속. [TASK](tasks/MAP-001.md)
 
+**Instagram 링크 가져오기 (2026-11-29): IMPLEMENTED, 로컬 API·에뮬레이터 VERIFIED.** 공유/붙여넣기 → 캡션 후보 → Place 대조 → 장소 상세에서 확인·바구니 저장. 보조 프로세스 없이 공유 미리보기를 사용. [TASK](tasks/LINK-IMPORT-001.md)
+
 ### 대기 중 (위 작업의 적재 뒤 재개): MVP-TRIP-005 R3c pg_trgm ranked search
 
 **상태: IMPLEMENTED / FULL GATE 155/155 (2026-11-21) / ACCEPTANCE 7 실데이터 EXPLAIN VERIFIED (PLACE-DATA-001 §8).** 남은 것: 대표 SEMAS sample+EXPLAIN, `Run-SemasImportVerification.ps1`의 public USAGE 확인. Evidence: `.omo/artifacts/mvp-trip-005/r3c-focused/`, `r3c-full/`. 이하 기존 기록: [MVP-TRIP-005](tasks/MVP-TRIP-005.md)의 ranking/cursor 계약과 기존 evidence는 바꾸지 않는다. Native auth가 V7을 소유하므로 R3c additive index는 future V8이다.
