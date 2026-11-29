@@ -123,7 +123,7 @@ public final class TripDetailFragment extends Fragment {
         if (displayedCoverBitmap != null && !displayedCoverBitmap.isRecycled()) displayedCoverBitmap.recycle();
         displayedCoverBitmap = null;
     }
-    private void renderCollaboration(TripViewModel.CollaborationState state) { binding.tripDetailCollaborationStatus.setText(switch (state.kind()) { case LOADING -> getString(R.string.trip_collaboration_loading); case RETRYABLE_ERROR -> getString(R.string.trip_collaboration_retryable); case VERSION_CONFLICT -> getString(R.string.trip_collaboration_conflict); case DATE_RANGE_CONFLICT -> getString(R.string.trip_collaboration_date_conflict); case ADMIN_REQUIRED -> getString(R.string.trip_collaboration_forbidden); case LAST_ADMIN_REQUIRED -> getString(R.string.trip_collaboration_last_admin); case INVITATION_UNUSABLE -> getString(R.string.trip_collaboration_invite_unusable); default -> ""; }); String inviteUri = model.consumePendingShareUri(); if (inviteUri != null) { startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, inviteUri), getString(R.string.trip_share_chooser))); model.invitationShared(); } }
+    private void renderCollaboration(TripViewModel.CollaborationState state) { binding.tripDetailCollaborationStatus.setText(switch (state.kind()) { case LOADING -> getString(R.string.trip_collaboration_loading); case RETRYABLE_ERROR -> getString(R.string.trip_collaboration_retryable); case VERSION_CONFLICT -> getString(R.string.trip_collaboration_conflict); case DATE_RANGE_CONFLICT -> getString(R.string.trip_collaboration_date_conflict); case ADMIN_REQUIRED -> getString(R.string.trip_collaboration_forbidden); case LAST_ADMIN_REQUIRED -> getString(R.string.trip_collaboration_last_admin); case INVITATION_UNUSABLE -> getString(R.string.trip_collaboration_invite_unusable); default -> ""; }); String inviteUri = model.consumePendingShareUri(); if (inviteUri != null) { shareInvitation(inviteUri); model.invitationShared(); } }
     private void confirm(int title, Runnable action) { new MaterialAlertDialogBuilder(requireContext()).setTitle(title).setMessage(R.string.trip_confirm_body).setNegativeButton(R.string.trip_confirm_cancel, null).setPositiveButton(R.string.trip_confirm_continue, (dialog, which) -> action.run()).show(); }
     private void bindRecordSession() {
         records = new ViewModelProvider(requireActivity()).get(com.stog.app.record.RecordViewModel.class);
@@ -264,6 +264,16 @@ public final class TripDetailFragment extends Fragment {
             }
         }
         renderTripMap();
+    }
+
+    private void shareInvitation(String inviteUri) {
+        TripViewModel.DetailState detail = model.detail().getValue();
+        String name = detail == null || detail.trip() == null || detail.trip().name() == null ? getString(R.string.trip_title_missing) : detail.trip().name();
+        Intent chooser = Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain")
+            .putExtra(Intent.EXTRA_TEXT, getString(R.string.trip_invite_message, name, inviteUri)), getString(R.string.trip_share_chooser));
+        if (android.os.Build.VERSION.SDK_INT >= 24)
+            chooser.putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, new android.content.ComponentName[] {new android.content.ComponentName(requireContext(), com.stog.app.MainActivity.class)});
+        startActivity(chooser);
     }
 
     private void renderTripMap() {

@@ -3,11 +3,16 @@ package com.stog.app.trip;
 import java.net.URI;
 /** Memory-only invitation capability parser. It deliberately exposes no token formatting for UI. */
 public final class InvitationInput {
+    private static final java.util.regex.Pattern SHARED_LINK = java.util.regex.Pattern.compile("stog://trip-invitations/\\S*");
     private InvitationInput() { }
+
+    public static boolean containsLink(String text) { return text != null && SHARED_LINK.matcher(text).find(); }
 
     public static String parse(String raw) {
         if (raw == null) return null;
         String value = raw.trim();
+        java.util.regex.Matcher shared = SHARED_LINK.matcher(value);
+        if (shared.find()) value = shared.group();
         String token = value;
         if (value.contains("://")) {
             try {

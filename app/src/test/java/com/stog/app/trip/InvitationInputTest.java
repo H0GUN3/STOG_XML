@@ -14,5 +14,7 @@ public final class InvitationInputTest {
         assertNull(InvitationInput.parse("stog://trip-invitations/" + TOKEN + "?forged=1"));
         assertNull(InvitationInput.parse("https://trip-invitations/" + TOKEN));
         assertNull(InvitationInput.parse(TOKEN + "="));
+        assertEquals(TOKEN, InvitationInput.parse("서울 여행에 초대합니다.\nstog://trip-invitations/" + TOKEN + "\n10분 안에 참여해 주세요."));
+        assertNull(InvitationInput.parse("초대합니다 stog://trip-invitations/" + TOKEN + "?forged=1 확인"));
     }
 }

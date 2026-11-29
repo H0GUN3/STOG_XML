@@ -116,6 +116,7 @@ public final class TripViewModel extends ViewModel {
     private String memberRequestId;
     private String memberActionKey;
     private String inviteToken;
+    private String joinedTripId;
     private String inviteRequestId;
     private String pendingShareUri;
     private String joinToken;
@@ -158,6 +159,9 @@ public final class TripViewModel extends ViewModel {
     public LiveData<PlaceSaveState> placeSave() { return placeSave; }
     public EditDraft editDraft() { return editDraft; }
     public boolean hasPendingJoin() { return joinToken != null; }
+    /** Opening the join screen by hand starts clean: an earlier success (a join or a shared invite) must not close it at once. */
+    public void startManualJoin() { joinToken = null; joinRequestId = null; joinLabel = null; joinedTripId = null; collaboration.setValue(new CollaborationState(CollaborationKind.IDLE)); }
+    public String consumeJoinedTrip() { String id = joinedTripId; joinedTripId = null; return id; }
     /** Consumed only to populate ACTION_SEND; never saved or rendered. */
     public String consumePendingShareUri() { String uri = pendingShareUri; pendingShareUri = null; return uri; }
     public TripFlowState flow() { return flow; }
@@ -541,7 +545,7 @@ public final class TripViewModel extends ViewModel {
         collaboration.setValue(new CollaborationState(CollaborationKind.LOADING));
         api.joinInvitation(joinToken, label, joinRequestId, result -> {
             if (result.outcome() == AuthApiClient.CollaborationOutcome.AUTH_ENDED) { authEnded(); return; }
-            if (result.outcome() == AuthApiClient.CollaborationOutcome.SUCCESS) { joinToken = null; joinRequestId = null; joinLabel = null; collaboration.setValue(new CollaborationState(CollaborationKind.SUCCESS)); loadTrips(); return; }
+            if (result.outcome() == AuthApiClient.CollaborationOutcome.SUCCESS) { joinToken = null; joinRequestId = null; joinLabel = null; joinedTripId = result.joinedTripId(); collaboration.setValue(new CollaborationState(CollaborationKind.SUCCESS)); loadTrips(); return; }
             applyCollaborationFailure(result, false);
         });
     }

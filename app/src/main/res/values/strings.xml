@@ -345,4 +345,5 @@
     <string name="schedule_already_in_basket">같은 장소가 이미 바구니에 있어요.</string>
     <string name="schedule_row">%1$d. %2$s</string>
     <string name="schedule_map_label">%1$d일차 %2$s</string>
+    <string name="trip_invite_message">STOG 여행 \"%1$s\"에 초대합니다.\n%2$s\n\n링크를 누르면 STOG에서 바로 참여할 수 있어요. 눌리지 않으면 STOG의 \"내 여행 → 초대 링크로 참여\"에 이 메시지를 통째로 붙여 넣어 주세요.\n초대는 10분 동안만 유효해요.</string>
 </resources>

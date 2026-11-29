@@ -27,7 +27,12 @@ public final class TripJoinFragment extends Fragment {
         model.collaboration().observe(getViewLifecycleOwner(), value -> {
             binding.tripJoinSubmit.setEnabled(value.kind() != TripViewModel.CollaborationKind.LOADING);
             binding.tripJoinStatus.setText(message(value.kind()));
-            if (value.kind() == TripViewModel.CollaborationKind.SUCCESS) requireParentFragment().getChildFragmentManager().popBackStack();
+            if (value.kind() == TripViewModel.CollaborationKind.SUCCESS) {
+                androidx.fragment.app.FragmentManager parent = requireParentFragment().getChildFragmentManager();
+                parent.popBackStack();
+                String joined = model.consumeJoinedTrip();
+                if (joined != null) { model.select(joined); parent.beginTransaction().replace(R.id.trip_product_container, new TripDetailFragment()).addToBackStack(null).commit(); }
+            }
         });
     }
     private void submit() {

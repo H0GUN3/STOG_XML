@@ -699,9 +699,9 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
                 String result = requiredString(json, "result"); String role = requiredString(json, "role");
                 if (json.length() != 5 || !("JOINED".equals(result) || "ALREADY_MEMBER".equals(result)) || !("MEMBER".equals(role) || "ADMIN".equals(role))
                         || strictLong(json.get("plan_version")) < 0 || !json.has("trip_id") || !json.has("member_label")) throw new JSONException("Invalid join response");
-                canonicalUuid(requiredString(json, "trip_id"));
+                String joinedTrip = canonicalUuid(requiredString(json, "trip_id"));
                 if (!json.isNull("member_label")) requiredString(json, "member_label");
-                return CollaborationResult.success(null, null, null, null);
+                return CollaborationResult.joined(joinedTrip);
             }
         }
         String code = errorCodeValue(response);
@@ -1203,20 +1203,21 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
     public record TripUpdateRequest(String name, String regionLabel, String startDate, String endDate, long expectedPlanVersion, String requestId) {}
     public record Member(String memberUserId, String role, String memberLabel, boolean self) {}
     public record MemberPage(String tripId, long planVersion, long memberCount, List<Member> items, String nextCursor) {}
-    public record CollaborationResult(CollaborationOutcome outcome, Trip trip, MemberPage members, Member member, String inviteUri) {
-        static CollaborationResult success(Trip trip, MemberPage members, Member member, String inviteUri) { return new CollaborationResult(CollaborationOutcome.SUCCESS, trip, members, member, inviteUri); }
-        static CollaborationResult invalidCursor() { return new CollaborationResult(CollaborationOutcome.INVALID_CURSOR, null, null, null, null); }
-        static CollaborationResult tripNotFound() { return new CollaborationResult(CollaborationOutcome.TRIP_NOT_FOUND, null, null, null, null); }
-        static CollaborationResult invitationUnusable() { return new CollaborationResult(CollaborationOutcome.INVITATION_UNUSABLE, null, null, null, null); }
-        static CollaborationResult adminRequired() { return new CollaborationResult(CollaborationOutcome.ADMIN_REQUIRED, null, null, null, null); }
-        static CollaborationResult adminCannotLeave() { return new CollaborationResult(CollaborationOutcome.ADMIN_CANNOT_LEAVE, null, null, null, null); }
-        static CollaborationResult forbidden() { return new CollaborationResult(CollaborationOutcome.FORBIDDEN, null, null, null, null); }
-        static CollaborationResult versionConflict() { return new CollaborationResult(CollaborationOutcome.VERSION_CONFLICT, null, null, null, null); }
-        static CollaborationResult dateRangeConflict() { return new CollaborationResult(CollaborationOutcome.DATE_RANGE_CONFLICT, null, null, null, null); }
-        static CollaborationResult lastAdminRequired() { return new CollaborationResult(CollaborationOutcome.LAST_ADMIN_REQUIRED, null, null, null, null); }
-        static CollaborationResult requestIdReused() { return new CollaborationResult(CollaborationOutcome.REQUEST_ID_REUSED, null, null, null, null); }
-        static CollaborationResult retryable() { return new CollaborationResult(CollaborationOutcome.RETRYABLE_ERROR, null, null, null, null); }
-        static CollaborationResult authEnded() { return new CollaborationResult(CollaborationOutcome.AUTH_ENDED, null, null, null, null); }
+    public record CollaborationResult(CollaborationOutcome outcome, Trip trip, MemberPage members, Member member, String inviteUri, String joinedTripId) {
+        static CollaborationResult success(Trip trip, MemberPage members, Member member, String inviteUri) { return new CollaborationResult(CollaborationOutcome.SUCCESS, trip, members, member, inviteUri, null); }
+        static CollaborationResult joined(String tripId) { return new CollaborationResult(CollaborationOutcome.SUCCESS, null, null, null, null, tripId); }
+        static CollaborationResult invalidCursor() { return new CollaborationResult(CollaborationOutcome.INVALID_CURSOR, null, null, null, null, null); }
+        static CollaborationResult tripNotFound() { return new CollaborationResult(CollaborationOutcome.TRIP_NOT_FOUND, null, null, null, null, null); }
+        static CollaborationResult invitationUnusable() { return new CollaborationResult(CollaborationOutcome.INVITATION_UNUSABLE, null, null, null, null, null); }
+        static CollaborationResult adminRequired() { return new CollaborationResult(CollaborationOutcome.ADMIN_REQUIRED, null, null, null, null, null); }
+        static CollaborationResult adminCannotLeave() { return new CollaborationResult(CollaborationOutcome.ADMIN_CANNOT_LEAVE, null, null, null, null, null); }
+        static CollaborationResult forbidden() { return new CollaborationResult(CollaborationOutcome.FORBIDDEN, null, null, null, null, null); }
+        static CollaborationResult versionConflict() { return new CollaborationResult(CollaborationOutcome.VERSION_CONFLICT, null, null, null, null, null); }
+        static CollaborationResult dateRangeConflict() { return new CollaborationResult(CollaborationOutcome.DATE_RANGE_CONFLICT, null, null, null, null, null); }
+        static CollaborationResult lastAdminRequired() { return new CollaborationResult(CollaborationOutcome.LAST_ADMIN_REQUIRED, null, null, null, null, null); }
+        static CollaborationResult requestIdReused() { return new CollaborationResult(CollaborationOutcome.REQUEST_ID_REUSED, null, null, null, null, null); }
+        static CollaborationResult retryable() { return new CollaborationResult(CollaborationOutcome.RETRYABLE_ERROR, null, null, null, null, null); }
+        static CollaborationResult authEnded() { return new CollaborationResult(CollaborationOutcome.AUTH_ENDED, null, null, null, null, null); }
     }
     private enum CollaborationPayload { TRIP, MEMBERS, MEMBER_COMMAND, INVITATION, JOIN, EMPTY }
     public enum BasketOutcome { SUCCESS, TRIP_NOT_FOUND, INVALID_CURSOR, VERSION_CONFLICT, RETRYABLE_ERROR, AUTH_ENDED }

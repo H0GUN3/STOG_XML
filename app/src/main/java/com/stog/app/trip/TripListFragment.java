@@ -51,7 +51,7 @@ public final class TripListFragment extends Fragment {
             captureAnchor();
             open(new TripCreateFragment());
         });
-        binding.tripJoinAction.setOnClickListener(ignored -> open(new TripJoinFragment()));
+        binding.tripJoinAction.setOnClickListener(ignored -> { model.startManualJoin(); open(new TripJoinFragment()); });
         binding.tripListRetry.setOnClickListener(ignored -> model.loadTrips());
         model.list().observe(getViewLifecycleOwner(), this::render);
         if (model.list().getValue().kind() == TripViewModel.ListKind.IDLE

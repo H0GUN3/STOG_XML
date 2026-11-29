@@ -38,7 +38,8 @@ public final class MainActivity extends AppCompatActivity {
         if (!(fragment instanceof MainFragment main)) return;
         if (android.content.Intent.ACTION_SEND.equals(intent.getAction()) && "text/plain".equals(intent.getType())) {
             CharSequence text = intent.getCharSequenceExtra(android.content.Intent.EXTRA_TEXT);
-            if (text != null) main.receiveSharedLink(text.toString());
+            if (text != null && com.stog.app.trip.InvitationInput.containsLink(text.toString())) main.receiveInvitation(text.toString());
+            else if (text != null) main.receiveSharedLink(text.toString());
             intent.setAction(null);
             return;
         }
