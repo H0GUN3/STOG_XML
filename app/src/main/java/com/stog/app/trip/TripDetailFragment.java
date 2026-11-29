@@ -1,5 +1,9 @@
 package com.stog.app.trip;
 
+import java.util.List;
+import java.util.ArrayList;
+import com.mapbox.maps.MapView;
+import com.mapbox.geojson.Point;
 import android.content.Intent;
 import android.content.ContentResolver;
 import android.graphics.Bitmap;
@@ -27,6 +31,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public final class TripDetailFragment extends Fragment {
+    private MapView basketMap;
     private FragmentTripDetailBinding binding;
     private TripViewModel model;
     private final ExecutorService coverWorker = Executors.newSingleThreadExecutor();
@@ -75,7 +80,8 @@ public final class TripDetailFragment extends Fragment {
         binding.tripAddPlace.setVisibility(state.kind() == TripViewModel.DetailKind.CONTENT && state.trip() != null ? View.VISIBLE : View.GONE);
         if (state.trip() == null) { invalidateAndClearDisplayedCover(); binding.tripDetailName.setText(loading ? R.string.trip_detail_loading : R.string.trips_error); binding.tripDetailMeta.setText(""); binding.tripBasketStatus.setText(""); binding.tripCollaborationCard.setVisibility(View.GONE); return; }
          AuthApiClient.Trip trip = state.trip(); binding.tripDetailName.setText(trip.name() == null ? getString(R.string.trip_title_missing) : trip.name()); String region = trip.regionLabel() == null ? getString(R.string.trip_region_missing) : trip.regionLabel(); binding.tripDetailMeta.setText(getString(R.string.trip_detail_meta, region, trip.startDate(), trip.endDate(), status(trip.status()), role(trip.role()), trip.memberCount()));
-        if (state.basket() == null) binding.tripBasketStatus.setText(R.string.trip_basket_error); else if (state.basket().items().isEmpty()) binding.tripBasketStatus.setText(R.string.trip_basket_empty); else { StringBuilder text = new StringBuilder(); for (AuthApiClient.BasketItem item : state.basket().items()) { if (text.length() > 0) text.append('\n'); text.append(getString(R.string.trip_basket_item)); } binding.tripBasketStatus.setText(text); }
+        if (state.basket() == null) binding.tripBasketStatus.setText(R.string.trip_basket_error); else if (state.basket().items().isEmpty()) binding.tripBasketStatus.setText(R.string.trip_basket_empty); else { StringBuilder text = new StringBuilder(); for (AuthApiClient.BasketItem item : state.basket().items()) { if (text.length() > 0) text.append('\n'); text.append(item.placeName() == null ? getString(R.string.trip_basket_item) : item.placeName()); } binding.tripBasketStatus.setText(text); }
+        renderBasketMap(state.basket() == null ? List.of() : state.basket().items());
         boolean admin = "ADMIN".equals(trip.role()); binding.tripCollaborationCard.setVisibility(View.VISIBLE); binding.tripDetailEdit.setVisibility(View.VISIBLE); binding.tripDetailMembers.setVisibility(admin ? View.VISIBLE : View.GONE); binding.tripDetailShare.setVisibility(admin ? View.VISIBLE : View.GONE); binding.tripDetailStopShare.setVisibility(admin ? View.VISIBLE : View.GONE); binding.tripDetailDelete.setVisibility(admin ? View.VISIBLE : View.GONE); binding.tripDetailLeave.setVisibility(admin ? View.GONE : View.VISIBLE);
         loadDisplayCover(trip.cover());
     }
@@ -106,7 +112,16 @@ public final class TripDetailFragment extends Fragment {
     }
     private void renderCollaboration(TripViewModel.CollaborationState state) { binding.tripDetailCollaborationStatus.setText(switch (state.kind()) { case LOADING -> getString(R.string.trip_collaboration_loading); case RETRYABLE_ERROR -> getString(R.string.trip_collaboration_retryable); case VERSION_CONFLICT -> getString(R.string.trip_collaboration_conflict); case DATE_RANGE_CONFLICT -> getString(R.string.trip_collaboration_date_conflict); case ADMIN_REQUIRED -> getString(R.string.trip_collaboration_forbidden); case LAST_ADMIN_REQUIRED -> getString(R.string.trip_collaboration_last_admin); case INVITATION_UNUSABLE -> getString(R.string.trip_collaboration_invite_unusable); default -> ""; }); String inviteUri = model.consumePendingShareUri(); if (inviteUri != null) { startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, inviteUri), getString(R.string.trip_share_chooser))); model.invitationShared(); } }
     private void confirm(int title, Runnable action) { new MaterialAlertDialogBuilder(requireContext()).setTitle(title).setMessage(R.string.trip_confirm_body).setNegativeButton(R.string.trip_confirm_cancel, null).setPositiveButton(R.string.trip_confirm_continue, (dialog, which) -> action.run()).show(); }
+    private void renderBasketMap(List<AuthApiClient.BasketItem> items) {
+        List<Point> points = new ArrayList<>();
+        for (AuthApiClient.BasketItem item : items) if (item.latitude() != null && item.longitude() != null) points.add(Point.fromLngLat(item.longitude(), item.latitude()));
+        if (points.isEmpty()) { binding.tripBasketMap.setVisibility(View.GONE); return; }
+        if (basketMap == null) basketMap = StogMap.attach(binding.tripBasketMap);
+        if (basketMap == null) { binding.tripBasketMap.setVisibility(View.GONE); return; }
+        binding.tripBasketMap.setVisibility(View.VISIBLE);
+        StogMap.showPoints(basketMap, points);
+    }
     private void open(Fragment fragment) { requireParentFragment().getChildFragmentManager().beginTransaction().replace(R.id.trip_product_container, fragment).addToBackStack(null).commit(); }
-    @Override public void onDestroyView() { invalidateAndClearDisplayedCover(); selectionGeneration++; binding.tripDetailRetry.setOnClickListener(null); binding.tripAddPlace.setOnClickListener(null); binding.tripDetailEdit.setOnClickListener(null); binding.tripDetailMembers.setOnClickListener(null); binding.tripDetailShare.setOnClickListener(null); binding.tripDetailStopShare.setOnClickListener(null); binding.tripDetailLeave.setOnClickListener(null); binding.tripDetailDelete.setOnClickListener(null); binding.tripCoverSelect.setOnClickListener(null); binding.tripCoverUpload.setOnClickListener(null); binding.tripCoverRemove.setOnClickListener(null); binding = null; super.onDestroyView(); }
+    @Override public void onDestroyView() { binding.tripBasketMap.removeAllViews(); basketMap = null; invalidateAndClearDisplayedCover(); selectionGeneration++; binding.tripDetailRetry.setOnClickListener(null); binding.tripAddPlace.setOnClickListener(null); binding.tripDetailEdit.setOnClickListener(null); binding.tripDetailMembers.setOnClickListener(null); binding.tripDetailShare.setOnClickListener(null); binding.tripDetailStopShare.setOnClickListener(null); binding.tripDetailLeave.setOnClickListener(null); binding.tripDetailDelete.setOnClickListener(null); binding.tripCoverSelect.setOnClickListener(null); binding.tripCoverUpload.setOnClickListener(null); binding.tripCoverRemove.setOnClickListener(null); binding = null; super.onDestroyView(); }
     @Override public void onDestroy() { coverWorker.shutdownNow(); super.onDestroy(); }
 }

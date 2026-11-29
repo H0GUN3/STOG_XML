@@ -102,6 +102,8 @@ No migration, reset, new dependency, redesign or broader product scope.
 
 **상태: TourAPI 적재 LOCAL VERIFIED (2026-11-29).** SEMAS 1,663,282건(2026-11-21)에 V10 + TourAPI 관광지·문화시설·레포츠 19,051건(이미지 17,818)을 더했다. 검색·상세 API가 `image_url`을 돌려주고 앱이 표시한다. 설명(overview)과 지역 접두어 이름 순위는 후속. [TASK](tasks/PLACE-DATA-001.md)
 
+**지도 첫 단계 (2026-11-29): IMPLEMENTED, 에뮬레이터 VERIFIED.** Mapbox Maps SDK 11.36.0으로 장소 상세 지도와 여행 바구니 지도(marker). 길찾기·한국어 라벨은 후속. [TASK](tasks/MAP-001.md)
+
 ### 대기 중 (위 작업의 적재 뒤 재개): MVP-TRIP-005 R3c pg_trgm ranked search
 
 **상태: IMPLEMENTED / FULL GATE 155/155 (2026-11-21) / ACCEPTANCE 7 실데이터 EXPLAIN VERIFIED (PLACE-DATA-001 §8).** 남은 것: 대표 SEMAS sample+EXPLAIN, `Run-SemasImportVerification.ps1`의 public USAGE 확인. Evidence: `.omo/artifacts/mvp-trip-005/r3c-focused/`, `r3c-full/`. 이하 기존 기록: [MVP-TRIP-005](tasks/MVP-TRIP-005.md)의 ranking/cursor 계약과 기존 evidence는 바꾸지 않는다. Native auth가 V7을 소유하므로 R3c additive index는 future V8이다.

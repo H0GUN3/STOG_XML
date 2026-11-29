@@ -122,6 +122,13 @@
                     android:layout_marginTop="@dimen/space_small"
                     android:accessibilityLiveRegion="polite"
                     android:textColor="?attr/colorOnSurfaceVariant" />
+                <FrameLayout
+                    android:id="@+id/trip_basket_map"
+                    android:layout_width="match_parent"
+                    android:layout_height="@dimen/place_map_height"
+                    android:layout_marginTop="@dimen/space_medium"
+                    android:contentDescription="@string/trip_basket_map_description"
+                    android:visibility="gone" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
         <com.google.android.material.card.MaterialCardView

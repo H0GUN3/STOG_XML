@@ -267,4 +267,6 @@
     <string name="trip_status_past">지난 여행</string>
     <string name="trip_role_admin">관리자</string>
     <string name="trip_role_member">구성원</string>
+    <string name="place_map_description">장소 위치 지도</string>
+    <string name="trip_basket_map_description">바구니 장소 지도</string>
 </resources>

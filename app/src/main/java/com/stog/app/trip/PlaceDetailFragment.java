@@ -10,15 +10,19 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 
+import com.mapbox.geojson.Point;
+import com.mapbox.maps.MapView;
 import com.stog.app.R;
 import com.stog.app.auth.AuthApiClient;
 import com.stog.app.databinding.FragmentPlaceDetailBinding;
 
+import java.util.List;
 import java.util.Locale;
 
 public final class PlaceDetailFragment extends Fragment {
     private FragmentPlaceDetailBinding binding;
     private TripViewModel model;
+    private MapView map;
 
     @Override public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle state) { binding = FragmentPlaceDetailBinding.inflate(inflater, container, false); return binding.getRoot(); }
     @Override public void onViewCreated(@NonNull View view, @Nullable Bundle state) {
@@ -33,10 +37,17 @@ public final class PlaceDetailFragment extends Fragment {
         binding.placeSaveAction.setVisibility(state.kind() == TripViewModel.PlaceDetailKind.CONTENT && model.selectedTripId() != null ? View.VISIBLE : View.GONE);
         String imageUrl = state.place() == null ? null : state.place().imageUrl();
         PlaceImageLoader.bind(binding.placeDetailImage, imageUrl, 1024); binding.placeImagePlaceholder.setVisibility(imageUrl == null ? View.VISIBLE : View.GONE);
-        if (state.place() == null) { binding.placeDetailName.setText(switch (state.kind()) { case LOADING -> R.string.place_detail_loading; case NOT_FOUND -> R.string.place_detail_not_found; case AUTH_ENDED -> R.string.place_search_auth_ended; default -> R.string.place_detail_error; }); binding.placeDetailMeta.setText(""); binding.placeDetailDescription.setText(""); binding.placeCoordinateStatus.setText(""); return; }
+        if (state.place() == null) { binding.placeDetailName.setText(switch (state.kind()) { case LOADING -> R.string.place_detail_loading; case NOT_FOUND -> R.string.place_detail_not_found; case AUTH_ENDED -> R.string.place_search_auth_ended; default -> R.string.place_detail_error; }); binding.placeDetailMeta.setText(""); binding.placeDetailDescription.setText(""); binding.placeCoordinateStatus.setText(""); binding.placeDetailMap.setVisibility(View.GONE); return; }
         AuthApiClient.Place place = state.place(); String category = fallback(place.category(), R.string.place_category_missing); String region = fallback(place.regionLabel(), R.string.place_region_missing); String address = fallback(place.address(), R.string.place_address_missing); String road = fallback(place.roadAddress(), R.string.place_road_address_missing);
         binding.placeDetailName.setText(place.name()); binding.placeDetailMeta.setText(getString(R.string.place_detail_meta, category, region, address, road)); binding.placeDetailDescription.setText(fallback(place.description(), R.string.place_description_missing));
-        binding.placeCoordinateStatus.setText(place.latitude() == null ? R.string.place_coordinates_missing : 0); if (place.latitude() != null) binding.placeCoordinateStatus.setText(String.format(Locale.ROOT, "%.6f, %.6f", place.latitude(), place.longitude())); updateSaveEnabled();
+        binding.placeCoordinateStatus.setText(place.latitude() == null ? R.string.place_coordinates_missing : 0); if (place.latitude() != null) binding.placeCoordinateStatus.setText(String.format(Locale.ROOT, "%.6f, %.6f", place.latitude(), place.longitude())); renderMap(place); updateSaveEnabled();
+    }
+    private void renderMap(AuthApiClient.Place place) {
+        if (place.latitude() == null || place.longitude() == null) { binding.placeDetailMap.setVisibility(View.GONE); return; }
+        if (map == null) map = StogMap.attach(binding.placeDetailMap);
+        if (map == null) { binding.placeDetailMap.setVisibility(View.GONE); return; }
+        binding.placeDetailMap.setVisibility(View.VISIBLE);
+        StogMap.showPoints(map, List.of(Point.fromLngLat(place.longitude(), place.latitude())));
     }
     private String fallback(String value, int resource) { return value == null ? getString(resource) : value; }
     private void renderSave(TripViewModel.PlaceSaveState state) {
@@ -46,5 +57,5 @@ public final class PlaceDetailFragment extends Fragment {
         binding.placeSaveStatus.setText(message == 0 ? "" : getString(message)); updateSaveEnabled();
     }
     private void updateSaveEnabled() { if (binding == null) return; TripViewModel.PlaceSaveState save = model.placeSave().getValue(); TripViewModel.DetailState trip = model.detail().getValue(); binding.placeSaveAction.setEnabled(save != null && save.kind() != TripViewModel.PlaceSaveKind.SAVING && trip != null && trip.kind() == TripViewModel.DetailKind.CONTENT && trip.trip() != null); }
-    @Override public void onDestroyView() { binding.placeDetailRetry.setOnClickListener(null); binding.placeSaveAction.setOnClickListener(null); binding = null; super.onDestroyView(); }
+    @Override public void onDestroyView() { binding.placeDetailMap.removeAllViews(); map = null; binding.placeDetailRetry.setOnClickListener(null); binding.placeSaveAction.setOnClickListener(null); binding = null; super.onDestroyView(); }
 }

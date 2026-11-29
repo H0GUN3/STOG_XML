@@ -58,6 +58,13 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/space_small" />
+        <FrameLayout
+            android:id="@+id/place_detail_map"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/place_map_height"
+            android:layout_marginTop="@dimen/space_medium"
+            android:contentDescription="@string/place_map_description"
+            android:visibility="gone" />
         <com.google.android.material.button.MaterialButton
             android:id="@+id/place_save_action"
             android:layout_width="match_parent"

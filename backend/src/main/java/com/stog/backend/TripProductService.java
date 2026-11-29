@@ -81,10 +81,11 @@ public class TripProductService {
         TripCursorCodec.BasketCursor cursor = cursorToken == null ? null
             : cursors.decodeBasket(cursorToken, principal, requestedLimit, tripId);
         int limit = cursor == null ? requestedLimit : cursor.limit();
-        String sql = "SELECT t.plan_version,ti.id,ti.place_id,ti.created_at "
+        String sql = "SELECT t.plan_version,ti.id,ti.place_id,ti.created_at,p.name,p.latitude,p.longitude "
             + "FROM trip t JOIN trip_member tm ON tm.trip_id=t.id AND tm.user_id=? "
             + "LEFT JOIN trip_item ti ON ti.trip_id=t.id AND ti.schedule_date IS NULL AND ti.sort_order IS NULL "
             + (cursor == null ? "" : "AND (ti.created_at < ? OR (ti.created_at = ? AND ti.id < ?)) ")
+            + "LEFT JOIN place p ON p.id=ti.place_id "
             + "WHERE t.id=? AND t.deleted_at IS NULL ORDER BY ti.created_at DESC NULLS LAST,ti.id DESC NULLS LAST LIMIT ?";
         Object[] arguments = cursor == null
             ? new Object[] {principal, tripId, limit + 1}
@@ -97,7 +98,7 @@ public class TripProductService {
             throw new TripProductException(409, "PLAN_VERSION_CONFLICT", "The trip plan has changed", currentVersion);
         }
         List<BasketItem> items = rows.stream().filter(row -> row.itemId() != null)
-            .map(row -> new BasketItem(row.itemId(), row.placeId(), "BASKET", null, null, row.createdAt()))
+            .map(row -> new BasketItem(row.itemId(), row.placeId(), "BASKET", null, null, row.createdAt(), row.place()))
             .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
         boolean hasMore = items.size() > limit;
         if (hasMore) items = new ArrayList<>(items.subList(0, limit));
@@ -209,8 +210,9 @@ public class TripProductService {
 
     private static BasketRow mapBasket(ResultSet rs, int ignored) throws SQLException {
         Timestamp created = rs.getTimestamp(4);
+        String name = rs.getString(5);
         return new BasketRow(rs.getLong(1), rs.getObject(2, UUID.class), rs.getObject(3, UUID.class),
-            created == null ? null : created.toInstant());
+            created == null ? null : created.toInstant(), name == null ? null : new BasketPlace(name, rs.getBigDecimal(6), rs.getBigDecimal(7)));
     }
 
     private static TripItem item(TripRow row, LocalDate asOf) {
@@ -255,7 +257,7 @@ public class TripProductService {
             return new CreateExecution(inputName, inputRegion, inputStart, inputEnd, result, expiresAt, invalidated, value);
         }
     }
-    private record BasketRow(long planVersion, UUID itemId, UUID placeId, Instant createdAt) {}
+    private record BasketRow(long planVersion, UUID itemId, UUID placeId, Instant createdAt, BasketPlace place) {}
 
     public record CreateResult(TripView trip, boolean created) {}
     public record TripView(UUID tripId, String name, String regionLabel, LocalDate startDate, LocalDate endDate,
@@ -275,7 +277,12 @@ public class TripProductService {
     }
     public record TripPage(LocalDate asOfDate, List<TripItem> items, String nextCursor) {}
     public record BasketItem(UUID tripItemId, UUID placeId, String state, LocalDate scheduleDate, Long sortOrder,
-        Instant createdAt) {}
+        Instant createdAt, BasketPlace place) {
+        public BasketItem(UUID tripItemId, UUID placeId, String state, LocalDate scheduleDate, Long sortOrder, Instant createdAt) {
+            this(tripItemId, placeId, state, scheduleDate, sortOrder, createdAt, null);
+        }
+    }
+    public record BasketPlace(String name, java.math.BigDecimal latitude, java.math.BigDecimal longitude) {}
     public record BasketPage(UUID tripId, long planVersion, List<BasketItem> items, String nextCursor) {}
     private record TripRow(UUID tripId, String name, String region, LocalDate startDate, LocalDate endDate,
         long planVersion, String role, long memberCount, TripCoverService.CoverView cover) {}

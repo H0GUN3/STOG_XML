@@ -702,7 +702,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         org.json.JSONArray array = root.getJSONArray("items");
         for (int index = 0; index < array.length(); index++) {
             JSONObject item = array.getJSONObject(index);
-            if (item.length() != 6 || !item.has("trip_item_id") || !item.has("place_id") || !item.has("state")
+            if (item.length() != (item.has("place") ? 7 : 6) || !item.has("trip_item_id") || !item.has("place_id") || !item.has("state")
                     || !item.has("schedule_date") || !item.has("sort_order") || !item.has("created_at")
                     || !"BASKET".equals(requiredString(item, "state")) || !item.isNull("schedule_date")
                     || !item.isNull("sort_order")) {
@@ -712,8 +712,14 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
             if (!createdAt.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z")) {
                 throw new JSONException("Invalid basket timestamp");
             }
+            String placeName = null; Double latitude = null, longitude = null;
+            if (item.has("place") && !item.isNull("place")) {
+                JSONObject place = item.getJSONObject("place");
+                placeName = optionalString(place, "name"); latitude = optionalDecimal(place, "latitude"); longitude = optionalDecimal(place, "longitude");
+                if ((latitude == null) != (longitude == null) || (latitude != null && (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180))) throw new JSONException("Invalid basket place");
+            }
             items.add(new BasketItem(canonicalUuid(requiredString(item, "trip_item_id")),
-                canonicalUuid(requiredString(item, "place_id")), createdAt));
+                canonicalUuid(requiredString(item, "place_id")), createdAt, placeName, latitude, longitude));
         }
         return BasketResult.success(new BasketPage(canonicalUuid(requiredString(root, "trip_id")), version, items,
             optionalString(root, "next_cursor")));
@@ -1084,7 +1090,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
     public record Trip(String tripId, String name, String regionLabel, String startDate, String endDate,
             String status, String role, long memberCount, long planVersion, Cover cover) {}
     public record TripPage(String asOfDate, List<Trip> items, String nextCursor) {}
-    public record BasketItem(String tripItemId, String placeId, String createdAt) {}
+    public record BasketItem(String tripItemId, String placeId, String createdAt, String placeName, Double latitude, Double longitude) {}
     public record BasketPage(String tripId, long planVersion, List<BasketItem> items, String nextCursor) {}
     public record TripResult(TripOutcome outcome, Trip trip) {
         static TripResult success(Trip trip) { return new TripResult(TripOutcome.SUCCESS, trip); }

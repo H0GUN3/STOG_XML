@@ -80,7 +80,8 @@ public class TripProductController {
         int limit = parseLimit(optional(query, "limit"), cursor != null);
         TripProductService.BasketPage page = service.basket(principal, parsedTrip, limit, cursor);
         List<BasketItemResponse> items = page.items().stream().map(item -> new BasketItemResponse(
-            item.tripItemId(), item.placeId(), item.state(), item.scheduleDate(), item.sortOrder(), item.createdAt()))
+            item.tripItemId(), item.placeId(), item.state(), item.scheduleDate(), item.sortOrder(), item.createdAt(),
+            item.place() == null ? null : new BasketPlaceResponse(item.place().name(), item.place().latitude(), item.place().longitude())))
             .toList();
         return ResponseEntity.ok(new BasketResponse(page.tripId(), page.planVersion(), items, page.nextCursor()));
     }
@@ -219,7 +220,9 @@ public class TripProductController {
     record BasketItemResponse(@JsonProperty("trip_item_id") UUID tripItemId,
         @JsonProperty("place_id") UUID placeId, String state,
         @JsonProperty("schedule_date") LocalDate scheduleDate, @JsonProperty("sort_order") Long sortOrder,
-        @JsonProperty("created_at") java.time.Instant createdAt) {}
+        @JsonProperty("created_at") java.time.Instant createdAt, BasketPlaceResponse place) {}
+
+    record BasketPlaceResponse(String name, java.math.BigDecimal latitude, java.math.BigDecimal longitude) {}
 
     record BasketResponse(@JsonProperty("trip_id") UUID tripId,
         @JsonProperty("plan_version") long planVersion, List<BasketItemResponse> items,
