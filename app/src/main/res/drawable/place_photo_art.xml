@@ -1,0 +1,21 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="@dimen/place_art_width" android:height="@dimen/place_art_height"
+    android:viewportWidth="144" android:viewportHeight="80">
+    <!-- Two travel prints, drawn rather than presented as a photograph of the place. -->
+    <path android:fillColor="?attr/colorOutlineVariant"
+        android:pathData="M24,23l72,-8l7,46l-72,9Z" />
+    <path android:fillColor="?attr/colorSurface" android:strokeColor="?attr/colorOnSurfaceVariant"
+        android:strokeWidth="1.75" android:strokeLineJoin="round"
+        android:pathData="M36,9l71,8l-6,52l-71,-8Z" />
+    <path android:fillColor="?attr/colorSurfaceContainer" android:pathData="M41,15l60,7l-4,33l-60,-7Z" />
+    <path android:strokeColor="?attr/colorOnSurfaceVariant" android:strokeWidth="1.75"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M38,47l19,-17l11,13l9,-7l19,17M39,54l17,2" />
+    <path android:fillColor="?attr/colorPrimary" android:pathData="M80,21a4,4 0,1 0,0.01 0Z" />
+    <path android:fillColor="?attr/colorPrimary" android:pathData="M106,41l10,6v11l-10,6l-10,-6V47Z" />
+    <path android:strokeColor="?attr/colorOnPrimary" android:strokeWidth="1.75"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M102,55l4,-7l4,7Z" />
+    <path android:strokeColor="?attr/colorOutlineVariant" android:strokeWidth="1.75"
+        android:strokeLineCap="round" android:pathData="M119,48h12m-12,5h8m-8,5h11" />
+</vector>

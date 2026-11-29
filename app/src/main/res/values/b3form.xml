@@ -1,0 +1,10 @@
+<resources>
+    <dimen name="b3form_illustration">56dp</dimen>
+    <style name="b3form_intro" parent="aform_intro">
+        <item name="android:background">@drawable/stog_raised_surface</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:drawablePadding">@dimen/aform_space_16</item>
+        <item name="android:padding">@dimen/aform_space_16</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+    </style>
+</resources>

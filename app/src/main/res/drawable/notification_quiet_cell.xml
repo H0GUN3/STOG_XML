@@ -1,0 +1,15 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="@dimen/notification_illustration_size"
+    android:height="@dimen/notification_illustration_size"
+    android:viewportWidth="128" android:viewportHeight="128">
+    <path android:fillColor="?attr/colorOutlineVariant"
+        android:pathData="M68,10Q71,8 74,10L111,31Q114,33 114,37V80Q114,84 111,86L74,107Q71,109 68,107L31,86Q28,84 28,80V37Q28,33 31,31Z" />
+    <path android:fillColor="?attr/colorSurface" android:strokeColor="?attr/colorOnSurface"
+        android:strokeWidth="2" android:strokeLineJoin="round"
+        android:pathData="M55,20Q58,18 61,20L98,41Q101,43 101,47V90Q101,94 98,96L61,117Q58,119 55,117L18,96Q15,94 15,90V47Q15,43 18,41Z" />
+    <path android:fillColor="?attr/colorPrimary"
+        android:pathData="M51,84H65A7,7 0,0 1,51 84Z" />
+    <path android:fillColor="?attr/colorSurfaceContainer" android:strokeColor="?attr/colorOnSurface"
+        android:strokeWidth="2" android:strokeLineJoin="round"
+        android:pathData="M55,48V46A3,3 0,0 1,61 46V48C68,49 73,55 73,63V69C73,73 75,77 78,80Q79,82 76,82H40Q37,82 38,80C41,77 43,73 43,69V63C43,55 48,49 55,48Z" />
+</vector>

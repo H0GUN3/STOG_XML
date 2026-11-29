@@ -1,11 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <com.google.android.material.card.MaterialCardView
     style="@style/aplace_list_row" xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content">
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:paddingHorizontal="@dimen/aform_space_16"
+        android:paddingBottom="@dimen/space_small"
         android:orientation="vertical">
         <View style="@style/aplace_rule" />
         <com.google.android.material.textview.MaterialTextView
@@ -17,7 +20,7 @@
             android:textColor="?attr/colorOnSurfaceVariant" />
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/import_candidate_name"
-            style="@style/TextAppearance.Material3.TitleMedium"
+            style="@style/aform_section"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/aplace_text_gap" />
@@ -58,6 +61,9 @@
             android:layout_height="wrap_content"
             android:layout_gravity="end"
             android:layout_marginTop="@dimen/aplace_text_gap"
-            android:minHeight="@dimen/control_min_height" />
+            android:minHeight="@dimen/control_min_height"
+            app:icon="@drawable/ic_arrow_forward_24"
+            app:iconGravity="textEnd"
+            app:iconSize="@dimen/trip_date_icon_size" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

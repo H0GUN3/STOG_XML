@@ -35,6 +35,8 @@ public final class PlaceDetailFragment extends Fragment {
         binding.placeDetailRetry.setVisibility(state.kind() == TripViewModel.PlaceDetailKind.NOT_FOUND || state.kind() == TripViewModel.PlaceDetailKind.RETRYABLE_ERROR ? View.VISIBLE : View.GONE);
         binding.placeSaveAction.setVisibility(state.kind() == TripViewModel.PlaceDetailKind.CONTENT && model.selectedTripId() != null ? View.VISIBLE : View.GONE);
         String imageUrl = state.place() == null ? null : state.place().imageUrl();
+        binding.placeDetailVisual.setVisibility(state.place() == null ? View.GONE : View.VISIBLE);
+        binding.placeDetailInfo.setVisibility(state.place() == null ? View.GONE : View.VISIBLE);
         PlaceImageLoader.bind(binding.placeDetailImage, imageUrl, 1024); binding.placeImagePlaceholder.setVisibility(imageUrl == null ? View.VISIBLE : View.GONE);
         if (state.place() == null) { binding.placeDetailName.setText(switch (state.kind()) { case LOADING -> R.string.place_detail_loading; case NOT_FOUND -> R.string.place_detail_not_found; case AUTH_ENDED -> R.string.place_search_auth_ended; default -> R.string.place_detail_error; }); binding.placeDetailMeta.setText(""); binding.placeDetailDescription.setText(""); binding.placeCoordinateStatus.setText(""); binding.placeDetailMap.setVisibility(View.GONE); return; }
         AuthApiClient.Place place = state.place(); String category = fallback(place.category(), R.string.place_category_missing); String region = fallback(place.regionLabel(), R.string.place_region_missing); String address = fallback(place.address(), R.string.place_address_missing);

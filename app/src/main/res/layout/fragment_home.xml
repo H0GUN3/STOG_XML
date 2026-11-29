@@ -12,7 +12,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingBottom="@dimen/screen_padding_vertical">
+        android:paddingBottom="@dimen/page_scroll_end_clearance">
 
         <FrameLayout
             android:layout_width="match_parent"

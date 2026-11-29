@@ -2,9 +2,11 @@
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/trip_dates_card"
-    style="@style/aform_flat_card"
+    style="@style/Widget.STOG.Card.Raised"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content">
+    android:layout_height="wrap_content"
+    android:clipToOutline="true"
+    app:cardPreventCornerOverlap="false">
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -12,33 +14,40 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:background="?attr/colorOnSurface"
             android:gravity="center_vertical"
+            android:paddingHorizontal="@dimen/aform_space_16"
+            android:paddingTop="@dimen/space_medium"
             android:orientation="horizontal">
             <ImageView
                 android:layout_width="@dimen/trip_date_icon_size"
                 android:layout_height="@dimen/trip_date_icon_size"
                 android:importantForAccessibility="no"
+                app:tint="?attr/colorSurface"
                 android:src="@drawable/ic_calendar_24" />
             <com.google.android.material.textview.MaterialTextView
-                style="@style/aform_section"
+                style="@style/TextAppearance.Material3.LabelLarge"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="@dimen/space_small"
                 android:layout_weight="1"
                 android:text="@string/trip_dates_label"
-                android:textColor="?attr/colorOnSurface" />
+                android:textColor="?attr/colorSurface" />
             <com.google.android.material.textview.MaterialTextView
                 android:id="@+id/trip_dates_duration"
-                style="@style/TextAppearance.Material3.LabelLarge"
+                style="@style/TextAppearance.Material3.LabelMedium"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:textColor="?attr/colorOnSurfaceVariant" />
+                android:textColor="?attr/colorSurface" />
         </LinearLayout>
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/aform_space_16"
+            android:background="?attr/colorOnSurface"
             android:gravity="center_vertical"
+            android:paddingHorizontal="@dimen/aform_space_16"
+            android:paddingTop="@dimen/space_medium"
+            android:paddingBottom="@dimen/aform_space_16"
             android:orientation="horizontal">
             <LinearLayout
                 android:layout_width="0dp"
@@ -50,19 +59,19 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/trip_start_date_label"
-                    android:textColor="?attr/colorOnSurfaceVariant" />
+                    android:textColor="?attr/colorSurface" />
                 <com.google.android.material.textview.MaterialTextView
                     android:id="@+id/trip_start_display"
-                    style="@style/TextAppearance.Material3.TitleMedium"
+                    style="@style/aform_section"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textColor="?attr/colorOnSurface" />
+                    android:textColor="?attr/colorSurface" />
             </LinearLayout>
             <ImageView
                 android:layout_width="@dimen/trip_date_icon_size"
                 android:layout_height="@dimen/trip_date_icon_size"
-                android:layout_marginHorizontal="@dimen/space_small"
                 android:importantForAccessibility="no"
+                app:tint="?attr/colorSurface"
                 android:src="@drawable/ic_arrow_forward_24" />
             <LinearLayout
                 android:layout_width="0dp"
@@ -75,21 +84,21 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/trip_end_date_label"
-                    android:textColor="?attr/colorOnSurfaceVariant" />
+                    android:textColor="?attr/colorSurface" />
                 <com.google.android.material.textview.MaterialTextView
                     android:id="@+id/trip_end_display"
-                    style="@style/TextAppearance.Material3.TitleMedium"
+                    style="@style/aform_section"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textColor="?attr/colorOnSurface" />
+                    android:gravity="end"
+                    android:textColor="?attr/colorSurface" />
             </LinearLayout>
         </LinearLayout>
-        <View style="@style/aform_rule" android:layout_marginTop="@dimen/aform_space_16" />
         <com.stog.app.trip.TripDateRangeView
             android:id="@+id/trip_date_range"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_small" />
-        <View style="@style/aform_rule" android:layout_marginTop="@dimen/space_small" />
+            android:paddingHorizontal="@dimen/space_small"
+            android:paddingBottom="@dimen/space_small" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

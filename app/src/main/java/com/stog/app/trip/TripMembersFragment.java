@@ -19,6 +19,7 @@ import com.stog.app.auth.AuthApiClient;
 import com.stog.app.databinding.FragmentTripMembersBinding;
 import com.stog.app.databinding.ItemTripMemberBinding;
 
+import java.text.BreakIterator;
 import java.util.List;
 
 public final class TripMembersFragment extends Fragment {
@@ -84,6 +85,10 @@ public final class TripMembersFragment extends Fragment {
         void bind(AuthApiClient.Member member, int position, boolean admin, Action role, Action remove) {
             String name = member.self() ? binding.getRoot().getContext().getString(R.string.trip_member_you)
                 : member.memberLabel() == null ? binding.getRoot().getContext().getString(R.string.trip_member_fallback, position + 1) : member.memberLabel();
+            String label = name.trim();
+            BreakIterator characters = BreakIterator.getCharacterInstance();
+            characters.setText(label);
+            binding.memberInitial.setText(label.isEmpty() ? "" : label.substring(0, characters.next()));
             binding.tripMemberName.setText(name); binding.tripMemberRole.setText(binding.getRoot().getContext().getString(R.string.trip_member_role, roleLabel(binding.getRoot().getContext(), member.role())));
             binding.tripMemberRoleAction.setVisibility(admin ? View.VISIBLE : View.GONE); binding.tripMemberRemoveAction.setVisibility(admin ? View.VISIBLE : View.GONE);
             binding.tripMemberRoleAction.setOnClickListener(admin ? view -> role.action(member) : null); binding.tripMemberRemoveAction.setOnClickListener(admin ? view -> remove.action(member) : null);

@@ -116,10 +116,13 @@ public final class MainFragment extends Fragment {
             Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
             int bottom = Math.max(bars.bottom, insets.getInsets(WindowInsetsCompat.Type.ime()).bottom);
             root.setPadding(bars.left, 0, bars.right, bottom);
+            boolean editing = insets.isVisible(WindowInsetsCompat.Type.ime());
+            binding.cameraTabHost.setVisibility(editing ? View.GONE : View.VISIBLE);
+            binding.navigationDivider.setVisibility(editing ? View.GONE : View.VISIBLE);
             binding.ashellHeader.setPadding(0, bars.top, 0, 0);
             setTopMargin(binding.authScroll, bars.top);
             ViewGroup.LayoutParams hero = binding.authHero.getLayoutParams();
-            int height = getResources().getDimensionPixelSize(insets.isVisible(WindowInsetsCompat.Type.ime())
+            int height = getResources().getDimensionPixelSize(editing
                 ? R.dimen.auth_landscape_editing_height : R.dimen.auth_landscape_height);
             if (hero.height != height) {
                 hero.height = height;

@@ -5,7 +5,7 @@
     android:layout_width="match_parent" android:layout_height="match_parent"
     android:background="?android:attr/colorBackground" android:fillViewport="true" android:scrollbars="none">
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:orientation="vertical" android:paddingBottom="@dimen/screen_padding_vertical">
+        android:orientation="vertical" android:paddingBottom="@dimen/page_scroll_end_clearance">
         <FrameLayout android:id="@+id/trip_cover_card"
             android:layout_width="match_parent" android:layout_height="@dimen/travel_detail_cover_height"
             android:background="@color/stog_on_surface">

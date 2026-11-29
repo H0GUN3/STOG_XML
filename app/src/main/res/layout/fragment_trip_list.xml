@@ -93,7 +93,7 @@
         android:layout_height="0dp"
         android:layout_marginTop="@dimen/aform_space_16"
         android:paddingHorizontal="@dimen/screen_padding_horizontal"
-        android:paddingBottom="@dimen/screen_padding_vertical"
+        android:paddingBottom="@dimen/page_scroll_end_clearance"
         android:clipToPadding="false"
         android:layout_weight="1"
         android:nestedScrollingEnabled="true"

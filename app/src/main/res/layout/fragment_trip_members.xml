@@ -4,7 +4,8 @@
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:paddingHorizontal="@dimen/screen_padding_horizontal"
-    android:paddingVertical="@dimen/space_large">
+    android:paddingTop="@dimen/space_large"
+    android:paddingBottom="@dimen/page_scroll_end_clearance">
 
     <com.google.android.material.textview.MaterialTextView
         style="@style/aform_intro"

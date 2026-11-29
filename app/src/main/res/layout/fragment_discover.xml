@@ -19,6 +19,8 @@
     <View style="@style/asocial_separator" />
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/discover_feed"
+        android:clipToPadding="false"
+        android:paddingBottom="@dimen/page_scroll_end_clearance"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1" />

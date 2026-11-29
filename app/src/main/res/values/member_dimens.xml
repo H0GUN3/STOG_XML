@@ -1,0 +1,3 @@
+<resources>
+    <dimen name="member_action_max_width">104dp</dimen>
+</resources>

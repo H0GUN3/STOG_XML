@@ -23,7 +23,7 @@ import com.stog.app.R;
 import java.util.Calendar;
 import java.util.TimeZone;
 
-/** Monochrome inline range calendar. Dates are UTC midnight millis, matching the trip draft's ISO dates. */
+/** Inline range calendar. Dates are UTC midnight millis, matching the trip draft's ISO dates. */
 public final class TripDateRangeView extends LinearLayout {
     public interface Listener { void onRangeChanged(@Nullable Long start, @Nullable Long end); }
 
@@ -37,6 +37,7 @@ public final class TripDateRangeView extends LinearLayout {
     private final TextView title;
     private final int ink;
     private final int inverse;
+    private final int endpoint;
     private final int band;
     private final int outline;
     private final float markInset;
@@ -50,7 +51,9 @@ public final class TripDateRangeView extends LinearLayout {
         LayoutInflater.from(context).inflate(R.layout.view_trip_date_range, this, true);
         ink = MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurface);
         inverse = MaterialColors.getColor(this, com.google.android.material.R.attr.colorSurface);
-        band = MaterialColors.getColor(this, com.google.android.material.R.attr.colorPrimaryContainer);
+        int accent = MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary);
+        endpoint = MaterialColors.layer(ink, accent, .72f);
+        band = MaterialColors.layer(inverse, accent, .17f);
         outline = MaterialColors.getColor(this, com.google.android.material.R.attr.colorOutline);
         markInset = getResources().getDimension(R.dimen.trip_calendar_mark_inset);
         Calendar local = Calendar.getInstance();
@@ -201,7 +204,7 @@ public final class TripDateRangeView extends LinearLayout {
                 canvas.drawRect(left, centerY - radius, right, centerY + radius, paint);
             }
             if (isStart || isEnd) {
-                paint.setColor(ink);
+                paint.setColor(endpoint);
                 canvas.drawCircle(centerX, centerY, radius, paint);
             } else if (isToday) {
                 paint.setStyle(Paint.Style.STROKE);

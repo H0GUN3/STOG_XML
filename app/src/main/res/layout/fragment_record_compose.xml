@@ -3,12 +3,13 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="?android:attr/colorBackground"
     android:fillViewport="true">
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingBottom="@dimen/space_large">
+        android:paddingBottom="@dimen/page_scroll_end_clearance">
         <ImageView
             android:id="@+id/compose_photo"
             android:layout_width="match_parent"
@@ -16,43 +17,51 @@
             android:background="?attr/colorSurfaceContainer"
             android:importantForAccessibility="no"
             android:scaleType="centerCrop" />
-        <com.google.android.material.textfield.TextInputLayout
+        <LinearLayout
+            style="@style/Widget.STOG.HeroSurface"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginHorizontal="@dimen/screen_padding_horizontal"
-            android:layout_marginTop="@dimen/space_large"
-            android:hint="@string/record_memo_label"
-            app:counterEnabled="true"
-            app:counterMaxLength="500">
-            <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/compose_memo"
+            android:layout_marginTop="@dimen/ahome_sheet_overlap"
+            android:orientation="vertical"
+            android:padding="@dimen/aform_space_16">
+            <com.google.android.material.textfield.TextInputLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:gravity="top|start"
-                android:inputType="textMultiLine|textCapSentences"
-                android:maxLength="500"
-                android:minLines="2" />
-        </com.google.android.material.textfield.TextInputLayout>
-        <com.google.android.material.materialswitch.MaterialSwitch
-            android:id="@+id/compose_public"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginHorizontal="@dimen/screen_padding_horizontal"
-            android:layout_marginTop="@dimen/space_small"
-            android:minHeight="@dimen/control_min_height"
-            android:text="@string/record_public_label" />
-        <com.google.android.material.checkbox.MaterialCheckBox
-            android:id="@+id/compose_link_trip"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginHorizontal="@dimen/screen_padding_horizontal"
-            android:minHeight="@dimen/control_min_height"
-            android:visibility="gone" />
+                android:hint="@string/record_memo_label"
+                app:counterEnabled="true"
+                app:counterMaxLength="500">
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/compose_memo"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="top|start"
+                    android:inputType="textMultiLine|textCapSentences"
+                    android:maxLength="500"
+                    android:minLines="2" />
+            </com.google.android.material.textfield.TextInputLayout>
+            <View style="@style/aform_rule"
+                android:layout_marginTop="@dimen/space_medium"
+                android:layout_marginBottom="@dimen/space_small" />
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/compose_public"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="@dimen/control_min_height"
+                android:text="@string/record_public_label"
+                android:textAppearance="@style/TextAppearance.Material3.TitleSmall" />
+            <com.google.android.material.checkbox.MaterialCheckBox
+                android:id="@+id/compose_link_trip"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="@dimen/control_min_height"
+                android:visibility="gone" />
+        </LinearLayout>
         <com.google.android.material.button.MaterialButton
             android:id="@+id/compose_save"
+            style="@style/aform_primary"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginHorizontal="@dimen/screen_padding_horizontal"
+            android:layout_marginHorizontal="@dimen/space_medium"
             android:layout_marginTop="@dimen/space_large"
             android:minHeight="@dimen/control_min_height"
             android:text="@string/record_save" />

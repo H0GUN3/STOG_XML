@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:fillViewport="true">
@@ -8,18 +9,20 @@
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:paddingHorizontal="@dimen/screen_padding_horizontal"
-        android:paddingVertical="@dimen/space_large">
+        android:paddingTop="@dimen/space_large"
+        android:paddingBottom="@dimen/page_scroll_end_clearance">
         <com.google.android.material.textview.MaterialTextView
-            style="@style/aform_intro"
+            style="@style/b3form_intro"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/trip_join_body"
-            android:textColor="?attr/colorOnSurfaceVariant" />
+            android:drawableStart="@drawable/b3form_invitation"
+            android:text="@string/trip_join_body" />
         <com.google.android.material.textfield.TextInputLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/space_large"
-            android:hint="@string/trip_join_link_label">
+            android:hint="@string/trip_join_link_label"
+            app:startIconDrawable="@drawable/b3form_link">
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/trip_join_link"
                 android:layout_width="match_parent"
@@ -33,7 +36,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/space_medium"
-            android:hint="@string/trip_join_label">
+            android:hint="@string/trip_join_label"
+            app:startIconDrawable="@drawable/ashell_user">
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/trip_join_member_label"
                 android:layout_width="match_parent"
