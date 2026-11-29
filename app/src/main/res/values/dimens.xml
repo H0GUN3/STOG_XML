@@ -34,7 +34,6 @@
     <dimen name="cover_detail_height">180dp</dimen>
     <dimen name="cover_thumbnail_height">96dp</dimen>
     <dimen name="place_image_height">160dp</dimen>
-    <dimen name="place_result_image_height">72dp</dimen>
     <dimen name="place_result_list_height">420dp</dimen>
     <dimen name="avatar_size_small">36dp</dimen>
     <dimen name="avatar_size_large">80dp</dimen>

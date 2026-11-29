@@ -14,16 +14,7 @@
         android:orientation="vertical"
         android:padding="@dimen/card_padding">
         <com.google.android.material.textview.MaterialTextView
-            style="@style/TextAppearance.Material3.BodyMedium"
-            android:layout_width="match_parent"
-            android:layout_height="@dimen/place_result_image_height"
-            android:gravity="center"
-            android:text="@string/place_image_missing"
-            android:textColor="?attr/colorOnSurfaceVariant"
-            android:background="?attr/colorSurface" />
-        <com.google.android.material.textview.MaterialTextView
             android:id="@+id/place_row_name"
-            android:layout_marginTop="@dimen/space_medium"
             style="@style/TextAppearance.Material3.TitleMedium"
             android:layout_width="match_parent"
             android:layout_height="wrap_content" />

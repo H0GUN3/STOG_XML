@@ -18,6 +18,9 @@ final class PlaceCatalogService {
     private static final int SIMILARITY_MIN_CODE_POINTS = 3;
     private static final String SIMILARITY_THRESHOLD = "0.30";
     private static final int MAX_QUERY_TOKENS = 3;
+    /** Display region down to 시군구: "서울특별시 강남구"; the stored region_label stays the filter key. */
+    private static final String REGION_DISPLAY = "CASE WHEN p.sigungu_name IS NULL OR p.sigungu_name=p.region_label "
+        + "THEN p.region_label ELSE p.region_label || ' ' || p.sigungu_name END";
     private static final String CATEGORY_RANK = "CASE p.stog_category WHEN 'FOOD' THEN 0 WHEN 'CAFE' THEN 0 "
         + "WHEN 'BAR' THEN 1 WHEN 'STAY' THEN 1 WHEN 'CULTURE' THEN 1 WHEN 'ACTIVITY' THEN 1 "
         + "WHEN 'SHOPPING' THEN 2 ELSE 3 END";
@@ -48,7 +51,7 @@ final class PlaceCatalogService {
             sql.append("WITH ");
         }
         TokenPlan tokens = tokenPlan(query);
-        sql.append("ranked AS (SELECT p.id,p.name,p.category,p.region_label,p.address,p.latitude,p.longitude,p.normalized_name,"
+        sql.append("ranked AS (SELECT p.id,p.name,p.category," + REGION_DISPLAY + " AS region_label,p.address,p.latitude,p.longitude,p.normalized_name,"
             + "CASE WHEN p.normalized_name=? THEN 0 WHEN p.normalized_name LIKE ? ESCAPE '\\' THEN 1 "
             + "WHEN p.normalized_name LIKE ? ESCAPE '\\' THEN 2 ");
         arguments.add(query); arguments.add(escaped + "%"); arguments.add("%" + escaped + "%");
@@ -89,8 +92,8 @@ final class PlaceCatalogService {
     }
 
     Place detail(UUID placeId) {
-        List<Place> rows = jdbc.query("SELECT id,name,category,region_label,address,road_address,description,latitude,longitude "
-                + "FROM place WHERE id=? AND name IS NOT NULL AND normalized_name IS NOT NULL",
+        List<Place> rows = jdbc.query("SELECT p.id,p.name,p.category," + REGION_DISPLAY + " AS region_label,p.address,p.road_address,p.description,p.latitude,p.longitude "
+                + "FROM place p WHERE id=? AND name IS NOT NULL AND normalized_name IS NOT NULL",
             PlaceCatalogService::mapDetail, placeId);
         if (rows.isEmpty()) throw new PlaceCatalogException(404,"PLACE_NOT_FOUND","The place was not found");
         return rows.get(0);
