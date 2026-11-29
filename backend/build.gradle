@@ -31,6 +31,13 @@ tasks.named('test') {
     useJUnitPlatform()
 }
 
+tasks.register('importTourApiPlaces', JavaExec) {
+    group = 'application'
+    description = 'Fetches TourAPI attractions, culture, and leisure places into an explicitly confirmed local PostgreSQL schema.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.stog.backend.TourApiPlaceImportCommand'
+}
+
 tasks.register('importSemasPlaces', JavaExec) {
     group = 'application'
     description = 'Imports the verified SEMAS ZIP into an explicitly confirmed local PostgreSQL schema.'

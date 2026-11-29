@@ -21,9 +21,9 @@ final class PlaceCatalogService {
     /** Display region down to 시군구: "서울특별시 강남구"; the stored region_label stays the filter key. */
     private static final String REGION_DISPLAY = "CASE WHEN p.sigungu_name IS NULL OR p.sigungu_name=p.region_label "
         + "THEN p.region_label ELSE p.region_label || ' ' || p.sigungu_name END";
-    private static final String CATEGORY_RANK = "CASE p.stog_category WHEN 'FOOD' THEN 0 WHEN 'CAFE' THEN 0 "
-        + "WHEN 'BAR' THEN 1 WHEN 'STAY' THEN 1 WHEN 'CULTURE' THEN 1 WHEN 'ACTIVITY' THEN 1 "
-        + "WHEN 'SHOPPING' THEN 2 ELSE 3 END";
+    private static final String CATEGORY_RANK = "CASE p.stog_category WHEN 'ATTRACTION' THEN 0 WHEN 'FOOD' THEN 1 WHEN 'CAFE' THEN 1 "
+        + "WHEN 'BAR' THEN 2 WHEN 'STAY' THEN 2 WHEN 'CULTURE' THEN 2 WHEN 'ACTIVITY' THEN 2 "
+        + "WHEN 'SHOPPING' THEN 3 ELSE 4 END";
     private final JdbcTemplate jdbc;
     private final PlaceCursorCodec cursors;
     /** Region/category names read once per process; a catalog reload is picked up after restart. */
@@ -68,7 +68,7 @@ final class PlaceCatalogService {
         if (region != null) { sql.append(" AND p.normalized_region_label=?"); arguments.add(region); }
         if (category != null) { sql.append(" AND p.normalized_category=?"); arguments.add(category); }
         sql.append(") SELECT id,name,category,region_label,address,latitude,longitude,normalized_name,match_class,match_score,"
-            + "category_rank FROM ranked");
+            + "category_rank,(SELECT COALESCE(i.thumbnail_url,i.original_url) FROM place_image i WHERE i.place_id=ranked.id) AS image_url FROM ranked");
         if (cursor != null) {
             PlaceCursorCodec.Rank last = cursor.last();
             sql.append(" WHERE (match_class>? OR (match_class=? AND (match_score<CAST(? AS real) OR (match_score=CAST(? AS real) "
@@ -92,8 +92,8 @@ final class PlaceCatalogService {
     }
 
     Place detail(UUID placeId) {
-        List<Place> rows = jdbc.query("SELECT p.id,p.name,p.category," + REGION_DISPLAY + " AS region_label,p.address,p.road_address,p.description,p.latitude,p.longitude "
-                + "FROM place p WHERE id=? AND name IS NOT NULL AND normalized_name IS NOT NULL",
+        List<Place> rows = jdbc.query("SELECT p.id,p.name,p.category," + REGION_DISPLAY + " AS region_label,p.address,p.road_address,p.description,p.latitude,p.longitude,"
+                + "(SELECT i.original_url FROM place_image i WHERE i.place_id=p.id) FROM place p WHERE id=? AND name IS NOT NULL AND normalized_name IS NOT NULL",
             PlaceCatalogService::mapDetail, placeId);
         if (rows.isEmpty()) throw new PlaceCatalogException(404,"PLACE_NOT_FOUND","The place was not found");
         return rows.get(0);
@@ -167,17 +167,17 @@ final class PlaceCatalogService {
     }
     private static Row mapRow(ResultSet rs,int ignored)throws SQLException {
         Place place=new Place(rs.getObject(1,UUID.class),rs.getString(2),rs.getString(3),rs.getString(4),rs.getString(5),
-            null,null,rs.getBigDecimal(6),rs.getBigDecimal(7));
+            null,null,rs.getBigDecimal(6),rs.getBigDecimal(7),rs.getString(12));
         return new Row(place,new PlaceCursorCodec.Rank(rs.getInt(9),rs.getFloat(10),rs.getInt(11),rs.getString(8),place.placeId()));
     }
     private static Place mapDetail(ResultSet rs,int ignored)throws SQLException {
         return new Place(rs.getObject(1,UUID.class),rs.getString(2),rs.getString(3),rs.getString(4),rs.getString(5),
-            rs.getString(6),rs.getString(7),rs.getBigDecimal(8),rs.getBigDecimal(9));
+            rs.getString(6),rs.getString(7),rs.getBigDecimal(8),rs.getBigDecimal(9),rs.getString(10));
     }
 
     record Page(List<Place> items,String nextCursor) {}
     record Place(UUID placeId,String name,String category,String regionLabel,String address,String roadAddress,
-        String description,BigDecimal latitude,BigDecimal longitude) {}
+        String description,BigDecimal latitude,BigDecimal longitude,String imageUrl) {}
     private record Row(Place place,PlaceCursorCodec.Rank rank) {}
     private record Region(String sigunguCode,String sigunguName,String regionLabel) {}
     private record CategoryToken(String token,List<String> categories) {}

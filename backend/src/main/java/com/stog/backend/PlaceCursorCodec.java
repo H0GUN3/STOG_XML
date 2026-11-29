@@ -113,7 +113,7 @@ final class PlaceCursorCodec {
                 float score = Float.intBitsToFloat(in.readInt());
                 if (!Float.isFinite(score) || score < 0f || score > 1f) throw invalid();
                 int categoryRank = in.readInt();
-                if (categoryRank < 0 || categoryRank > 3) throw invalid();
+                if (categoryRank < 0 || categoryRank > 4) throw invalid();
                 String lastName = readString(in, 800);
                 UUID lastPlace = readUuid(in);
                 requireEnd(in);

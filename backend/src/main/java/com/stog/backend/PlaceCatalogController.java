@@ -44,7 +44,7 @@ final class PlaceCatalogController {
         principal(authentication); requireQueries(request,Set.of());
         PlaceCatalogService.Place place=service.detail(TripProductController.canonicalUuid(placeId));
         return privateJson(new DetailResponse(place.placeId(),place.name(),place.category(),place.regionLabel(),place.address(),
-            place.roadAddress(),place.description(),place.latitude(),place.longitude()));
+            place.roadAddress(),place.description(),place.latitude(),place.longitude(),place.imageUrl()));
     }
 
     static String searchKey(String raw,int minimum,int maximum) {
@@ -85,15 +85,16 @@ final class PlaceCatalogController {
         if(auth==null||!(auth.getPrincipal() instanceof AuthenticatedUser user))throw new PlaceCatalogException(401,"AUTHENTICATION_REQUIRED","Authentication is required");
         return user.userId();
     }
-    private static SummaryResponse summary(PlaceCatalogService.Place p){return new SummaryResponse(p.placeId(),p.name(),p.category(),p.regionLabel(),p.address(),p.latitude(),p.longitude());}
+    private static SummaryResponse summary(PlaceCatalogService.Place p){return new SummaryResponse(p.placeId(),p.name(),p.category(),p.regionLabel(),p.address(),p.latitude(),p.longitude(),p.imageUrl());}
     private static <T> ResponseEntity<T> privateJson(T body){return ResponseEntity.ok().header("Cache-Control","private, no-store").header("X-Content-Type-Options","nosniff").body(body);}
     private static PlaceCatalogException invalid(){return new PlaceCatalogException(400,"INVALID_REQUEST","The request is invalid");}
     private static PlaceCatalogException invalidCursor(){return new PlaceCatalogException(400,"INVALID_CURSOR","The cursor is invalid");}
 
     record SearchResponse(List<SummaryResponse> items,@JsonProperty("next_cursor") String nextCursor){}
     record SummaryResponse(@JsonProperty("place_id") UUID placeId,String name,String category,
-        @JsonProperty("region_label") String regionLabel,String address,BigDecimal latitude,BigDecimal longitude){}
+        @JsonProperty("region_label") String regionLabel,String address,BigDecimal latitude,BigDecimal longitude,
+        @JsonProperty("image_url") String imageUrl){}
     record DetailResponse(@JsonProperty("place_id") UUID placeId,String name,String category,
         @JsonProperty("region_label") String regionLabel,String address,@JsonProperty("road_address") String roadAddress,
-        String description,BigDecimal latitude,BigDecimal longitude){}
+        String description,BigDecimal latitude,BigDecimal longitude,@JsonProperty("image_url") String imageUrl){}
 }

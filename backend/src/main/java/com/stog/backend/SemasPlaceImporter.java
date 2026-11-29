@@ -149,7 +149,7 @@ final class SemasPlaceImporter {
         while (end > start && whitespace(value.codePointBefore(end))) end -= Character.charCount(value.codePointBefore(end));
         return value.substring(start, end);
     }
-    private static String searchKey(String display) {
+    static String searchKey(String display) {
         String lower = display.toLowerCase(Locale.ROOT); StringBuilder result = new StringBuilder(lower.length()); boolean spaced = false;
         for (int offset = 0; offset < lower.length();) { int cp = lower.codePointAt(offset); offset += Character.charCount(cp); if (whitespace(cp)) spaced = true; else { if (spaced && result.length() > 0) result.append(' '); result.appendCodePoint(cp); spaced = false; } }
         return result.toString();

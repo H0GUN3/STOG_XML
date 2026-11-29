@@ -122,6 +122,15 @@
 - 앱 확인(Pixel_8 emulator-5554, 로컬 백엔드 + adb reverse): 로그인 → 홈 → 장소 찾기 → "GS25" 검색 결과 표시까지 확인. 캡처 `.omo/artifacts/place-data-001/app-search-gs25.png`. 상세 화면 확인은 다른 앱이 포그라운드로 올라와 중단(NOT_RUN). adb는 한글 입력이 안 돼 한글 검색어는 API로만 확인.
 - 개발 DB에 평가용 계정 2개(`stogeval*`, `stogqa*`)를 만들었다.
 
+- 2026-11-29 TourAPI 단계(사용자 진행 지시). 적재 전 근거: 개발 DB 이미지 0건·설명 0건, 대표 관광지 10곳 중 9곳이 관광지 행 없음(같은 이름 상가만 검색).
+  - V10: `stog_category`에 `ATTRACTION` 추가, `place_image`(place당 대표 1개, URL·공공누리 코드·확인 시각, 파일 미저장, https만).
+  - `TourApiPlaceImportCommand`/`TourApiPlaceImporter`(gradle `importTourApiPlaces`): KorService2 `areaBasedList2` 유형 12·14·28만, 별도 Place(`TOURAPI_KOR`), 출처 간 병합 없음. 시도·시군구는 법정동 코드(`lDongRegnCd`+`lDongSignguCd`)로 SEMAS 이름을 재사용하고 없으면 주소에서 추출. 검색 키는 `[…]` 주석을 버린다. 키는 사용자 환경변수 `TOURAPI_SERVICE_KEY`(인코딩 키면 디코딩).
+  - 개발 DB 적재(`.omo/local/ops/Load-TourApi.ps1`): Flyway 9→10, API 호출 20회, 19,061건 중 19,051 적재(좌표·주소 없는 10건 제외), 이미지 17,818. 재실행은 19,051 update로 멱등. 로그 `.omo/artifacts/place-data-001/tourapi-load*.log`.
+  - 순위: 같은 점수에서 ATTRACTION을 단독 1순위로(커서 category_rank 0~4), `PlaceCursorCodecTest` 5/5 PASS.
+  - API 재측정(로컬 백엔드, 상위 3): 성산일출봉·경복궁·해운대해수욕장·광안리해수욕장·남이섬 1위 관광지(이미지 있음), 롯데월드 2위. 불국사·감천문화마을·전주한옥마을은 TourAPI 이름이 지역 접두어(경주 불국사, 부산 감천문화마을, 전북 전주 한옥마을)라 포함 일치 class로 밀리고, N서울타워는 `남산서울타워`로만 있다. 응답 7~41ms.
+  - 앱(Pixel_8 emulator-5554, 로컬 백엔드 + adb reverse): "DMZ" 검색에서 이미지 있는 행은 TourAPI 사진, 없는 행은 빈 칸 없이 표시, 지역은 시군구까지. 캐프처 `.omo/artifacts/place-data-001/app-search-dmz-tourapi.png`. 상세 화면 이미지는 NOT_RUN.
+  - NOT_RUN/한계: 백엔드 전체 Postgres 게이트, 설명(overview는 장소마다 호출 필요해 개발계정 한도를 넘음). 기존 `ConfiguredAuthUiTest`가 없는 id(`auth_signup_mode`)를 참조해 androidTest 컴파일이 실패한다(이번 변경 전부터).
+
 ## 9. 검토, blocker, 복구
 
 - 5단계는 사용자 승인 전 실행하지 않는다.

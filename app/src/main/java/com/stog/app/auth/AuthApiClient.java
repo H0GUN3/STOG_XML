@@ -649,7 +649,8 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
     }
 
     private static Place parsePlace(JSONObject json, boolean detail) throws JSONException {
-        int fields = detail ? 9 : 7;
+        boolean image = json.has("image_url");
+        int fields = (detail ? 9 : 7) + (image ? 1 : 0);
         if (json.length() != fields || !json.has("place_id") || !json.has("name") || !json.has("category")
                 || !json.has("region_label") || !json.has("address") || !json.has("latitude") || !json.has("longitude")
                 || (detail && (!json.has("road_address") || !json.has("description")))) throw new JSONException("Unexpected place");
@@ -658,7 +659,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         if ((latitude == null) != (longitude == null) || (latitude != null && (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180))) throw new JSONException("Invalid coordinates");
         return new Place(canonicalUuid(requiredString(json, "place_id")), name, optionalString(json, "category"),
             optionalString(json, "region_label"), optionalString(json, "address"), detail ? optionalString(json, "road_address") : null,
-            detail ? optionalString(json, "description") : null, latitude, longitude);
+            detail ? optionalString(json, "description") : null, latitude, longitude, image ? optionalString(json, "image_url") : null);
     }
 
     private static Double optionalDecimal(JSONObject json, String key) throws JSONException {
@@ -907,12 +908,15 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
     private static CoverImageResult parseCoverImage(Response response, int cap) {
         if (response.statusCode() == HttpURLConnection.HTTP_NOT_FOUND) return CoverImageResult.missing();
         if (response.statusCode() != HttpURLConnection.HTTP_OK || response.bytes() == null || response.bytes().length < 1 || response.bytes().length > cap) return CoverImageResult.error();
-        BitmapFactory.Options bounds = new BitmapFactory.Options(); bounds.inJustDecodeBounds = true; BitmapFactory.decodeByteArray(response.bytes(), 0, response.bytes().length, bounds);
-        if (bounds.outWidth < 1 || bounds.outHeight < 1) return CoverImageResult.error();
-        int sample = 1; while (bounds.outWidth / sample > 1024 || bounds.outHeight / sample > 1024) sample *= 2;
-        BitmapFactory.Options decode = new BitmapFactory.Options(); decode.inSampleSize = sample; decode.inPreferredConfig = Bitmap.Config.RGB_565;
-        Bitmap bitmap = BitmapFactory.decodeByteArray(response.bytes(), 0, response.bytes().length, decode);
+        Bitmap bitmap = decodeBounded(response.bytes(), 1024);
         return bitmap == null ? CoverImageResult.error() : CoverImageResult.content(bitmap);
+    }
+    public static Bitmap decodeBounded(byte[] bytes, int maxEdge) {
+        BitmapFactory.Options bounds = new BitmapFactory.Options(); bounds.inJustDecodeBounds = true; BitmapFactory.decodeByteArray(bytes, 0, bytes.length, bounds);
+        if (bounds.outWidth < 1 || bounds.outHeight < 1) return null;
+        int sample = 1; while (bounds.outWidth / sample > maxEdge || bounds.outHeight / sample > maxEdge) sample *= 2;
+        BitmapFactory.Options decode = new BitmapFactory.Options(); decode.inSampleSize = sample; decode.inPreferredConfig = Bitmap.Config.RGB_565;
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.length, decode);
     }
     private static byte[] readLimitedBytes(InputStream stream, int cap) throws IOException { try (stream; ByteArrayOutputStream output = new ByteArrayOutputStream()) { byte[] buffer = new byte[8192]; int total = 0; for (int count; (count = stream.read(buffer)) != -1;) { total += count; if (total > cap) throw new IOException("Cover too large"); output.write(buffer, 0, count); } return output.toByteArray(); } }
     private static String readLimited(InputStream stream) throws IOException { return readLimited(stream, MAX_RESPONSE_BYTES); }
@@ -1022,7 +1026,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
 
     public enum PlaceOutcome { SUCCESS, NOT_FOUND, INVALID_CURSOR, RETRYABLE_ERROR, AUTH_ENDED }
     public record Place(String placeId, String name, String category, String regionLabel, String address,
-            String roadAddress, String description, Double latitude, Double longitude) {}
+            String roadAddress, String description, Double latitude, Double longitude, String imageUrl) {}
     public record PlacePage(List<Place> items, String nextCursor) {}
     public record PlacePageResult(PlaceOutcome outcome, PlacePage page) {
         static PlacePageResult success(PlacePage page) { return new PlacePageResult(PlaceOutcome.SUCCESS, page); }

@@ -80,7 +80,7 @@ class PlaceCursorCodecTest {
         invalid(()->codec.decode(v3(3,"PLACE_SEARCH_R3C",2,3,0.5f,0,false,"제주"),USER,20,"제주",null,null));
         invalid(()->codec.decode(v3(3,"PLACE_SEARCH_R3C",2,3,0.5f,0,false,"제주카페"),USER,20,"제주카페",null,null));
         invalid(()->codec.decode(v3(3,"PLACE_SEARCH_R3C",2,1,0.5f,-1,false,"제주"),USER,20,"제주",null,null));
-        invalid(()->codec.decode(v3(3,"PLACE_SEARCH_R3C",2,1,0.5f,4,false,"제주"),USER,20,"제주",null,null));
+        invalid(()->codec.decode(v3(3,"PLACE_SEARCH_R3C",2,1,0.5f,5,false,"제주"),USER,20,"제주",null,null));
         invalid(()->codec.decode(v3(3,"PLACE_SEARCH_R3C",2,1,Float.NaN,0,false,"제주"),USER,20,"제주",null,null));
         invalid(()->codec.decode(v3(3,"PLACE_SEARCH_R3C",2,1,Float.POSITIVE_INFINITY,0,false,"제주"),USER,20,"제주",null,null));
         invalid(()->codec.decode(v3(3,"PLACE_SEARCH_R3C",2,1,1.5f,0,false,"제주"),USER,20,"제주",null,null));

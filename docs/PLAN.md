@@ -100,7 +100,7 @@ No migration, reset, new dependency, redesign or broader product scope.
 
 ### 현재 단일 작업 (2026-11-21 사용자 착수 지시): PLACE-DATA-001 장소 데이터 평가와 설계 후 적재
 
-**상태: SEMAS 20260930 적재 LOCAL VERIFIED (2026-11-21).** V9 + PostGIS, 백엔드 155/155, 개발 DB 1,663,282건, R3c 실데이터 EXPLAIN 10~103ms. 다음은 TourAPI 관광지·이미지 적재. [TASK](tasks/PLACE-DATA-001.md)
+**상태: TourAPI 적재 LOCAL VERIFIED (2026-11-29).** SEMAS 1,663,282건(2026-11-21)에 V10 + TourAPI 관광지·문화시설·레포츠 19,051건(이미지 17,818)을 더했다. 검색·상세 API가 `image_url`을 돌려주고 앱이 표시한다. 설명(overview)과 지역 접두어 이름 순위는 후속. [TASK](tasks/PLACE-DATA-001.md)
 
 ### 대기 중 (위 작업의 적재 뒤 재개): MVP-TRIP-005 R3c pg_trgm ranked search
 

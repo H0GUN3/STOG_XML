@@ -26,6 +26,14 @@
             android:text="@string/place_image_missing"
             android:textColor="?attr/colorOnSurfaceVariant"
             android:background="?attr/colorSurfaceContainer" />
+        <ImageView
+            android:id="@+id/place_detail_image"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/place_image_height"
+            android:background="?attr/colorSurfaceContainer"
+            android:importantForAccessibility="no"
+            android:scaleType="centerCrop"
+            android:visibility="gone" />
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/place_detail_name"
             style="@style/TextAppearance.Material3.HeadlineMedium"
