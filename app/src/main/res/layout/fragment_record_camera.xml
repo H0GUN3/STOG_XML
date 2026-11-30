@@ -10,6 +10,18 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
+    <ImageButton
+        android:id="@+id/camera_back"
+        android:layout_width="@dimen/control_min_height"
+        android:layout_height="@dimen/control_min_height"
+        android:layout_gravity="top|start"
+        android:layout_margin="@dimen/space_small"
+        android:background="@drawable/record_camera_back_surface"
+        android:contentDescription="@string/navigate_back"
+        android:scaleType="center"
+        android:src="@drawable/ashell_back"
+        app:tint="@color/stog_on_banner" />
+
     <LinearLayout
         android:id="@+id/camera_permission_group"
         android:layout_width="match_parent"
@@ -38,31 +50,32 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
-        android:background="@color/stog_banner_scrim"
         android:gravity="center_horizontal"
         android:orientation="vertical"
         android:paddingHorizontal="@dimen/screen_padding_horizontal"
-        android:paddingVertical="@dimen/asocial_space_16">
+        android:paddingBottom="@dimen/camera_shutter_bottom_gap">
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/camera_status"
             style="@style/TextAppearance.Material3.BodyMedium"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:accessibilityLiveRegion="polite"
-            android:gravity="center"
-            android:textColor="@color/stog_on_banner" />
-
-        <com.google.android.material.floatingactionbutton.FloatingActionButton
-            android:id="@+id/camera_shutter"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_small"
+            android:accessibilityLiveRegion="polite"
+            android:background="@drawable/record_camera_status_surface"
+            android:paddingHorizontal="@dimen/space_small"
+            android:paddingVertical="@dimen/space_extra_small"
+            android:gravity="center"
+            android:visibility="gone"
+            android:textColor="@color/stog_on_banner" />
+
+        <ImageButton
+            android:id="@+id/camera_shutter"
+            android:layout_width="@dimen/camera_shutter_size"
+            android:layout_height="@dimen/camera_shutter_size"
+            android:layout_marginTop="@dimen/space_extra_small"
+            android:background="@drawable/ashell_camera_focus"
             android:contentDescription="@string/record_shutter"
-            android:src="@drawable/ic_camera_24"
-            app:backgroundTint="@color/stog_on_banner"
-            app:elevation="0dp"
-            app:fabCustomSize="@dimen/camera_shutter_size"
-            app:shapeAppearanceOverlay="@style/asocial_shutter_circle"
-            app:tint="@color/stog_on_surface" />
+            android:padding="0dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ashell_camera_tab" />
     </LinearLayout>
 </FrameLayout>
