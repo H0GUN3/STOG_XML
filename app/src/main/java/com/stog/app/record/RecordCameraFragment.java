@@ -61,6 +61,7 @@ public final class RecordCameraFragment extends Fragment {
 
     @Override public void onViewCreated(@NonNull View view, @Nullable Bundle state) {
         model = new ViewModelProvider(requireActivity()).get(RecordViewModel.class);
+        binding.cameraBack.setOnClickListener(ignored -> requireActivity().getOnBackPressedDispatcher().onBackPressed());
         binding.cameraShutter.setOnClickListener(ignored -> shoot());
         binding.cameraPermissionAction.setOnClickListener(ignored -> permissions.launch(PERMISSIONS));
         if (granted()) startCamera(); else permissions.launch(PERMISSIONS);
@@ -97,7 +98,7 @@ public final class RecordCameraFragment extends Fragment {
                 provider.unbindAll();
                 provider.bindToLifecycle(getViewLifecycleOwner(), CameraSelector.DEFAULT_BACK_CAMERA, preview, capture);
             } catch (Exception failure) {
-                binding.cameraStatus.setText(R.string.record_capture_failed);
+                showStatus(R.string.record_capture_failed);
             }
         }, ContextCompat.getMainExecutor(requireContext()));
     }
@@ -105,7 +106,8 @@ public final class RecordCameraFragment extends Fragment {
     private void shoot() {
         if (capture == null || binding == null) return;
         binding.cameraShutter.setEnabled(false);
-        binding.cameraStatus.setText(R.string.record_locating);
+        binding.cameraShutter.setAlpha(0.5f);
+        showStatus(R.string.record_locating);
         File directory = new File(requireContext().getCacheDir(), "records");
         capture.takePicture(ContextCompat.getMainExecutor(requireContext()), new ImageCapture.OnImageCapturedCallback() {
             @Override public void onCaptureSuccess(@NonNull ImageProxy image) {
@@ -157,12 +159,19 @@ public final class RecordCameraFragment extends Fragment {
 
     private void fail(int message) {
         if (binding == null) return;
-        binding.cameraStatus.setText(message);
+        showStatus(message);
         binding.cameraShutter.setEnabled(true);
+        binding.cameraShutter.setAlpha(1f);
+    }
+
+    private void showStatus(int message) {
+        binding.cameraStatus.setText(message);
+        binding.cameraStatus.setVisibility(View.VISIBLE);
     }
 
     @Override public void onDestroyView() {
         if (locationCancel != null) locationCancel.cancel();
+        binding.cameraBack.setOnClickListener(null);
         binding.cameraShutter.setOnClickListener(null); binding.cameraPermissionAction.setOnClickListener(null);
         capture = null; binding = null; super.onDestroyView();
     }
