@@ -6,7 +6,8 @@
     <color name="stog_primary_container">#F4F4F2</color>
     <color name="stog_on_primary_container">#111111</color>
     <color name="stog_surface">#FFFFFF</color>
-    <color name="stog_canvas">#F1F3F4</color>
+    <color name="stog_canvas">#FFFFFF</color>
+    <color name="stog_hairline">#E9EBED</color>
     <color name="stog_surface_container">#F4F4F2</color>
     <color name="stog_on_surface">#14181D</color>
     <color name="stog_on_surface_variant">#5C636B</color>

@@ -35,10 +35,21 @@ final class PlaceImportController {
         return ResponseEntity.ok().header("Cache-Control", "private, no-store").body(response(job));
     }
 
+    /** LINK-IMPORT-003: the user adds an unmatched candidate as a new place; 200 with the candidate now pointing at it. */
+    @PostMapping("/{jobId}/candidates/{ordinal}/place")
+    ResponseEntity<CandidateResponse> addPlace(@PathVariable String jobId, @PathVariable int ordinal, Authentication authentication) {
+        if (ordinal < 0 || ordinal >= InstagramLink.MAX_CANDIDATES) throw new PlaceCatalogException(404, "IMPORT_NOT_FOUND", "The link import was not found");
+        PlaceImportService.Candidate candidate = service.addPlace(principal(authentication), TripProductController.canonicalUuid(jobId), ordinal);
+        return ResponseEntity.ok().header("Cache-Control", "private, no-store").body(candidate(candidate));
+    }
+
     private JobResponse response(PlaceImportService.Job job) {
-        List<CandidateResponse> candidates = job.candidates().stream().map(candidate -> new CandidateResponse(candidate.name(), candidate.address(),
-            candidate.matchStatus(), candidate.placeId() == null ? null : place(candidate.placeId()))).toList();
-        return new JobResponse(job.jobId(), job.status(), job.failureCode(), candidates);
+        return new JobResponse(job.jobId(), job.status(), job.failureCode(), job.candidates().stream().map(this::candidate).toList());
+    }
+
+    private CandidateResponse candidate(PlaceImportService.Candidate candidate) {
+        return new CandidateResponse(candidate.ordinal(), candidate.name(), candidate.address(), candidate.matchStatus(),
+            candidate.placeId() == null ? null : place(candidate.placeId()));
     }
 
     private PlaceResponse place(UUID placeId) {
@@ -58,7 +69,7 @@ final class PlaceImportController {
 
     record CreateRequest(@NotNull String url, @JsonProperty("request_id") @NotNull String requestId) {}
     record JobResponse(@JsonProperty("job_id") UUID jobId, String status, @JsonProperty("failure_code") String failureCode, List<CandidateResponse> candidates) {}
-    record CandidateResponse(String name, String address, @JsonProperty("match_status") String matchStatus, PlaceResponse place) {}
+    record CandidateResponse(int ordinal, String name, String address, @JsonProperty("match_status") String matchStatus, PlaceResponse place) {}
     record PlaceResponse(@JsonProperty("place_id") UUID placeId, String name, String category, @JsonProperty("region_label") String regionLabel,
         String address, @JsonProperty("image_url") String imageUrl) {}
 }

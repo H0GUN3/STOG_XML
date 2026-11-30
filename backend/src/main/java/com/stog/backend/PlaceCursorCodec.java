@@ -26,7 +26,7 @@ final class PlaceCursorCodec {
     static final int MAX_TOKEN_LENGTH = 4096;
     static final byte VERSION = 3;
     static final String KIND = "PLACE_SEARCH_R3C";
-    static final int RANKING_VERSION = 2;
+    static final int RANKING_VERSION = 3;
     static final byte[] AAD = ("STOG_PLACE_CURSOR_V3|" + KIND).getBytes(StandardCharsets.US_ASCII);
     private static final int NONCE_BYTES = 12;
     private static final int TAG_BITS = 128;
@@ -109,7 +109,8 @@ final class PlaceCursorCodec {
                 if (in.readInt() != RANKING_VERSION) throw invalid();
                 int matchClass = in.readInt();
                 int maxClass = query.codePointCount(0, query.length()) >= 3 ? 4 : 2;
-                if (matchClass < 0 || matchClass > maxClass || matchClass == 3 && query.indexOf(' ') < 0) throw invalid();
+                int textClass = matchClass / 2; // match_class = text class * 2 + (no image ? 1 : 0)
+                if (matchClass < 0 || textClass > maxClass || textClass == 3 && query.indexOf(' ') < 0) throw invalid();
                 float score = Float.intBitsToFloat(in.readInt());
                 if (!Float.isFinite(score) || score < 0f || score > 1f) throw invalid();
                 int categoryRank = in.readInt();

@@ -7,10 +7,11 @@
     android:layout_marginBottom="@dimen/space_medium"
     android:clickable="true"
     android:focusable="true"
-    app:cardBackgroundColor="?attr/colorSurfaceContainer"
+    app:cardBackgroundColor="?attr/colorSurface"
     app:cardCornerRadius="@dimen/ahome_card_radius"
-    app:cardElevation="0dp"
-    app:strokeWidth="0dp">
+    app:cardElevation="@dimen/card_elevation"
+    app:strokeColor="@color/stog_hairline"
+    app:strokeWidth="@dimen/card_stroke">
     <ImageView
         android:id="@+id/trip_row_cover"
         android:layout_width="match_parent"

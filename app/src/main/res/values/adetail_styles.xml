@@ -12,7 +12,7 @@
     <dimen name="adetail_basket_header_compact">52dp</dimen>
     <dimen name="adetail_basket_row">58dp</dimen>
     <dimen name="adetail_basket_row_compact">46dp</dimen>
-    <dimen name="adetail_map_height">184dp</dimen>
+    <dimen name="adetail_map_height">240dp</dimen>
     <dimen name="adetail_map_compact_gap">4dp</dimen>
     <dimen name="adetail_add_height">40dp</dimen>
     <dimen name="adetail_button_pad_end">16dp</dimen>

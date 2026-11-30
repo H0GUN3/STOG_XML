@@ -44,86 +44,84 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:textColor="?attr/colorOnSurface" />
-            <com.google.android.material.textview.MaterialTextView
-                android:id="@+id/profile_bio"
-                style="@style/TextAppearance.Material3.BodyMedium"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/ahome_space_4"
-                android:textColor="?attr/colorOnSurfaceVariant"
-                android:visibility="gone" />
+                android:layout_marginTop="@dimen/space_small"
+                android:baselineAligned="false"
+                android:orientation="horizontal">
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+                    <com.google.android.material.textview.MaterialTextView
+                        android:id="@+id/profile_post_count"
+                        style="@style/TextAppearance.Material3.TitleMedium"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textColor="?attr/colorOnSurface" />
+                    <com.google.android.material.textview.MaterialTextView
+                        style="@style/TextAppearance.Material3.BodySmall"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/profile_posts"
+                        android:textColor="?attr/colorOnSurfaceVariant" />
+                </LinearLayout>
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+                    <com.google.android.material.textview.MaterialTextView
+                        android:id="@+id/profile_follower_count"
+                        style="@style/TextAppearance.Material3.TitleMedium"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textColor="?attr/colorOnSurface" />
+                    <com.google.android.material.textview.MaterialTextView
+                        style="@style/TextAppearance.Material3.BodySmall"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/profile_followers"
+                        android:textColor="?attr/colorOnSurfaceVariant" />
+                </LinearLayout>
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+                    <com.google.android.material.textview.MaterialTextView
+                        android:id="@+id/profile_following_count"
+                        style="@style/TextAppearance.Material3.TitleMedium"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textColor="?attr/colorOnSurface" />
+                    <com.google.android.material.textview.MaterialTextView
+                        style="@style/TextAppearance.Material3.BodySmall"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/profile_following"
+                        android:textColor="?attr/colorOnSurfaceVariant" />
+                </LinearLayout>
+            </LinearLayout>
         </LinearLayout>
     </LinearLayout>
-    <LinearLayout
+    <com.google.android.material.textview.MaterialTextView
+        android:id="@+id/profile_bio"
+        style="@style/TextAppearance.Material3.BodyMedium"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:baselineAligned="false"
+        android:layout_marginTop="@dimen/space_medium"
         android:paddingHorizontal="@dimen/screen_padding_horizontal"
-        android:paddingVertical="@dimen/asocial_space_16">
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:gravity="center_horizontal"
-            android:orientation="vertical">
-            <com.google.android.material.textview.MaterialTextView
-                android:id="@+id/profile_post_count"
-                style="@style/TextAppearance.Material3.TitleMedium"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textColor="?attr/colorOnSurface" />
-            <com.google.android.material.textview.MaterialTextView
-                style="@style/TextAppearance.Material3.BodySmall"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/profile_posts"
-                android:textColor="?attr/colorOnSurfaceVariant" />
-        </LinearLayout>
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:gravity="center_horizontal"
-            android:orientation="vertical">
-            <com.google.android.material.textview.MaterialTextView
-                android:id="@+id/profile_follower_count"
-                style="@style/TextAppearance.Material3.TitleMedium"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textColor="?attr/colorOnSurface" />
-            <com.google.android.material.textview.MaterialTextView
-                style="@style/TextAppearance.Material3.BodySmall"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/profile_followers"
-                android:textColor="?attr/colorOnSurfaceVariant" />
-        </LinearLayout>
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:gravity="center_horizontal"
-            android:orientation="vertical">
-            <com.google.android.material.textview.MaterialTextView
-                android:id="@+id/profile_following_count"
-                style="@style/TextAppearance.Material3.TitleMedium"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textColor="?attr/colorOnSurface" />
-            <com.google.android.material.textview.MaterialTextView
-                style="@style/TextAppearance.Material3.BodySmall"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/profile_following"
-                android:textColor="?attr/colorOnSurfaceVariant" />
-        </LinearLayout>
-    </LinearLayout>
+        android:textColor="?attr/colorOnSurfaceVariant"
+        android:visibility="gone" />
     <com.google.android.material.textview.MaterialTextView
         android:id="@+id/profile_blocked_notice"
         style="@style/TextAppearance.Material3.BodyMedium"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_medium"
         android:paddingHorizontal="@dimen/screen_padding_horizontal"
         android:text="@string/user_blocked_notice"
         android:textColor="?attr/colorOnSurfaceVariant"
@@ -133,18 +131,19 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginHorizontal="@dimen/screen_padding_horizontal"
-        android:layout_marginBottom="@dimen/asocial_space_16"
+        android:layout_marginTop="@dimen/space_medium"
         android:minHeight="@dimen/control_min_height"
         android:visibility="gone" />
-    <View style="@style/asocial_separator" />
     <LinearLayout
+        style="@style/Widget.STOG.HeroSurface"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_large"
+        android:layout_marginBottom="@dimen/space_large"
         android:baselineAligned="false"
-        android:background="?attr/colorSurfaceContainer"
-        android:orientation="horizontal"
-        android:paddingHorizontal="@dimen/screen_padding_horizontal"
-        android:paddingVertical="@dimen/asocial_space_16">
+        android:gravity="center_vertical"
+        android:minHeight="@dimen/ahome_stat_height"
+        android:orientation="horizontal">
         <include
             android:id="@+id/profile_stat_trips"
             layout="@layout/view_home_stat"
@@ -153,7 +152,7 @@
             android:layout_weight="1" />
         <View
             android:layout_width="@dimen/divider_thickness"
-            android:layout_height="match_parent"
+            android:layout_height="@dimen/ahome_stat_rule_height"
             android:background="?attr/colorOutlineVariant"
             android:importantForAccessibility="no" />
         <include
@@ -164,7 +163,7 @@
             android:layout_weight="1" />
         <View
             android:layout_width="@dimen/divider_thickness"
-            android:layout_height="match_parent"
+            android:layout_height="@dimen/ahome_stat_rule_height"
             android:background="?attr/colorOutlineVariant"
             android:importantForAccessibility="no" />
         <include
@@ -174,4 +173,52 @@
             android:layout_height="wrap_content"
             android:layout_weight="1" />
     </LinearLayout>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/profile_tab_height"
+        android:orientation="horizontal">
+        <FrameLayout
+            android:id="@+id/profile_tab_public"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="?attr/selectableItemBackground"
+            android:contentDescription="@string/profile_tab_public">
+            <ImageView
+                android:id="@+id/profile_tab_public_icon"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_grid_24" />
+            <View
+                android:id="@+id/profile_tab_public_line"
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/profile_tab_line"
+                android:layout_gravity="bottom"
+                android:background="?attr/colorOnSurface" />
+        </FrameLayout>
+        <FrameLayout
+            android:id="@+id/profile_tab_private"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="?attr/selectableItemBackground"
+            android:contentDescription="@string/profile_tab_private">
+            <ImageView
+                android:id="@+id/profile_tab_private_icon"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_lock_24" />
+            <View
+                android:id="@+id/profile_tab_private_line"
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/profile_tab_line"
+                android:layout_gravity="bottom"
+                android:background="?attr/colorOnSurface" />
+        </FrameLayout>
+    </LinearLayout>
+    <View style="@style/asocial_separator" />
 </LinearLayout>

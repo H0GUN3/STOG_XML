@@ -26,6 +26,17 @@ final class PlaceCatalogService {
         + "WHEN 'SHOPPING' THEN 3 ELSE 4 END";
     private final JdbcTemplate jdbc;
     private final PlaceCursorCodec cursors;
+
+    /**
+     * The place's picture for {@code id}: the catalog image, else the Instagram thumbnail kept when a user added the place, else the
+     * newest public post at the place. The two server paths are served with the same access checks as any other request.
+     */
+    private static String imageUrl(String id, boolean thumbnail) {
+        return "COALESCE((SELECT " + (thumbnail ? "COALESCE(i.thumbnail_url,i.original_url)" : "i.original_url") + " FROM place_image i WHERE i.place_id=" + id + "),"
+            + "(SELECT '/api/places/'||f.place_id||'/photo' FROM place_photo f WHERE f.place_id=" + id + "),"
+            + "(SELECT '/api/posts/'||o.id||'/photos/0" + (thumbnail ? "?thumbnail=true" : "") + "' FROM post o WHERE o.place_id=" + id
+            + " AND o.visibility='PUBLIC' AND EXISTS (SELECT 1 FROM post_photo pp WHERE pp.post_id=o.id) ORDER BY o.created_at DESC LIMIT 1))";
+    }
     /** Region/category names read once per process; a catalog reload is picked up after restart. */
     private volatile Vocabulary vocabulary;
 
@@ -51,12 +62,13 @@ final class PlaceCatalogService {
             sql.append("WITH ");
         }
         TokenPlan tokens = tokenPlan(query);
-        sql.append("ranked AS (SELECT p.id,p.name,p.category," + REGION_DISPLAY + " AS region_label,p.address,p.latitude,p.longitude,p.normalized_name,"
+        sql.append("ranked AS (SELECT p.id,p.name,p.category," + REGION_DISPLAY + " AS region_label,p.address,p.latitude,p.longitude,p.normalized_name,(p.source_type='" + TourApiPlaceImporter.SOURCE_TYPE
+            + "' AND p.stog_category IN ('ATTRACTION','CULTURE','ACTIVITY')) AS landmark,"
             + "CASE WHEN p.normalized_name=? THEN 0 WHEN p.normalized_name LIKE ? ESCAPE '\\' THEN 1 "
             + "WHEN p.normalized_name LIKE ? ESCAPE '\\' THEN 2 ");
         arguments.add(query); arguments.add(escaped + "%"); arguments.add("%" + escaped + "%");
         if (tokens != null) { sql.append("WHEN "); appendTokenMatch(sql, arguments, tokens); sql.append(" THEN 3 "); }
-        sql.append("ELSE 4 END AS match_class,public.similarity(p.normalized_name,?) AS match_score,")
+        sql.append("ELSE 4 END AS base_class,public.similarity(p.normalized_name,?) AS match_score,")
             .append(CATEGORY_RANK).append(" AS category_rank "
             + "FROM place p WHERE p.name IS NOT NULL AND p.normalized_name IS NOT NULL "
             + "AND (p.normalized_name LIKE ? ESCAPE '\\'");
@@ -67,8 +79,13 @@ final class PlaceCatalogService {
         sql.append(')');
         if (region != null) { sql.append(" AND p.normalized_region_label=?"); arguments.add(region); }
         if (category != null) { sql.append(" AND p.normalized_category=?"); arguments.add(category); }
-        sql.append(") SELECT id,name,category,region_label,address,latitude,longitude,normalized_name,match_class,match_score,"
-            + "category_rank,(SELECT COALESCE(i.thumbnail_url,i.original_url) FROM place_image i WHERE i.place_id=ranked.id) AS image_url FROM ranked");
+        // Text class: a landmark (tourism catalog attraction/culture/leisure) whose name equals or starts with the query comes first, then
+        // same-named places and landmarks containing the query, then other prefix/contains matches. A place with a photo leads its class.
+        sql.append("),imaged AS (SELECT r.*," + imageUrl("r.id", true) + " AS image_url FROM ranked r)"
+            + " SELECT id,name,category,region_label,address,latitude,longitude,normalized_name,match_class,match_score,category_rank,image_url FROM "
+            + "(SELECT m.*,(CASE WHEN m.base_class>=3 THEN m.base_class WHEN m.landmark THEN CASE WHEN m.base_class<=1 THEN 0 ELSE 1 END "
+            + "WHEN m.base_class=0 THEN 1 ELSE 2 END)*2"
+            + "+CASE WHEN m.image_url IS NULL THEN 1 ELSE 0 END AS match_class FROM imaged m) scored");
         if (cursor != null) {
             PlaceCursorCodec.Rank last = cursor.last();
             sql.append(" WHERE (match_class>? OR (match_class=? AND (match_score<CAST(? AS real) OR (match_score=CAST(? AS real) "
@@ -93,9 +110,15 @@ final class PlaceCatalogService {
 
     Place detail(UUID placeId) {
         List<Place> rows = jdbc.query("SELECT p.id,p.name,p.category," + REGION_DISPLAY + " AS region_label,p.address,p.road_address,p.description,p.latitude,p.longitude,"
-                + "(SELECT i.original_url FROM place_image i WHERE i.place_id=p.id) FROM place p WHERE id=? AND name IS NOT NULL AND normalized_name IS NOT NULL",
+                + imageUrl("p.id", false) + " FROM place p WHERE id=? AND name IS NOT NULL AND normalized_name IS NOT NULL",
             PlaceCatalogService::mapDetail, placeId);
         if (rows.isEmpty()) throw new PlaceCatalogException(404,"PLACE_NOT_FOUND","The place was not found");
+        return rows.get(0);
+    }
+
+    byte[] photo(UUID placeId) {
+        List<byte[]> rows = jdbc.query("SELECT jpeg FROM place_photo WHERE place_id=?", (rs, row) -> rs.getBytes(1), placeId);
+        if (rows.isEmpty()) throw new PlaceCatalogException(404, "PLACE_PHOTO_NOT_FOUND", "The place has no photo");
         return rows.get(0);
     }
 

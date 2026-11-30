@@ -12,17 +12,24 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/** Loads TourAPI (KorService2) attractions, culture, and leisure items as separate common Place rows plus one image each. */
+/**
+ * Loads TourAPI (KorService2) items as common Place rows plus one image each. Restaurants, lodging and shops are mostly the same
+ * businesses as SEMAS stores, so an item with the same name within {@link #MERGE_METERS} of a SEMAS store only lends that store its image.
+ */
 final class TourApiPlaceImporter {
     static final String SOURCE_TYPE = "TOURAPI_KOR";
     static final int BATCH_SIZE = 500;
-    static final Map<String, String> STOG_CATEGORY = Map.of("12", "ATTRACTION", "14", "CULTURE", "28", "ACTIVITY");
-    static final Map<String, String> CATEGORY_LABEL = Map.of("12", "관광지", "14", "문화시설", "28", "레포츠");
+    static final int MERGE_METERS = 150;
+    static final Map<String, String> STOG_CATEGORY = Map.of("12", "ATTRACTION", "14", "CULTURE", "28", "ACTIVITY", "15", "CULTURE",
+        "32", "STAY", "38", "SHOPPING", "39", "FOOD");
+    static final Map<String, String> CATEGORY_LABEL = Map.of("12", "관광지", "14", "문화시설", "28", "레포츠", "15", "축제·행사",
+        "32", "숙박", "38", "쇼핑", "39", "음식점");
+    static final java.util.Set<String> MERGE_TYPES = java.util.Set.of("32", "38", "39");
 
     record Item(String contentId, String contentTypeId, String title, String addr1, String addr2, String mapx, String mapy,
             String regionCode, String sigunguCode, String image, String thumbnail, String license) {}
-    record ImportReport(long rows, long skipped, long inserted, long updated, long images) {}
-    private record Region(String label, String normalizedLabel, String sigunguName) {}
+    record ImportReport(long rows, long skipped, long inserted, long updated, long images, long merged) {}
+    record Region(String label, String normalizedLabel, String sigunguName) {}
 
     ImportReport importItems(Connection connection, List<Item> items, String snapshot) throws SQLException {
         boolean originalAutoCommit = connection.getAutoCommit();
@@ -30,13 +37,26 @@ final class TourApiPlaceImporter {
         try {
             Map<String, Region> regions = knownRegions(connection);
             long before = count(connection);
-            long rows = 0, skipped = 0, images = 0;
+            long rows = 0, skipped = 0, images = 0, merged = 0;
             try (PreparedStatement place = connection.prepareStatement(UPSERT_PLACE); PreparedStatement image = connection.prepareStatement(UPSERT_IMAGE);
-                 PreparedStatement dropImage = connection.prepareStatement(DELETE_IMAGE)) {
+                 PreparedStatement dropImage = connection.prepareStatement(DELETE_IMAGE); PreparedStatement findStore = connection.prepareStatement(FIND_SEMAS_STORE);
+                 PreparedStatement storeImage = connection.prepareStatement(UPSERT_STORE_IMAGE); PreparedStatement dropMerged = connection.prepareStatement(DELETE_MERGED)) {
                 int pending = 0;
                 for (Item item : items) {
                     Mapped mapped = map(item, regions);
                     if (mapped == null) { skipped++; continue; }
+                    if (MERGE_TYPES.contains(mapped.contentTypeId)) {
+                        UUID store = matchingStore(findStore, mapped);
+                        if (store != null) {
+                            if (mapped.image != null) {
+                                storeImage.setObject(1, store); storeImage.setString(2, mapped.image); storeImage.setString(3, mapped.thumbnail);
+                                storeImage.setString(4, SOURCE_TYPE); storeImage.setString(5, mapped.license); storeImage.addBatch(); images++;
+                            }
+                            dropMerged.setString(1, mapped.sourceKey); dropMerged.addBatch();
+                            merged++;
+                            continue;
+                        }
+                    }
                     bindPlace(place, mapped, snapshot); place.addBatch();
                     if (mapped.image != null) {
                         image.setString(1, mapped.image); image.setString(2, mapped.thumbnail); image.setString(3, SOURCE_TYPE);
@@ -49,10 +69,11 @@ final class TourApiPlaceImporter {
                     if (++pending == BATCH_SIZE) { place.executeBatch(); image.executeBatch(); dropImage.executeBatch(); pending = 0; }
                 }
                 if (pending > 0) { place.executeBatch(); image.executeBatch(); dropImage.executeBatch(); }
+                storeImage.executeBatch(); dropMerged.executeBatch();
             }
             long inserted = count(connection) - before;
             connection.commit();
-            return new ImportReport(rows, skipped, inserted, rows - inserted, images);
+            return new ImportReport(rows, skipped, inserted, rows - inserted, images, merged);
         } catch (SQLException exception) {
             connection.rollback(); throw exception;
         } finally {
@@ -73,6 +94,26 @@ final class TourApiPlaceImporter {
         + "SELECT id,?,?,?,?,now() FROM place WHERE source_type=? AND source_key=? "
         + "ON CONFLICT (place_id) DO UPDATE SET original_url=EXCLUDED.original_url,thumbnail_url=EXCLUDED.thumbnail_url,"
         + "source=EXCLUDED.source,license_code=EXCLUDED.license_code,checked_at=EXCLUDED.checked_at";
+    private static final String FIND_SEMAS_STORE = "SELECT id FROM place WHERE source_type='" + SemasPlaceImporter.SOURCE_TYPE + "' AND normalized_name=? "
+        + "AND location IS NOT NULL AND public.ST_DWithin(location,public.ST_SetSRID(public.ST_MakePoint(?,?),4326)::public.geography," + MERGE_METERS + ") LIMIT 2";
+    /** Never replaces an image from another source (for example a user's photo). */
+    private static final String UPSERT_STORE_IMAGE = "INSERT INTO place_image(place_id,original_url,thumbnail_url,source,license_code,checked_at) VALUES (?,?,?,?,?,now()) "
+        + "ON CONFLICT (place_id) DO UPDATE SET original_url=EXCLUDED.original_url,thumbnail_url=EXCLUDED.thumbnail_url,license_code=EXCLUDED.license_code,"
+        + "checked_at=EXCLUDED.checked_at WHERE place_image.source=EXCLUDED.source";
+
+    /** The one SEMAS store with the same name nearby; two or more is ambiguous and keeps the TourAPI row separate. */
+    private static UUID matchingStore(PreparedStatement find, Mapped mapped) throws SQLException {
+        find.setString(1, mapped.normalizedName); find.setDouble(2, mapped.longitude.doubleValue()); find.setDouble(3, mapped.latitude.doubleValue());
+        try (ResultSet result = find.executeQuery()) {
+            if (!result.next()) return null;
+            UUID id = result.getObject(1, UUID.class);
+            return result.next() ? null : id;
+        }
+    }
+
+    /** A row kept by an earlier load before its store matched; rows a trip or post already points at stay. */
+    private static final String DELETE_MERGED = "DELETE FROM place p WHERE p.source_type='" + SOURCE_TYPE + "' AND p.source_key=? "
+        + "AND NOT EXISTS (SELECT 1 FROM trip_item t WHERE t.place_id=p.id) AND NOT EXISTS (SELECT 1 FROM post o WHERE o.place_id=p.id)";
     private static final String DELETE_IMAGE = "DELETE FROM place_image WHERE place_id IN (SELECT id FROM place WHERE source_type=? AND source_key=?)";
 
     /** Province and district names keyed by the 5-digit 법정동 시군구 code already loaded from SEMAS, so both sources filter alike. */
@@ -99,7 +140,8 @@ final class TourApiPlaceImporter {
         Region region = sigunguCode == null ? null : regions.get(sigunguCode);
         if (region == null) region = parseRegion(addr1);
         String category = CATEGORY_LABEL.get(item.contentTypeId());
-        return new Mapped(UUID.randomUUID(), contentId, name, SemasPlaceImporter.searchKey(withoutAnnotations(name)), category, SemasPlaceImporter.searchKey(category),
+        String searchName = withoutRegionPrefix(withoutAnnotations(name), region);
+        return new Mapped(UUID.randomUUID(), contentId, name, SemasPlaceImporter.searchKey(searchName), category, SemasPlaceImporter.searchKey(category),
             region.label(), region.normalizedLabel(), address, latitude, longitude, item.contentTypeId(), stogCategory, regionCode, sigunguCode,
             region.sigunguName(), https(item.image()), https(item.thumbnail()), text(item.license(), 20));
     }
@@ -115,6 +157,22 @@ final class TourApiPlaceImporter {
     private static String withoutAnnotations(String title) {
         String stripped = title.replaceAll("\\[[^\\]]*]", " ").strip();
         return stripped.isEmpty() ? title : stripped;
+    }
+    /** "경주 불국사" and "전북 전주 한옥마을" are searched as 불국사 and 한옥마을: leading words that abbreviate the place's own province or district are dropped. */
+    private static final Map<String, String> PROVINCE_SHORT = Map.of("경북", "경상북도", "경남", "경상남도", "충북", "충청북도", "충남", "충청남도");
+    static String withoutRegionPrefix(String title, Region region) {
+        String[] words = title.split("\\s+");
+        int start = 0;
+        while (start < words.length - 1 && start < 2 && abbreviates(words[start], region)) start++;
+        return start == 0 ? title : String.join(" ", java.util.Arrays.copyOfRange(words, start, words.length));
+    }
+    private static boolean abbreviates(String word, Region region) {
+        if (word.codePointCount(0, word.length()) < 2) return false;
+        String province = PROVINCE_SHORT.getOrDefault(word, word);
+        if (region.label() != null && region.label().startsWith(province)) return true;
+        if (region.sigunguName() == null) return false;
+        for (String part : region.sigunguName().split(" ")) if (part.startsWith(word)) return true;
+        return false;
     }
     private static boolean district(String token) { return token.endsWith("시") || token.endsWith("군") || token.endsWith("구"); }
 

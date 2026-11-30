@@ -26,11 +26,15 @@ import java.util.List;
 /** A user's profile (mine when no user id is given): avatar, name, bio, counts and a three-column grid of their posts. */
 public final class AccountFragment extends Fragment {
     private static final int COLUMNS = 3;
+    private static final float INACTIVE_TAB = 0.4f;
     private static final String USER = "user";
+    private static final String PRIVATE_TAB = "private_tab";
     private FragmentAccountBinding binding;
     private SocialViewModel social;
     @Nullable private BottomSheetDialog moreSheet;
     @Nullable private String gridFeed;
+    private long gridPostCount = -1;
+    private boolean privateTab;
 
     static AccountFragment forUser(String userId) {
         AccountFragment fragment = new AccountFragment();
@@ -55,32 +59,52 @@ public final class AccountFragment extends Fragment {
     @Override public void onViewCreated(@NonNull View view, @Nullable Bundle state) {
         super.onViewCreated(view, state);
         social = new ViewModelProvider(requireActivity()).get(SocialViewModel.class);
-        GridLayoutManager layout = new GridLayoutManager(requireContext(), COLUMNS);
-        layout.setSpanSizeLookup(new GridLayoutManager.SpanSizeLookup() {
-            @Override public int getSpanSize(int position) { return position == 0 ? COLUMNS : 1; }
-        });
-        binding.accountContent.setLayoutManager(layout);
+        privateTab = state != null && state.getBoolean(PRIVATE_TAB);
         ProfileAdapter adapter = new ProfileAdapter(social.api(), post -> {
-            if (gridFeed != null) ((MainFragment) requireParentFragment()).openPostList(gridFeed, post.postId());
+            String feed = shownFeed();
+            if (feed != null) ((MainFragment) requireParentFragment()).openPostList(feed, post.postId());
         }, shown -> {
             if (shown.isBlocked()) setBlocked(shown, false);
             else social.setFollowing(shown.userId(), !shown.isFollowing());
+        }, value -> privateTab = value);
+        adapter.select(privateTab);
+        GridLayoutManager layout = new GridLayoutManager(requireContext(), COLUMNS);
+        layout.setSpanSizeLookup(new GridLayoutManager.SpanSizeLookup() {
+            @Override public int getSpanSize(int position) { return adapter.getItemViewType(position) == ProfileAdapter.PHOTO ? 1 : COLUMNS; }
         });
+        binding.accountContent.setLayoutManager(layout);
         binding.accountContent.setAdapter(adapter);
         binding.accountContent.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override public void onScrolled(@NonNull RecyclerView list, int dx, int dy) {
-                if (dy > 0 && gridFeed != null && layout.findLastVisibleItemPosition() >= adapter.getItemCount() - COLUMNS) social.loadFeed(gridFeed, true);
+                String feed = shownFeed();
+                if (dy > 0 && feed != null && layout.findLastVisibleItemPosition() >= adapter.getItemCount() - COLUMNS) social.loadFeed(feed, true);
             }
         });
         social.profile(profileKey()).observe(getViewLifecycleOwner(), profileState -> {
             adapter.setProfile(profileState.profile());
-            if (profileState.profile() != null && gridFeed == null) {
-                gridFeed = SocialViewModel.userFeed(profileState.profile().userId());
-                social.feed(gridFeed).observe(getViewLifecycleOwner(), feed -> adapter.setPosts(feed.posts()));
+            Social.Profile shown = profileState.profile();
+            if (shown == null) return;
+            if (gridFeed == null) {
+                gridFeed = SocialViewModel.userFeed(shown.userId());
+                social.feed(gridFeed).observe(getViewLifecycleOwner(), feed -> adapter.setFeed(false, feed));
+                if (shown.isMe()) {
+                    social.feed(SocialViewModel.MY_PRIVATE).observe(getViewLifecycleOwner(), feed -> adapter.setFeed(true, feed));
+                    social.loadFeed(SocialViewModel.MY_PRIVATE, false);
+                }
+            }
+            if (shown.postCount() != gridPostCount) {
+                gridPostCount = shown.postCount();
                 social.loadFeed(gridFeed, false);
             }
         });
         social.reloadProfile(profileKey());
+    }
+
+    @Nullable private String shownFeed() { return privateTab ? SocialViewModel.MY_PRIVATE : gridFeed; }
+
+    @Override public void onSaveInstanceState(@NonNull Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putBoolean(PRIVATE_TAB, privateTab);
     }
 
     void showMoreSheet() {
@@ -100,6 +124,10 @@ public final class AccountFragment extends Fragment {
             dialog.dismiss();
             ((MainFragment) requireParentFragment()).openProfileEdit();
         });
+        sheet.sheetLiked.setOnClickListener(ignored -> {
+            dialog.dismiss();
+            ((MainFragment) requireParentFragment()).openPostList(SocialViewModel.LIKED, null);
+        });
         sheet.sheetLogout.setOnClickListener(ignored -> {
             dialog.dismiss();
             ((MainFragment) requireParentFragment()).logout();
@@ -111,6 +139,8 @@ public final class AccountFragment extends Fragment {
     @Override public void onDestroyView() {
         if (moreSheet != null) moreSheet.dismiss();
         moreSheet = null;
+        gridFeed = null;
+        gridPostCount = -1;
         binding.accountContent.setAdapter(null);
         binding = null;
         super.onDestroyView();
@@ -129,26 +159,44 @@ public final class AccountFragment extends Fragment {
     /** Follow or unfollow; on a blocked profile the same button lifts the block. */
     private interface FollowTap { void tap(Social.Profile shown); }
 
+    private interface TabTap { void select(boolean privateTab); }
+
     private static final class ProfileAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         private static final int HEADER = 0;
-        private static final int PHOTO = 1;
+        static final int PHOTO = 1;
+        private static final int EMPTY = 2;
         private final AuthApiClient api;
         private final GridTap tap;
         private final FollowTap follow;
+        private final TabTap tabTap;
         @Nullable private Social.Profile profile;
-        private List<Social.Post> posts = List.of();
+        @Nullable private SocialViewModel.FeedState publicFeed;
+        @Nullable private SocialViewModel.FeedState privateFeed;
+        private boolean privateTab;
 
-        ProfileAdapter(AuthApiClient api, GridTap tap, FollowTap follow) { this.api = api; this.tap = tap; this.follow = follow; }
+        ProfileAdapter(AuthApiClient api, GridTap tap, FollowTap follow, TabTap tabTap) { this.api = api; this.tap = tap; this.follow = follow; this.tabTap = tabTap; }
 
-        void setProfile(@Nullable Social.Profile value) { profile = value; notifyItemChanged(0); }
-        void setPosts(List<Social.Post> value) { posts = value; notifyDataSetChanged(); }
+        void setProfile(@Nullable Social.Profile value) {
+            profile = value;
+            if (privateTab && value != null && !value.isMe()) select(false);
+            else notifyItemChanged(0);
+        }
+        void setFeed(boolean isPrivate, SocialViewModel.FeedState feed) {
+            if (isPrivate) privateFeed = feed; else publicFeed = feed;
+            notifyDataSetChanged();
+        }
+        void select(boolean value) { privateTab = value; tabTap.select(value); notifyDataSetChanged(); }
 
-        @Override public int getItemViewType(int position) { return position == 0 ? HEADER : PHOTO; }
-        @Override public int getItemCount() { return posts.size() + 1; }
+        @Nullable private SocialViewModel.FeedState shown() { return privateTab ? privateFeed : publicFeed; }
+        private List<Social.Post> posts() { SocialViewModel.FeedState feed = shown(); return feed == null ? List.of() : feed.posts(); }
+        private boolean empty() { SocialViewModel.FeedState feed = shown(); return feed != null && feed.kind() == SocialViewModel.Kind.CONTENT && feed.posts().isEmpty(); }
+
+        @Override public int getItemViewType(int position) { return position == 0 ? HEADER : empty() ? EMPTY : PHOTO; }
+        @Override public int getItemCount() { return 1 + (empty() ? 1 : posts().size()); }
 
         @NonNull @Override public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int type) {
             LayoutInflater inflater = LayoutInflater.from(parent.getContext());
-            View view = inflater.inflate(type == HEADER ? R.layout.item_profile_header : R.layout.item_profile_photo, parent, false);
+            View view = inflater.inflate(type == HEADER ? R.layout.item_profile_header : type == EMPTY ? R.layout.item_profile_empty : R.layout.item_profile_photo, parent, false);
             if (type == PHOTO) view.getLayoutParams().height = parent.getMeasuredWidth() / COLUMNS;
             return new RecyclerView.ViewHolder(view) { };
         }
@@ -181,9 +229,17 @@ public final class AccountFragment extends Fragment {
                 boolean photo = shown != null && shown.hasProfileImage();
                 avatar.setVisibility(photo ? View.VISIBLE : View.GONE);
                 if (photo) PostAdapter.bindAvatar(api, avatar, new Social.User(shown.userId(), shown.displayName(), true));
+                view.findViewById(R.id.profile_tab_private).setVisibility(shown != null && shown.isMe() ? View.VISIBLE : View.GONE);
+                view.findViewById(R.id.profile_tab_public_line).setVisibility(privateTab ? View.INVISIBLE : View.VISIBLE);
+                view.findViewById(R.id.profile_tab_private_line).setVisibility(privateTab ? View.VISIBLE : View.INVISIBLE);
+                view.findViewById(R.id.profile_tab_public_icon).setAlpha(privateTab ? INACTIVE_TAB : 1f);
+                view.findViewById(R.id.profile_tab_private_icon).setAlpha(privateTab ? 1f : INACTIVE_TAB);
+                view.findViewById(R.id.profile_tab_public).setOnClickListener(ignored -> { if (privateTab) select(false); });
+                view.findViewById(R.id.profile_tab_private).setOnClickListener(ignored -> { if (!privateTab) select(true); });
                 return;
             }
-            Social.Post post = posts.get(position - 1);
+            if (getItemViewType(position) == EMPTY) return;
+            Social.Post post = posts().get(position - 1);
             ImageView photo = (ImageView) view;
             photo.setTag(R.id.avatar_user, post.postId());
             photo.setImageDrawable(null);

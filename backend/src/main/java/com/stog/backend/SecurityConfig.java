@@ -1,5 +1,6 @@
 package com.stog.backend;
 
+import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.MediaType;
@@ -18,6 +19,7 @@ public class SecurityConfig {
         http
             .csrf(csrf -> csrf.disable())
             .authorizeHttpRequests(auth -> auth
+                .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
                 .requestMatchers("/api/auth/signup", "/api/auth/login", "/api/auth/kakao/exchange",
                     "/api/auth/refresh", "/api/auth/logout").permitAll()
                 .anyRequest().authenticated())

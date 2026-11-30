@@ -40,7 +40,7 @@ final class PostController {
         UUID author = ProfileController.principal(authentication);
         PostService.Draft draft = new PostService.Draft(TripProductController.canonicalUuid(request.requestId()), request.kind(), request.caption(),
             request.placeId() == null ? null : TripProductController.canonicalUuid(request.placeId()),
-            request.recordIds() == null ? null : request.recordIds().stream().map(TripProductController::canonicalUuid).toList());
+            request.recordIds() == null ? null : request.recordIds().stream().map(TripProductController::canonicalUuid).toList(), request.visibility());
         List<SocialImageStorage.Image> uploads = images == null ? List.of() : images.stream().map(ProfileController::image).toList();
         PostService.Created created = posts.create(author, draft, uploads);
         return ResponseEntity.status(created.created() ? 201 : 200).header("Cache-Control", "private, no-store").body(post(created.post()));
@@ -55,6 +55,12 @@ final class PostController {
     ResponseEntity<PageResponse> byUser(@PathVariable String userId, @RequestParam(required = false) String cursor, @RequestParam(required = false) Integer limit,
             Authentication authentication) {
         return json(page(posts.byAuthor(ProfileController.principal(authentication), TripProductController.canonicalUuid(userId), cursor, limit(limit))));
+    }
+
+    @GetMapping("/api/me/private-posts")
+    ResponseEntity<PageResponse> privatePosts(@RequestParam(required = false) String cursor, @RequestParam(required = false) Integer limit,
+            Authentication authentication) {
+        return json(page(posts.privatePosts(ProfileController.principal(authentication), cursor, limit(limit))));
     }
 
     @GetMapping("/api/me/liked-posts")
@@ -147,7 +153,7 @@ final class PostController {
     }
 
     record PostRequest(@JsonProperty("request_id") @NotNull String requestId, @NotNull String kind, String caption, @JsonProperty("place_id") String placeId,
-        @JsonProperty("record_ids") List<String> recordIds) {}
+        @JsonProperty("record_ids") List<String> recordIds, String visibility) {}
     record PostResponse(@JsonProperty("post_id") UUID postId, ProfileController.UserRefResponse author, String kind, String caption,
         @JsonProperty("created_at") Instant createdAt, PlaceResponse place, List<PhotoResponse> photos, @JsonProperty("like_count") long likeCount,
         @JsonProperty("comment_count") long commentCount, @JsonProperty("liked_by_me") boolean likedByMe, boolean edited) {}

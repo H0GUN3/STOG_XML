@@ -22,13 +22,6 @@
             android:layout_gravity="end|center_vertical"
             android:orientation="horizontal">
             <ImageButton
-                android:id="@+id/discover_liked"
-                android:layout_width="@dimen/control_min_height"
-                android:layout_height="@dimen/control_min_height"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/liked_posts_title"
-                android:src="@drawable/ic_favorite_border_24" />
-            <ImageButton
                 android:id="@+id/discover_compose"
                 android:layout_width="@dimen/control_min_height"
                 android:layout_height="@dimen/control_min_height"

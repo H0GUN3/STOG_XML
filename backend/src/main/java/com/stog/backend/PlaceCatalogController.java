@@ -47,6 +47,13 @@ final class PlaceCatalogController {
             place.roadAddress(),place.description(),place.latitude(),place.longitude(),place.imageUrl()));
     }
 
+    /** LINK-IMPORT-003: the Instagram thumbnail kept for a user-added place. */
+    @GetMapping("/{placeId}/photo")
+    ResponseEntity<byte[]> photo(@PathVariable String placeId,Authentication authentication,HttpServletRequest request) {
+        principal(authentication); requireQueries(request,Set.of());
+        return ProfileController.jpeg(service.photo(TripProductController.canonicalUuid(placeId)));
+    }
+
     static String searchKey(String raw,int minimum,int maximum) {
         String value=displayText(raw,minimum,maximum).toLowerCase(Locale.ROOT);
         StringBuilder collapsed=new StringBuilder(value.length()); boolean whitespace=false;

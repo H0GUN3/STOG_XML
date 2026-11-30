@@ -37,11 +37,14 @@ public final class SocialViewModel extends AndroidViewModel {
     public record ProfileState(Kind kind, @Nullable Social.Profile profile) {}
     public record CommentsState(String postId, Kind kind, List<Social.Comment> comments) {}
     public record NoticesState(Kind kind, List<Social.Notice> notices) {}
-    public record DraftImage(File file, Bitmap preview) {}
+    /** {@code source} is the device picture it came from, so the in-app gallery can show and undo the selection. */
+    public record DraftImage(File file, Bitmap preview, Uri source) {}
+    public record GalleryState(Kind kind, List<Uri> images) {}
     /** My public records of one trip that a trip post can show; private ones are only counted. */
     public record TripRecordsState(String tripId, Kind kind, List<String> recordIds, int privateCount) {}
 
-    public static final String FEED = "feed", LIKED = "liked", ME = "me";
+    public static final int MAX_GALLERY_IMAGES = 600;
+    public static final String FEED = "feed", LIKED = "liked", ME = "me", MY_PRIVATE = "private";
     public static final int MAX_POST_IMAGES = 10;
     private static final int PAGE = 20;
     /** The largest page the server accepts (`limit` 1 to 30). */
@@ -58,6 +61,8 @@ public final class SocialViewModel extends AndroidViewModel {
     private final MutableLiveData<SaveKind> postSave = new MutableLiveData<>(SaveKind.IDLE);
     private final MutableLiveData<SaveKind> profileSave = new MutableLiveData<>(SaveKind.IDLE);
     private final MutableLiveData<List<DraftImage>> draft = new MutableLiveData<>(List.of());
+    private final MutableLiveData<GalleryState> gallery = new MutableLiveData<>(new GalleryState(Kind.LOADING, List.of()));
+    private final java.util.Set<Uri> addingImages = new java.util.HashSet<>();
     private final MutableLiveData<TripRecordsState> tripRecords = new MutableLiveData<>(null);
     private final MutableLiveData<List<String>> pickedRecords = new MutableLiveData<>(List.of());
     private String postRequestId;
@@ -84,7 +89,8 @@ public final class SocialViewModel extends AndroidViewModel {
         FeedState current = data.getValue();
         if (more && (current == null || current.nextCursor() == null)) return;
         if (key.startsWith("post:")) { loadSinglePost(data, key.substring("post:".length())); return; }
-        String base = FEED.equals(key) ? "/api/posts" : LIKED.equals(key) ? "/api/me/liked-posts" : "/api/users/" + key.substring("user:".length()) + "/posts";
+        String base = FEED.equals(key) ? "/api/posts" : LIKED.equals(key) ? "/api/me/liked-posts" : MY_PRIVATE.equals(key) ? "/api/me/private-posts"
+            : "/api/users/" + key.substring("user:".length()) + "/posts";
         String path = base + "?limit=" + PAGE + (more ? "&cursor=" + Uri.encode(current.nextCursor()) : "");
         if (!more) data.setValue(new FeedState(Kind.LOADING, current == null ? List.of() : current.posts(), null));
         api.json("GET", path, null, result -> {
@@ -327,11 +333,45 @@ public final class SocialViewModel extends AndroidViewModel {
                 try {
                     File file = ImageInput.jpegForUpload(getApplication().getContentResolver(), image, directory);
                     Bitmap preview = AuthApiClient.decodeBounded(java.nio.file.Files.readAllBytes(file.toPath()), 512);
-                    if (preview != null) added.add(new DraftImage(file, preview)); else file.delete();
+                    if (preview != null) added.add(new DraftImage(file, preview, image)); else file.delete();
                 } catch (IOException skipped) { /* An unreadable selection is left out of the draft; the others still attach. */ }
             }
-            main.post(() -> { List<DraftImage> next = new ArrayList<>(draft.getValue()); next.addAll(added); draft.setValue(next); });
+            main.post(() -> {
+                addingImages.removeAll(images);
+                List<DraftImage> next = new ArrayList<>(draft.getValue());
+                for (DraftImage image : added) if (next.size() < MAX_POST_IMAGES) next.add(image); else image.file().delete();
+                draft.setValue(next);
+            });
         });
+    }
+
+    public LiveData<GalleryState> gallery() { return gallery; }
+
+    /** Newest device pictures first; the caller has already been granted read access. */
+    public void loadGallery() {
+        gallery.setValue(new GalleryState(Kind.LOADING, List.of()));
+        imageWork.execute(() -> {
+            List<Uri> images = new ArrayList<>();
+            Uri collection = android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
+            try (android.database.Cursor cursor = getApplication().getContentResolver().query(collection,
+                    new String[] {android.provider.MediaStore.Images.Media._ID}, null, null,
+                    android.provider.MediaStore.Images.Media.DATE_ADDED + " DESC")) {
+                while (cursor != null && cursor.moveToNext() && images.size() < MAX_GALLERY_IMAGES)
+                    images.add(android.content.ContentUris.withAppendedId(collection, cursor.getLong(0)));
+                main.post(() -> gallery.setValue(new GalleryState(Kind.CONTENT, images)));
+            } catch (SecurityException denied) {
+                main.post(() -> gallery.setValue(new GalleryState(Kind.ERROR, List.of())));
+            }
+        });
+    }
+
+    /** Selecting a device picture adds it to the draft; selecting it again removes it. */
+    public void toggleGalleryImage(Uri image) {
+        List<DraftImage> current = draft.getValue();
+        for (int index = 0; index < current.size(); index++) if (image.equals(current.get(index).source())) { removeDraftImage(index); return; }
+        if (addingImages.contains(image) || current.size() + addingImages.size() >= MAX_POST_IMAGES) return;
+        addingImages.add(image);
+        addDraftImages(List.of(image));
     }
 
     public void removeDraftImage(int index) {
@@ -380,24 +420,25 @@ public final class SocialViewModel extends AndroidViewModel {
         pickedRecords.setValue(next);
     }
 
-    public void submitPost(String caption) {
+    public void submitPost(String caption, boolean onlyMe) {
         List<DraftImage> images = draft.getValue();
         if (images.isEmpty() || postSave.getValue() == SaveKind.SAVING) return;
         List<File> files = new ArrayList<>();
         for (DraftImage image : images) files.add(image.file());
-        sendPost("GENERAL", caption, null, files);
+        sendPost("GENERAL", caption, null, files, onlyMe);
     }
 
-    public void submitTripPost(String caption) {
+    public void submitTripPost(String caption, boolean onlyMe) {
         List<String> records = pickedRecords.getValue();
         if (records.isEmpty() || postSave.getValue() == SaveKind.SAVING) return;
-        sendPost("TRIP", caption, records, List.of());
+        sendPost("TRIP", caption, records, List.of(), onlyMe);
     }
 
-    private void sendPost(String kind, String caption, @Nullable List<String> recordIds, List<File> files) {
+    private void sendPost(String kind, String caption, @Nullable List<String> recordIds, List<File> files, boolean onlyMe) {
         JSONObject post;
         try {
-            post = new JSONObject().put("request_id", postRequestId).put("kind", kind).put("caption", caption.strip());
+            post = new JSONObject().put("request_id", postRequestId).put("kind", kind).put("caption", caption.strip())
+                .put("visibility", onlyMe ? "PRIVATE" : "PUBLIC");
             if (recordIds != null) post.put("record_ids", new JSONArray(recordIds));
         } catch (JSONException invalid) { postSave.setValue(SaveKind.FAILED); return; }
         postSave.setValue(SaveKind.SAVING);
@@ -408,6 +449,7 @@ public final class SocialViewModel extends AndroidViewModel {
             postRequestId = null;
             postSave.setValue(SaveKind.SAVED);
             loadFeed(FEED, false);
+            loadFeed(MY_PRIVATE, false);
             reloadProfile(ME);
         });
     }

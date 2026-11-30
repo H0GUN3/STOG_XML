@@ -1,62 +1,233 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:fillViewport="true">
+    android:background="?attr/colorSurface">
     <LinearLayout
+        android:id="@+id/compose_pick_page"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="match_parent"
         android:orientation="vertical"
-        android:paddingHorizontal="@dimen/screen_padding_horizontal"
-        android:paddingVertical="@dimen/space_large">
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/compose_images"
-            android:layout_width="match_parent"
-            android:layout_height="@dimen/draft_image_size" />
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/compose_pick"
-            style="@style/Widget.Material3.Button.OutlinedButton"
+        android:visibility="gone">
+        <FrameLayout
+            android:id="@+id/compose_hero"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_small"
-            android:minHeight="@dimen/control_min_height"
-            android:text="@string/post_pick_images"
-            app:icon="@drawable/ic_add_24" />
-        <com.google.android.material.textfield.TextInputLayout
+            android:background="?attr/colorSurfaceContainer">
+            <ImageView
+                android:id="@+id/compose_hero_image"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:importantForAccessibility="no"
+                android:scaleType="centerCrop" />
+            <com.google.android.material.textview.MaterialTextView
+                android:id="@+id/compose_hero_hint"
+                style="@style/TextAppearance.Material3.TitleSmall"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:text="@string/post_pick_hint"
+                android:textColor="?attr/colorOnSurfaceVariant" />
+            <com.google.android.material.textview.MaterialTextView
+                android:id="@+id/compose_count"
+                style="@style/TextAppearance.Material3.LabelMedium"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="top|end"
+                android:layout_margin="@dimen/space_medium"
+                android:background="@drawable/bg_photo_index"
+                android:paddingHorizontal="@dimen/space_small"
+                android:paddingVertical="@dimen/space_extra_small"
+                android:textColor="@color/map_marker_stroke"
+                android:visibility="gone" />
+        </FrameLayout>
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_medium"
-            android:hint="@string/post_caption_label"
-            app:counterEnabled="true"
-            app:counterMaxLength="2000">
-            <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/compose_caption"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="@dimen/screen_padding_horizontal"
+            android:paddingEnd="@dimen/space_small">
+            <com.google.android.material.textview.MaterialTextView
+                style="@style/TextAppearance.Material3.TitleSmall"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/post_gallery_recent"
+                android:textColor="?attr/colorOnSurface" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/compose_allow_more"
+                style="@style/Widget.STOG.Button.Text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="@dimen/control_min_height"
+                android:text="@string/post_gallery_allow_more"
+                android:visibility="gone" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/compose_next"
+                style="@style/Widget.STOG.Button.Text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="@dimen/control_min_height"
+                android:text="@string/post_next" />
+        </LinearLayout>
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1">
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/compose_gallery"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:clipToPadding="false"
+                android:paddingBottom="@dimen/page_scroll_end_clearance" />
+            <LinearLayout
+                android:id="@+id/compose_gallery_blocked"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:inputType="textMultiLine|textCapSentences"
-                android:maxLength="2000"
-                android:minLines="3" />
-        </com.google.android.material.textfield.TextInputLayout>
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/compose_submit"
+                android:layout_gravity="center"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:padding="@dimen/screen_padding_horizontal"
+                android:visibility="gone">
+                <com.google.android.material.textview.MaterialTextView
+                    android:id="@+id/compose_gallery_message"
+                    style="@style/TextAppearance.Material3.BodyMedium"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/compose_pick"
+                    style="@style/Widget.STOG.Button.Outlined"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_medium"
+                    android:minHeight="@dimen/control_min_height"
+                    android:text="@string/post_pick_images" />
+            </LinearLayout>
+        </FrameLayout>
+    </LinearLayout>
+    <LinearLayout
+        android:id="@+id/compose_write_page"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:paddingBottom="@dimen/page_scroll_end_clearance">
+        <ScrollView
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_medium"
-            android:minHeight="@dimen/control_min_height"
-            android:text="@string/post_submit" />
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:fillViewport="true">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content">
+                    <androidx.recyclerview.widget.RecyclerView
+                        android:id="@+id/compose_images"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:clipToPadding="false"
+                        android:paddingHorizontal="@dimen/screen_padding_horizontal"
+                        android:paddingTop="@dimen/space_medium" />
+                    <com.google.android.material.textview.MaterialTextView
+                        android:id="@+id/compose_page_index"
+                        style="@style/TextAppearance.Material3.LabelMedium"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="bottom|end"
+                        android:layout_margin="@dimen/space_medium"
+                        android:background="@drawable/bg_photo_index"
+                        android:paddingHorizontal="@dimen/space_small"
+                        android:paddingVertical="@dimen/space_extra_small"
+                        android:textColor="@color/map_marker_stroke"
+                        android:visibility="gone" />
+                </FrameLayout>
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/compose_retry"
+                    style="@style/Widget.STOG.Button.Text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/space_small"
+                    android:minHeight="@dimen/control_min_height"
+                    android:text="@string/trips_retry"
+                    android:visibility="gone" />
+                <com.google.android.material.textfield.TextInputLayout
+                    style="@style/Widget.Material3.TextInputLayout.FilledBox"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="@dimen/screen_padding_horizontal"
+                    android:layout_marginTop="@dimen/space_medium"
+                    android:hint="@string/post_caption_label"
+                    app:boxBackgroundColor="?attr/colorSurface"
+                    app:counterEnabled="true"
+                    app:counterMaxLength="2000">
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/compose_caption"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="textMultiLine|textCapSentences"
+                        android:maxLength="2000"
+                        android:minLines="2" />
+                </com.google.android.material.textfield.TextInputLayout>
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_small"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="@dimen/screen_padding_horizontal">
+                    <ImageView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_lock_24" />
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/compose_private"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="@dimen/asocial_space_16"
+                        android:layout_weight="1"
+                        android:minHeight="@dimen/control_min_height"
+                        android:text="@string/post_private_label" />
+                </LinearLayout>
+                <com.google.android.material.textview.MaterialTextView
+                    style="@style/TextAppearance.Material3.BodySmall"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:paddingStart="@dimen/compose_setting_text_inset"
+                    android:paddingEnd="@dimen/screen_padding_horizontal"
+                    android:text="@string/post_private_hint"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
+                <com.google.android.material.textview.MaterialTextView
+                    android:id="@+id/compose_status"
+                    style="@style/TextAppearance.Material3.BodyMedium"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_medium"
+                    android:paddingHorizontal="@dimen/screen_padding_horizontal"
+                    android:paddingBottom="@dimen/space_medium"
+                    android:accessibilityLiveRegion="polite"
+                    android:visibility="gone" />
+            </LinearLayout>
+        </ScrollView>
+        <View style="@style/asocial_separator" />
         <com.google.android.material.progressindicator.LinearProgressIndicator
             android:id="@+id/compose_progress"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_small"
             android:indeterminate="true"
             android:visibility="gone" />
-        <com.google.android.material.textview.MaterialTextView
-            android:id="@+id/compose_status"
-            style="@style/TextAppearance.Material3.BodyMedium"
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/compose_submit"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_small"
-            android:accessibilityLiveRegion="polite" />
+            android:layout_marginHorizontal="@dimen/screen_padding_horizontal"
+            android:layout_marginVertical="@dimen/space_small"
+            android:minHeight="@dimen/control_min_height"
+            android:text="@string/post_submit" />
     </LinearLayout>
-</ScrollView>
+</FrameLayout>

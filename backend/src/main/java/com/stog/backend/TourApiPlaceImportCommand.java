@@ -22,7 +22,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 public final class TourApiPlaceImportCommand {
     private static final String ENDPOINT = "https://apis.data.go.kr/B551011/KorService2/areaBasedList2";
-    private static final List<String> CONTENT_TYPES = List.of("12", "14", "28");
+    private static final List<String> CONTENT_TYPES = List.of("12", "14", "28", "15", "32", "38", "39");
     private static final int PAGE_SIZE = 1000;
     private static final int MAX_PAGES_PER_TYPE = 40;
     private static final int MAX_BODY_CHARS = 8 * 1024 * 1024;
@@ -57,7 +57,7 @@ public final class TourApiPlaceImportCommand {
         }
         System.out.println("{\"result\":\"PASS\",\"source\":\"" + TourApiPlaceImporter.SOURCE_TYPE + "\",\"snapshot\":\"" + snapshot + "\",\"api_calls\":" + calls
             + ",\"fetched\":" + items.size() + ",\"rows\":" + report.rows() + ",\"skipped\":" + report.skipped() + ",\"inserted\":" + report.inserted()
-            + ",\"updated\":" + report.updated() + ",\"images\":" + report.images() + "}");
+            + ",\"updated\":" + report.updated() + ",\"images\":" + report.images() + ",\"merged_into_semas\":" + report.merged() + "}");
     }
 
     private static JsonNode fetch(HttpClient http, ObjectMapper json, String serviceKey, String contentType, int page) throws Exception {

@@ -36,21 +36,33 @@ final class PlaceImportService {
     private static final String USER_AGENT = "STOG/1.0 (place link import)";
     private static final Pattern OG_DESCRIPTION = Pattern.compile("<meta property=\"og:description\" content=\"([^\"]*)\"");
     private static final Pattern OG_URL = Pattern.compile("<meta property=\"og:url\" content=\"([^\"]*)\"");
+    private static final Pattern OG_IMAGE = Pattern.compile("<meta property=\"og:image\" content=\"([^\"]*)\"");
+    private static final int MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+    private static final int THUMBNAIL_EDGE = 480;
+    private static final int MAX_THUMBNAIL_BYTES = 128 * 1024;
+    static final String USER_IMPORT_SOURCE = "USER_IMPORT";
 
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transaction;
+    private final NotificationService notifications;
+    private final CaptionPlaceExtractor extractor;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).followRedirects(HttpClient.Redirect.NEVER).build();
     private final ExecutorService worker = Executors.newSingleThreadExecutor(runnable -> { Thread thread = new Thread(runnable, "place-import"); thread.setDaemon(true); return thread; });
 
     record Job(UUID jobId, String status, String failureCode, List<Candidate> candidates) {}
-    record Candidate(String name, String address, String matchStatus, UUID placeId) {}
+    record Candidate(int ordinal, String name, String address, String matchStatus, UUID placeId) {}
+    private record Preview(String caption, String imageUrl) {}
+    private record Neighbor(String roadAddress, java.math.BigDecimal latitude, java.math.BigDecimal longitude, String sidoCode, String sigunguCode,
+        String sigunguName, String regionLabel, String normalizedRegionLabel) {}
     private record Match(String status, UUID placeId) {}
     private record NamedPlace(UUID id, String roadAddress, String address) {}
     private static final class ImportFailure extends Exception { final String code; ImportFailure(String code) { super(code, null, false, false); this.code = code; } }
 
-    PlaceImportService(JdbcTemplate jdbc, PlatformTransactionManager transactions) {
+    PlaceImportService(JdbcTemplate jdbc, PlatformTransactionManager transactions, NotificationService notifications, CaptionPlaceExtractor extractor) {
         this.jdbc = jdbc;
         this.transaction = new TransactionTemplate(transactions);
+        this.notifications = notifications;
+        this.extractor = extractor;
     }
 
     @PreDestroy
@@ -87,29 +99,38 @@ final class PlaceImportService {
         List<String[]> rows = jdbc.query("SELECT status,failure_code FROM place_import_job WHERE id=? AND owner_user_id=? AND expires_at > clock_timestamp()",
             (rs, row) -> new String[] {rs.getString(1), rs.getString(2)}, jobId, owner);
         if (rows.isEmpty()) throw new PlaceCatalogException(404, "IMPORT_NOT_FOUND", "The link import was not found");
-        List<Candidate> candidates = jdbc.query("SELECT raw_name,raw_address,match_status,place_id FROM place_import_candidate WHERE job_id=? ORDER BY ordinal",
-            (rs, row) -> new Candidate(rs.getString(1), rs.getString(2), rs.getString(3), rs.getObject(4, UUID.class)), jobId);
+        List<Candidate> candidates = jdbc.query("SELECT ordinal,raw_name,raw_address,match_status,place_id FROM place_import_candidate WHERE job_id=? ORDER BY ordinal",
+            (rs, row) -> new Candidate(rs.getInt(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getObject(5, UUID.class)), jobId);
         return new Job(jobId, rows.get(0)[0], rows.get(0)[1], candidates);
     }
 
     private void failStale(UUID owner) {
-        jdbc.update("UPDATE place_import_job SET status='FAILED',failure_code='TIMEOUT',updated_at=clock_timestamp() WHERE owner_user_id=? "
-            + "AND status IN ('QUEUED','RUNNING') AND updated_at < clock_timestamp() - interval '2 minutes'", owner);
+        transaction.executeWithoutResult(status -> {
+            List<UUID> stale = jdbc.queryForList("UPDATE place_import_job SET status='FAILED',failure_code='TIMEOUT',updated_at=clock_timestamp() WHERE owner_user_id=? "
+                + "AND status IN ('QUEUED','RUNNING') AND updated_at < clock_timestamp() - interval '2 minutes' RETURNING id", UUID.class, owner);
+            for (UUID jobId : stale) notifications.placeImported(owner, jobId);
+        });
     }
 
     private void process(UUID jobId) {
         if (jdbc.update("UPDATE place_import_job SET status='RUNNING',updated_at=clock_timestamp() WHERE id=? AND status='QUEUED'", jobId) == 0) return;
         try {
             String code = jdbc.queryForObject("SELECT post_code FROM place_import_job WHERE id=?", String.class, jobId);
-            List<InstagramLink.Candidate> found = InstagramLink.candidates(fetchCaption(code));
+            Preview preview = fetchPreview(code);
+            List<InstagramLink.Candidate> read = extractor.extract(preview.caption());
+            List<InstagramLink.Candidate> found = read != null ? read : InstagramLink.candidates(preview.caption());
+            byte[] thumbnail = found.isEmpty() ? null : thumbnail(preview.imageUrl());
             transaction.executeWithoutResult(status -> {
+                if (thumbnail != null) jdbc.update("UPDATE place_import_job SET thumbnail_jpeg=? WHERE id=?", thumbnail, jobId);
                 int ordinal = 0;
                 for (InstagramLink.Candidate candidate : found) {
                     Match match = match(candidate);
                     jdbc.update("INSERT INTO place_import_candidate(id,job_id,ordinal,raw_name,raw_address,match_status,place_id) VALUES (?,?,?,?,?,?,?)",
                         UUID.randomUUID(), jobId, ordinal++, candidate.name(), candidate.address(), match.status(), match.placeId());
                 }
-                jdbc.update("UPDATE place_import_job SET status='DONE',updated_at=clock_timestamp() WHERE id=? AND status='RUNNING'", jobId);
+                List<UUID> owner = jdbc.queryForList("UPDATE place_import_job SET status='DONE',updated_at=clock_timestamp() WHERE id=? AND status='RUNNING' "
+                    + "RETURNING owner_user_id", UUID.class, jobId);
+                if (!owner.isEmpty()) notifications.placeImported(owner.get(0), jobId);
             });
         } catch (ImportFailure failure) {
             fail(jobId, failure.code);
@@ -119,10 +140,119 @@ final class PlaceImportService {
     }
 
     private void fail(UUID jobId, String code) {
-        jdbc.update("UPDATE place_import_job SET status='FAILED',failure_code=?,updated_at=clock_timestamp() WHERE id=? AND status='RUNNING'", code, jobId);
+        transaction.executeWithoutResult(status -> {
+            List<UUID> owner = jdbc.queryForList("UPDATE place_import_job SET status='FAILED',failure_code=?,updated_at=clock_timestamp() WHERE id=? AND status='RUNNING' "
+                + "RETURNING owner_user_id", UUID.class, code, jobId);
+            if (!owner.isEmpty()) notifications.placeImported(owner.get(0), jobId);
+        });
     }
 
-    private String fetchCaption(String code) throws ImportFailure {
+    /**
+     * LINK-IMPORT-003: adds an unmatched candidate as a new common Place after the user asked for it. The position is borrowed from a
+     * catalog place at the same road address (no geocoding service); a place with the same name within 150 m is reused instead.
+     */
+    Candidate addPlace(UUID owner, UUID jobId, int ordinal) {
+        return transaction.execute(status -> {
+            List<Candidate> rows = jdbc.query("SELECT c.ordinal,c.raw_name,c.raw_address,c.match_status,c.place_id FROM place_import_candidate c "
+                    + "JOIN place_import_job j ON j.id=c.job_id WHERE c.job_id=? AND c.ordinal=? AND j.owner_user_id=? AND j.status='DONE' "
+                    + "AND j.expires_at > clock_timestamp() FOR UPDATE OF c",
+                (rs, row) -> new Candidate(rs.getInt(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getObject(5, UUID.class)), jobId, ordinal, owner);
+            if (rows.isEmpty()) throw new PlaceCatalogException(404, "IMPORT_NOT_FOUND", "The link import was not found");
+            Candidate candidate = rows.get(0);
+            if (candidate.placeId() != null) return candidate;
+            if (candidate.name() == null) throw new PlaceCatalogException(422, "PLACE_NAME_MISSING", "The candidate has no place name");
+            Neighbor neighbor = neighbor(candidate.address());
+            String normalizedName = SemasPlaceImporter.searchKey(candidate.name());
+            List<UUID> nearby = jdbc.queryForList("SELECT id FROM place WHERE normalized_name=? AND location IS NOT NULL AND public.ST_DWithin(location,"
+                + "public.ST_SetSRID(public.ST_MakePoint(?,?),4326)::public.geography,150) LIMIT 1", UUID.class, normalizedName,
+                neighbor.longitude().doubleValue(), neighbor.latitude().doubleValue());
+            UUID placeId = nearby.isEmpty() ? null : nearby.get(0);
+            if (placeId == null) {
+                placeId = UUID.randomUUID();
+                String category = "사용자 추가 장소";
+                jdbc.update("INSERT INTO place(id,source_type,source_key,name,normalized_name,category,normalized_category,region_label,normalized_region_label,"
+                    + "address,road_address,latitude,longitude,sido_code,sigungu_code,sigungu_name,source_snapshot) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    placeId, USER_IMPORT_SOURCE, jobId + ":" + ordinal, candidate.name(), normalizedName, category, SemasPlaceImporter.searchKey(category),
+                    neighbor.regionLabel(), neighbor.normalizedRegionLabel(), candidate.address(), neighbor.roadAddress(), neighbor.latitude(), neighbor.longitude(),
+                    neighbor.sidoCode(), neighbor.sigunguCode(), neighbor.sigunguName(),
+                    java.time.LocalDate.now(java.time.ZoneId.of("Asia/Seoul")).format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE));
+                jdbc.update("INSERT INTO place_photo(place_id,jpeg,source,added_by_user_id) SELECT ?,thumbnail_jpeg,'INSTAGRAM_POST',? FROM place_import_job "
+                    + "WHERE id=? AND thumbnail_jpeg IS NOT NULL", placeId, owner, jobId);
+            }
+            jdbc.update("UPDATE place_import_candidate SET place_id=?,match_status='MATCHED' WHERE job_id=? AND ordinal=?", placeId, jobId, ordinal);
+            return new Candidate(ordinal, candidate.name(), candidate.address(), "MATCHED", placeId);
+        });
+    }
+
+    /** The catalog place at the candidate's road address; when the caption omits the city, every match must share one district. */
+    private Neighbor neighbor(String address) {
+        String road = InstagramLink.roadPart(address), key = InstagramLink.roadKey(address);
+        if (road == null) throw new PlaceCatalogException(422, "ADDRESS_NOT_FOUND", "The address could not be located");
+        List<Neighbor> found = jdbc.query("SELECT road_address,latitude,longitude,sido_code,sigungu_code,sigungu_name,region_label,normalized_region_label FROM place "
+                + "WHERE road_address LIKE ? ESCAPE '\\' AND latitude IS NOT NULL AND sigungu_code IS NOT NULL LIMIT 200",
+            (rs, row) -> new Neighbor(rs.getString(1), rs.getBigDecimal(2), rs.getBigDecimal(3), rs.getString(4), rs.getString(5), rs.getString(6),
+                rs.getString(7), rs.getString(8)),
+            "%" + road.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%");
+        List<Neighbor> same = found.stream().filter(place -> key.equals(InstagramLink.roadKey(place.roadAddress()))).toList();
+        List<Neighbor> named = same.stream().filter(place -> place.sigunguName() != null
+            && java.util.Arrays.stream(place.sigunguName().split(" ")).anyMatch(address::contains)).toList();
+        List<Neighbor> chosen = named.isEmpty() ? same : named;
+        if (chosen.isEmpty()) throw new PlaceCatalogException(422, "ADDRESS_NOT_FOUND", "The address could not be located");
+        if (chosen.stream().map(Neighbor::sigunguCode).distinct().count() > 1)
+            throw new PlaceCatalogException(422, "ADDRESS_AMBIGUOUS", "The address matches several districts");
+        return chosen.get(0);
+    }
+
+    /** The post's first photo, scaled to a small JPEG; only Instagram's CDN hosts are fetched, and any failure just means no thumbnail. */
+    private byte[] thumbnail(String imageUrl) {
+        try {
+            if (imageUrl == null) return null;
+            URI uri = URI.create(imageUrl);
+            String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(java.util.Locale.ROOT);
+            if (!"https".equals(uri.getScheme()) || !(host.endsWith(".cdninstagram.com") || host.endsWith(".fbcdn.net"))) return null;
+            HttpResponse<InputStream> response = http.send(HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(20)).header("User-Agent", USER_AGENT).GET().build(),
+                HttpResponse.BodyHandlers.ofInputStream());
+            byte[] bytes;
+            try (InputStream body = response.body()) { bytes = body.readNBytes(MAX_PHOTO_BYTES + 1); }
+            if (response.statusCode() != 200 || bytes.length > MAX_PHOTO_BYTES) return null;
+            java.awt.image.BufferedImage source = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(bytes));
+            if (source == null) return null;
+            double scale = Math.min(1.0, (double) THUMBNAIL_EDGE / Math.max(source.getWidth(), source.getHeight()));
+            int width = Math.max(1, (int) Math.round(source.getWidth() * scale)), height = Math.max(1, (int) Math.round(source.getHeight() * scale));
+            java.awt.image.BufferedImage scaled = new java.awt.image.BufferedImage(width, height, java.awt.image.BufferedImage.TYPE_INT_RGB);
+            java.awt.Graphics2D graphics = scaled.createGraphics();
+            graphics.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            graphics.drawImage(source, 0, 0, width, height, null);
+            graphics.dispose();
+            for (float quality : new float[] {0.8f, 0.6f, 0.4f}) {
+                byte[] jpeg = jpeg(scaled, quality);
+                if (jpeg.length <= MAX_THUMBNAIL_BYTES) return jpeg;
+            }
+            return null;
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            return null;
+        } catch (Exception failure) {
+            return null;
+        }
+    }
+
+    private static byte[] jpeg(java.awt.image.BufferedImage image, float quality) throws IOException {
+        javax.imageio.ImageWriter writer = javax.imageio.ImageIO.getImageWritersByFormatName("jpeg").next();
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        try (javax.imageio.stream.ImageOutputStream stream = javax.imageio.ImageIO.createImageOutputStream(out)) {
+            writer.setOutput(stream);
+            javax.imageio.ImageWriteParam param = writer.getDefaultWriteParam();
+            param.setCompressionMode(javax.imageio.ImageWriteParam.MODE_EXPLICIT);
+            param.setCompressionQuality(quality);
+            writer.write(null, new javax.imageio.IIOImage(image, null, null), param);
+        } finally {
+            writer.dispose();
+        }
+        return out.toByteArray();
+    }
+
+    private Preview fetchPreview(String code) throws ImportFailure {
         HttpRequest request = HttpRequest.newBuilder(URI.create("https://www.instagram.com/p/" + code + "/")).timeout(Duration.ofSeconds(20))
             .header("User-Agent", USER_AGENT).header("Accept-Language", "ko-KR,ko;q=0.9").GET().build();
         HttpResponse<InputStream> response;
@@ -146,7 +276,9 @@ final class PlaceImportService {
         if (!description.find() || !url.find()) throw new ImportFailure("CAPTION_NOT_FOUND");
         String pageUrl = HtmlUtils.htmlUnescape(url.group(1));
         if (!pageUrl.contains("/p/" + code + "/") && !pageUrl.contains("/reel/" + code + "/")) throw new ImportFailure("CAPTION_MISMATCH");
-        return InstagramLink.captionFromPreview(HtmlUtils.htmlUnescape(description.group(1)));
+        Matcher image = OG_IMAGE.matcher(html);
+        return new Preview(InstagramLink.captionFromPreview(HtmlUtils.htmlUnescape(description.group(1))),
+            image.find() ? HtmlUtils.htmlUnescape(image.group(1)) : null);
     }
 
     /** Same name at the same road address is a match; the same name elsewhere needs the user's check; no name match is unmatched. */

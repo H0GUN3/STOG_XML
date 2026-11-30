@@ -29,7 +29,7 @@ import org.springframework.stereotype.Component;
  */
 @Component
 final class SocialCursorCodec {
-    enum Endpoint { FEED, USER_POSTS, LIKED_POSTS, COMMENTS, NOTIFICATIONS }
+    enum Endpoint { FEED, USER_POSTS, LIKED_POSTS, COMMENTS, NOTIFICATIONS, PRIVATE_POSTS }
 
     static final UUID NO_SCOPE = new UUID(0, 0);
     private static final byte VERSION = 1;

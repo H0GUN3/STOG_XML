@@ -228,7 +228,7 @@ class SocialControllerTest {
 
     @Test
     void notificationsOmitAbsentTargetsAndReadAllReturnsZero() throws Exception {
-        NotificationService.Item joined = new NotificationService.Item(NOTE, "TRIP_MEMBER_JOINED", AUTHOR, null, TRIP, "제주", null, AT, false);
+        NotificationService.Item joined = new NotificationService.Item(NOTE, "TRIP_MEMBER_JOINED", AUTHOR, null, TRIP, "제주", null, null, null, null, AT, false);
         when(notifications.list(USER, null, 20)).thenReturn(new NotificationService.Page(List.of(joined), null, 5));
         mvc.perform(get("/api/notifications").with(auth()))
             .andExpect(status().isOk())

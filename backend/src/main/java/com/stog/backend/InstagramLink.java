@@ -63,6 +63,13 @@ final class InstagramLink {
         return matcher.find() ? matcher.group(1) + matcher.group(2) : null;
     }
 
+    /** "미제길 25" as written in catalog road addresses, for a LIKE lookup; null when absent. */
+    static String roadPart(String address) {
+        if (address == null) return null;
+        Matcher matcher = ROAD.matcher(address);
+        return matcher.find() ? matcher.group(1) + " " + matcher.group(2) : null;
+    }
+
     private static String address(String line) {
         String trimmed = line.strip();
         if (trimmed.startsWith("📍") || trimmed.startsWith("📌")) {

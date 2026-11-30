@@ -24,6 +24,15 @@
     <View style="@style/asocial_separator"
         android:layout_marginStart="@dimen/avatar_size_small" />
     <com.google.android.material.button.MaterialButton
+        android:id="@+id/sheet_liked"
+        style="@style/asocial_sheet_action"
+        android:text="@string/liked_posts_title"
+        app:icon="@drawable/ic_favorite_border_24"
+        app:iconPadding="@dimen/asocial_space_16"
+        app:iconTint="?attr/colorOnSurface" />
+    <View style="@style/asocial_separator"
+        android:layout_marginStart="@dimen/avatar_size_small" />
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/sheet_logout"
         style="@style/asocial_sheet_action"
         android:text="@string/auth_logout_action"

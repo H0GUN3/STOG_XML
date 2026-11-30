@@ -100,11 +100,11 @@ No migration, reset, new dependency, redesign or broader product scope.
 
 ### 현재 단일 작업 (2026-11-21 사용자 착수 지시): PLACE-DATA-001 장소 데이터 평가와 설계 후 적재
 
-**상태: TourAPI 적재 LOCAL VERIFIED (2026-11-29).** SEMAS 1,663,282건(2026-11-21)에 V10 + TourAPI 관광지·문화시설·레포츠 19,051건(이미지 17,818)을 더했다. 검색·상세 API가 `image_url`을 돌려주고 앱이 표시한다. 설명(overview)과 지역 접두어 이름 순위는 후속. [TASK](tasks/PLACE-DATA-001.md)
+**상태: TourAPI 적재 LOCAL VERIFIED (2026-11-29).** SEMAS 1,663,282건(2026-11-21)에 V10 + TourAPI 관광지·문화시설·레포츠 19,051건(이미지 17,818)을 더했다. 검색·상세 API가 `image_url`을 돌려주고 앱이 표시한다. 설명(overview)은 후속. [TASK](tasks/PLACE-DATA-001.md) **2026-11-30 PLACE-DATA-002: TourAPI 음식점·숙박·쇼핑·축제 추가(이미지 41,936), 지역 접두 이름·관광지 우선·사진 우선 순위, 사진 대체 LOCAL VERIFIED.**
 
 **지도 첫 단계 (2026-11-29): IMPLEMENTED, 에뮬레이터 VERIFIED.** Mapbox Maps SDK 11.36.0으로 장소 상세 지도와 여행 바구니 지도(marker). 길찾기·한국어 라벨은 후속. [TASK](tasks/MAP-001.md)
 
-**Instagram 링크 가져오기 (2026-11-29): IMPLEMENTED, 로컬 API·에뮬레이터 VERIFIED.** 공유/붙여넣기 → 캡션 후보 → Place 대조 → 장소 상세에서 확인·바구니 저장. 보조 프로세스 없이 공유 미리보기를 사용. [TASK](tasks/LINK-IMPORT-001.md)
+**Instagram 링크 가져오기 (2026-11-29): IMPLEMENTED, 로컬 API·에뮬레이터 VERIFIED.** 공유/붙여넣기 → 캡션 후보 → Place 대조 → 장소 상세에서 확인·바구니 저장. 보조 프로세스 없이 공유 미리보기를 사용. [TASK](tasks/LINK-IMPORT-001.md) **2026-11-30 LINK-IMPORT-002: IMPLEMENTED, 에뮬레이터 VERIFIED(실제 게시물 4건).** 공유하면 화면 없이 제출 → 완료 알림(V18) → 알림에서 여행 선택·후보 바로 담기. **LINK-IMPORT-003: AI 캡션 읽기(원문 검증)·미등록 장소 사용자 추가(V19) LOCAL VERIFIED.**
 
 **기록·CELL (2026-11-29): IMPLEMENTED, 로컬 API·에뮬레이터 VERIFIED.** STOG 카메라 사진과 여행 기록 세션으로 H3 res10 CELL을 채우고 홈 나의 지도에 표시. 화면 잠금 전후 유지는 실기기 NOT_RUN. [TASK](tasks/RECORD-CELL-001.md)
 

@@ -6,7 +6,7 @@
     <dimen name="ahome_sheet_overlap">-32dp</dimen>
     <dimen name="ahome_stat_height">76dp</dimen>
     <dimen name="ahome_stat_rule_height">44dp</dimen>
-    <dimen name="ahome_map_height">168dp</dimen>
+    <dimen name="ahome_map_height">220dp</dimen>
     <dimen name="ahome_card_height">156dp</dimen>
     <dimen name="ahome_card_radius">16dp</dimen>
     <dimen name="ahome_card_shade_start">47dp</dimen>

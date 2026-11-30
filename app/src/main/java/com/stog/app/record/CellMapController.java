@@ -30,6 +30,7 @@ public final class CellMapController {
     private final Fragment owner;
     private final RecordViewModel records;
     private final int bottomInsetPx;
+    @Nullable private final StogMap.BlankTap blankTap;
     private FrameLayout container;
     private View empty;
     private MapView map;
@@ -37,11 +38,17 @@ public final class CellMapController {
     private int photoGeneration;
 
     public CellMapController(Fragment owner, RecordViewModel records, FrameLayout container, View empty, int bottomInsetPx) {
+        this(owner, records, container, empty, bottomInsetPx, null);
+    }
+
+    public CellMapController(Fragment owner, RecordViewModel records, FrameLayout container, View empty, int bottomInsetPx,
+            @Nullable StogMap.BlankTap blankTap) {
         this.owner = owner;
         this.records = records;
         this.container = container;
         this.empty = empty;
         this.bottomInsetPx = bottomInsetPx;
+        this.blankTap = blankTap;
         records.cells().observe(owner.getViewLifecycleOwner(), this::render);
         records.cellRecords().observe(owner.getViewLifecycleOwner(), this::renderSheet);
         records.loadCells(KOREA_SOUTH, KOREA_WEST, KOREA_NORTH, KOREA_EAST);
@@ -55,17 +62,17 @@ public final class CellMapController {
             if (map != null && bottomInsetPx > 0) StogMap.insetOrnaments(map, bottomInsetPx);
         }
         if (map == null) { container.setVisibility(View.GONE); return; }
-        if (cells.isEmpty()) { StogMap.center(map, 36.3, 127.8, 5.5); return; }
         List<StogMap.CellShape> shapes = new ArrayList<>();
         List<Point> centres = new ArrayList<>();
         for (RecordViewModel.Cell cell : cells) {
             shapes.add(new StogMap.CellShape(cell.cellId(), cell.ring()));
             centres.add(StogMap.centroid(cell.ring()));
         }
-        StogMap.showCells(map, shapes, records::openCell);
-        StogMap.fit(map, centres);
+        StogMap.showCells(map, shapes, records::openCell, blankTap);
         StogMap.clearCellPhotos(map);
         int generation = ++photoGeneration;
+        if (cells.isEmpty()) { StogMap.center(map, 36.3, 127.8, 5.5); return; }
+        StogMap.fit(map, centres, blankTap != null);
         for (int index = 0; index < cells.size() && index < MAX_MAP_PHOTOS; index++) {
             RecordViewModel.Cell cell = cells.get(index);
             if (cell.latestRecordId() == null) continue;
@@ -107,6 +114,7 @@ public final class CellMapController {
 
     public void release() {
         photoGeneration++;
+        if (map != null) StogMap.clearCellTaps(map);
         if (sheet != null) { sheet.setOnDismissListener(null); sheet.dismiss(); sheet = null; }
         if (container != null) container.removeAllViews();
         map = null;

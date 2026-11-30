@@ -42,7 +42,6 @@ public final class DiscoverFragment extends Fragment {
             }
         });
         binding.discoverCompose.setOnClickListener(ignored -> ((MainFragment) requireParentFragment()).openPostCompose());
-        binding.discoverLiked.setOnClickListener(ignored -> ((MainFragment) requireParentFragment()).openPostList(SocialViewModel.LIKED, null));
         social.feed(SocialViewModel.FEED).observe(getViewLifecycleOwner(), feed -> posts.submit(feed.posts()));
         social.loadFeed(SocialViewModel.FEED, false);
         social.reloadProfile(SocialViewModel.ME);

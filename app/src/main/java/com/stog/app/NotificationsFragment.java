@@ -49,7 +49,8 @@ public final class NotificationsFragment extends Fragment {
 
     private void open(Social.Notice notice) {
         MainFragment main = (MainFragment) requireParentFragment();
-        if ("TRIP_MEMBER_JOINED".equals(notice.type()) && notice.tripId() != null) main.openTrip(notice.tripId());
+        if ("PLACE_IMPORTED".equals(notice.type()) && notice.importJobId() != null) main.openImportJob(notice.importJobId());
+        else if ("TRIP_MEMBER_JOINED".equals(notice.type()) && notice.tripId() != null) main.openTrip(notice.tripId());
         else if ("USER_FOLLOWED".equals(notice.type())) main.openProfile(notice.actor().userId());
         else if (notice.postId() != null) main.openPostList(SocialViewModel.singlePost(notice.postId()), null);
     }
@@ -61,6 +62,9 @@ public final class NotificationsFragment extends Fragment {
             case "POST_COMMENTED" -> getString(R.string.notification_post_commented, actor, notice.commentPreview() == null ? "" : notice.commentPreview());
             case "USER_FOLLOWED" -> getString(R.string.notification_user_followed, actor);
             case "TRIP_MEMBER_JOINED" -> getString(R.string.notification_trip_joined, actor, notice.tripName() == null ? "" : notice.tripName());
+            case "PLACE_IMPORTED" -> !"DONE".equals(notice.importStatus()) ? getString(R.string.notification_place_import_failed)
+                : notice.importCount() == 0 ? getString(R.string.notification_place_import_empty)
+                : getString(R.string.notification_place_imported, notice.importCount());
             default -> actor;
         };
     }
@@ -87,7 +91,7 @@ public final class NotificationsFragment extends Fragment {
             ItemNotificationBinding row = ItemNotificationBinding.bind(holder.itemView);
             PostAdapter.bindAvatar(social.api(), row.notificationAvatar, notice.actor());
             row.notificationText.setText(text(notice));
-            row.notificationDate.setText(Social.localDate(notice.createdAt()));
+            row.notificationDate.setText(Social.localDate(row.getRoot().getContext(), notice.createdAt()));
             row.notificationUnread.setVisibility(notice.read() ? View.INVISIBLE : View.VISIBLE);
             row.getRoot().setOnClickListener(ignored -> open(notice));
         }

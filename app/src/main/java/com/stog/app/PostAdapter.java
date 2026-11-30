@@ -104,8 +104,7 @@ final class PostAdapter extends RecyclerView.Adapter<PostAdapter.Holder> {
         view.postSave.setOnClickListener(ignored -> actions.place(post.placeId()));
         view.postCaption.setText(post.caption());
         view.postCaption.setVisibility(post.caption().isEmpty() ? View.GONE : View.VISIBLE);
-        String date = Social.localDate(post.createdAt());
-        view.postDate.setText(post.edited() ? view.getRoot().getContext().getString(R.string.post_edited_date, date) : date);
+        view.postDate.setText(Social.localDate(view.getRoot().getContext(), post.createdAt()));
     }
 
     private static boolean located(Social.Post post, int index) {

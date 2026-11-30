@@ -40,13 +40,15 @@ final class NotificationController {
 
     private static ItemResponse item(NotificationService.Item n) {
         return new ItemResponse(n.notificationId(), n.type(), ProfileController.user(n.actor()), n.postId(), n.tripId(), n.tripName(), n.commentPreview(),
-            n.createdAt(), n.read());
+            n.importJobId(), n.importStatus(), n.importCount(), n.createdAt(), n.read());
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record ItemResponse(@JsonProperty("notification_id") UUID notificationId, String type, ProfileController.UserRefResponse actor,
         @JsonProperty("post_id") UUID postId, @JsonProperty("trip_id") UUID tripId, @JsonProperty("trip_name") String tripName,
-        @JsonProperty("comment_preview") String commentPreview, @JsonProperty("created_at") Instant createdAt, boolean read) {}
+        @JsonProperty("comment_preview") String commentPreview, @JsonProperty("import_job_id") UUID importJobId,
+        @JsonProperty("import_status") String importStatus, @JsonProperty("import_count") Integer importCount,
+        @JsonProperty("created_at") Instant createdAt, boolean read) {}
     record PageResponse(List<ItemResponse> notifications, @JsonProperty("next_cursor") String nextCursor, @JsonProperty("unread_count") long unreadCount) {}
     record UnreadResponse(@JsonProperty("unread_count") long unreadCount) {}
 }

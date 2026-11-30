@@ -161,6 +161,8 @@ public final class MainFragment extends Fragment {
             Fragment shown = getChildFragmentManager().findFragmentById(R.id.trip_product_container);
             if (shown instanceof AccountFragment && shown.getTag() != null) {
                 openPostCompose();
+            } else if (shown instanceof PostComposeFragment compose && compose.stepBack()) {
+                return;
             } else {
                 getChildFragmentManager().popBackStack();
             }
@@ -190,6 +192,7 @@ public final class MainFragment extends Fragment {
         heroPage = signedIn && (current instanceof HomeFragment || current instanceof TripDetailFragment);
         heroTitle = current instanceof HomeFragment ? R.id.home_greeting : R.id.trip_detail_name;
         binding.productToolbar.setVisibility(current instanceof DiscoverFragment ? View.GONE : View.VISIBLE);
+        photoChrome = null;
         updateContentInset();
         binding.productToolbar.getMenu().findItem(R.id.action_notifications).setVisible(!account);
         binding.productToolbar.getMenu().findItem(R.id.action_more).setVisible(current instanceof AccountFragment || current instanceof TripDetailFragment);
@@ -272,7 +275,9 @@ public final class MainFragment extends Fragment {
         int ink = overPhoto ? requireContext().getColor(R.color.stog_on_banner)
                 : MaterialColors.getColor(binding.getRoot(), com.google.android.material.R.attr.colorOnSurface);
         binding.ashellHeader.setBackgroundColor(overPhoto ? Color.TRANSPARENT : surface);
-        binding.ashellHeader.setElevation(overPhoto ? 0 : getResources().getDimension(R.dimen.surface_elevation));
+        // Without a toolbar (Discover keeps its own masthead) the header is only the status bar strip: no shadow over the page.
+        boolean flat = overPhoto || binding.productToolbar.getVisibility() == View.GONE;
+        binding.ashellHeader.setElevation(flat ? 0 : getResources().getDimension(R.dimen.surface_elevation));
         binding.productToolbar.setTitleTextColor(ink);
         binding.productToolbar.setNavigationIconTint(ink);
         binding.productToolbarLogo.setImageTintList(ColorStateList.valueOf(ink));
@@ -349,10 +354,16 @@ public final class MainFragment extends Fragment {
 
     void openPostList(String feed, @Nullable String startPostId) { open(PostListFragment.create(feed, startPostId)); }
     void openPostCompose() { open(new PostComposeFragment()); }
-    void openMyMap() { open(new MyMapFragment()); }
     void openPhotoLocation(double latitude, double longitude) { open(PhotoLocationFragment.create(latitude, longitude)); }
     void openProfileEdit() { open(new ProfileEditFragment()); }
     void openTrip(String tripId) { trips.select(tripId); openSelectedTrip(); }
+    void openImportJob(String jobId) { trips.openImportJob(jobId); open(new PlaceImportFragment()); }
+
+    /** A link import may have finished while STOG was in the background; refresh the bell badge on return. */
+    @Override public void onResume() {
+        super.onResume();
+        if (signedIn && social != null) social.refreshUnread();
+    }
 
     private void openHomePlaceSearch() {
         trips.startPlaceSearchWithoutTrip();
@@ -360,6 +371,13 @@ public final class MainFragment extends Fragment {
     }
 
     void openTripCreate() { open(new TripCreateFragment()); }
+
+    boolean openMyMap() {
+        if (!signedIn || getChildFragmentManager().isStateSaved()
+                || !(getChildFragmentManager().findFragmentById(R.id.trip_product_container) instanceof HomeFragment)) return false;
+        open(new MyMapFragment());
+        return true;
+    }
 
     void openSelectedTrip() { open(new TripDetailFragment()); }
 

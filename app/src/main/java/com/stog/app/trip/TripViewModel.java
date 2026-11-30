@@ -31,6 +31,8 @@ public final class TripViewModel extends ViewModel {
     public enum CoverKind { IDLE, PREVIEW, UPLOADING, CONTENT, MISSING, ERROR, PERMISSION_DENIED, VERSION_CONFLICT, AUTH_ENDED }
     public enum ImportKind { IDLE, INVALID_LINK, SUBMITTING, WORKING, CONTENT, EMPTY, FAILED, RETRYABLE_ERROR, BUSY, AUTH_ENDED }
     public record ImportState(ImportKind kind, AuthApiClient.ImportJob job) {}
+    public enum AddPlaceKind { IDLE, ADDING, ADDED, NOT_LOCATED, RETRYABLE_ERROR }
+    public record AddPlaceState(AddPlaceKind kind, int ordinal) {}
     public enum PlaceSearchKind { IDLE, INVALID_QUERY, LOADING, CONTENT, EMPTY, RETRYABLE_ERROR, AUTH_ENDED }
     public enum PlaceDetailKind { IDLE, LOADING, CONTENT, NOT_FOUND, RETRYABLE_ERROR, AUTH_ENDED }
     public enum PlaceSaveKind { IDLE, SAVING, CREATED, ALREADY_EXISTS, VERSION_CONFLICT, TRIP_ENDED, TRIP_INACCESSIBLE, RETRYABLE_ERROR, AUTH_ENDED }
@@ -95,6 +97,7 @@ public final class TripViewModel extends ViewModel {
     private final MutableLiveData<PlaceSearchState> placeSearch = new MutableLiveData<>(new PlaceSearchState(PlaceSearchKind.IDLE, List.of(), null));
     private final MutableLiveData<PlaceDetailState> placeDetail = new MutableLiveData<>(new PlaceDetailState(PlaceDetailKind.IDLE, null));
     private final MutableLiveData<ImportState> placeImport = new MutableLiveData<>(new ImportState(ImportKind.IDLE, null));
+    private final MutableLiveData<AddPlaceState> addPlace = new MutableLiveData<>(new AddPlaceState(AddPlaceKind.IDLE, -1));
     private final android.os.Handler importHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private String importLink = "";
     private String importJobId;
@@ -157,6 +160,7 @@ public final class TripViewModel extends ViewModel {
     public LiveData<ImportState> placeImport() { return placeImport; }
     public String importLink() { return importLink; }
     public LiveData<PlaceSaveState> placeSave() { return placeSave; }
+    public LiveData<AddPlaceState> addPlace() { return addPlace; }
     public EditDraft editDraft() { return editDraft; }
     public boolean hasPendingJoin() { return joinToken != null; }
     /** Opening the join screen by hand starts clean: an earlier success (a join or a shared invite) must not close it at once. */
@@ -350,6 +354,46 @@ public final class TripViewModel extends ViewModel {
         pollImport(generation);
     }
 
+    /** A PLACE_IMPORTED notification opens the job that the share receiver already submitted; resumeImport() loads its result. */
+    public void openImportJob(String jobId) {
+        updateImportLink("");
+        importGeneration++; importJobId = jobId; saved.set(IMPORT_JOB, jobId); importHandler.removeCallbacksAndMessages(null);
+        placeImport.setValue(new ImportState(ImportKind.IDLE, null));
+    }
+
+    /** LINK-IMPORT-003: adds an unmatched candidate as a new place and swaps it into the shown result. */
+    public void addImportedPlace(int ordinal) {
+        ImportState state = placeImport.getValue();
+        if (api == null || importJobId == null || state == null || state.job() == null) return;
+        final String jobId = importJobId; final long generation = importGeneration;
+        addPlace.setValue(new AddPlaceState(AddPlaceKind.ADDING, ordinal));
+        api.addImportPlace(jobId, ordinal, result -> {
+            if (generation != importGeneration || !jobId.equals(importJobId)) return;
+            switch (result.outcome()) {
+                case SUCCESS -> {
+                    ImportState current = placeImport.getValue();
+                    if (current != null && current.job() != null) {
+                        List<AuthApiClient.ImportCandidate> candidates = new java.util.ArrayList<>(current.job().candidates());
+                        for (int index = 0; index < candidates.size(); index++)
+                            if (candidates.get(index).ordinal() == ordinal) candidates.set(index, result.candidate());
+                        AuthApiClient.ImportJob job = current.job();
+                        placeImport.setValue(new ImportState(current.kind(), new AuthApiClient.ImportJob(job.jobId(), job.status(), job.failureCode(), candidates)));
+                    }
+                    addPlace.setValue(new AddPlaceState(AddPlaceKind.ADDED, ordinal));
+                }
+                case NOT_LOCATED -> addPlace.setValue(new AddPlaceState(AddPlaceKind.NOT_LOCATED, ordinal));
+                case AUTH_ENDED -> authEnded();
+                default -> addPlace.setValue(new AddPlaceState(AddPlaceKind.RETRYABLE_ERROR, ordinal));
+            }
+        });
+    }
+
+    /** Saves a matched import candidate straight into the chosen trip's basket through the usual basket save. */
+    public void saveImportedPlace(String placeId) {
+        selectedPlaceId = placeId; saved.set(PLACE_SELECTED_ID, placeId);
+        saveSelectedPlace();
+    }
+
     public void searchImportedName(String name) {
         placeDraftQuery = value(name); placeDraftRegion = ""; placeDraftCategory = ""; savePlaceSmallState(); submitPlaceSearch();
     }
@@ -381,7 +425,7 @@ public final class TripViewModel extends ViewModel {
         api.placeImport(importJobId, result -> handleImport(result, generation));
     }
 
-    private static String instagramUrl(String text) {
+    public static String instagramUrl(String text) {
         if (text == null) return null;
         java.util.regex.Matcher matcher = INSTAGRAM_URL.matcher(text);
         return matcher.find() ? matcher.group() : null;

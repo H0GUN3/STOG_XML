@@ -443,6 +443,7 @@ PLANNED (제품 shell)
 ```
 
 - **주요 행동:** URL/share text 확인, 작업 상태 확인, 후보 선택, common Place 대조, S11 저장.
+- **공유 진입 (2026-11-30 사용자 결정, LINK-IMPORT-002):** 다른 앱에서 STOG로 공유하면 화면을 열지 않고 백그라운드로 작업을 제출한다. 완료·실패는 앱 알림(`PLACE_IMPORTED`)으로 알리고, 알림을 누르면 이 화면이 그 작업으로 열려 담을 여행 선택 → 후보별 "바구니에 담기"로 이어진다. 로그인이 없으면 앱을 열어 login 뒤 입력을 복원한다. STOG에 없는 후보는 사용자가 "새 장소로 추가하고 담기"를 고를 때만 공통 Place로 추가한다(LINK-IMPORT-003, 같은 도로명주소의 카탈로그 좌표 사용, 게시물 첫 사진 썸네일).
 - **전이:** 인증이 없으면 login 뒤 입력을 복원하되 login 전 자동 browser 작업을 시작하지 않는다.
 - **상태:** access failed, caption 없음, candidate 없음, address 없음, match ambiguity, save failed를 구분한다. 검증되지 않은 % progress/success를 표시하지 않는다.
 - **데이터/개인정보:** external link는 장소 유입의 출처일 뿐 외부 photo/video 재게시물이 아니다. raw caption·private data를 log/render에 불필요하게 노출하지 않는다.

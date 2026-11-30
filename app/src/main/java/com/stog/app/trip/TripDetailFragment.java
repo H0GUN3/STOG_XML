@@ -391,7 +391,7 @@ public final class TripDetailFragment extends Fragment {
         Intent chooser = Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain")
             .putExtra(Intent.EXTRA_TEXT, getString(R.string.trip_invite_message, name, inviteUri)), getString(R.string.trip_share_chooser));
         if (android.os.Build.VERSION.SDK_INT >= 24)
-            chooser.putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, new android.content.ComponentName[] {new android.content.ComponentName(requireContext(), com.stog.app.MainActivity.class)});
+            chooser.putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, new android.content.ComponentName[] {new android.content.ComponentName(requireContext(), com.stog.app.ShareReceiverActivity.class)});
         startActivity(chooser);
     }
 

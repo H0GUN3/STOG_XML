@@ -28,7 +28,8 @@ public final class Social {
         }
     }
     public record Notice(String noticeId, String type, User actor, @Nullable String postId, @Nullable String tripId, @Nullable String tripName,
-                         @Nullable String commentPreview, String createdAt, boolean read) {}
+                         @Nullable String commentPreview, @Nullable String importJobId, @Nullable String importStatus, int importCount,
+                         String createdAt, boolean read) {}
 
     static User user(JSONObject json) throws JSONException {
         return new User(json.getString("user_id"), json.optString("display_name", ""), json.optBoolean("has_profile_image"));
@@ -62,14 +63,15 @@ public final class Social {
 
     static Notice notice(JSONObject json) throws JSONException {
         return new Notice(json.getString("notification_id"), json.getString("type"), user(json.getJSONObject("actor")), optional(json, "post_id"),
-            optional(json, "trip_id"), optional(json, "trip_name"), optional(json, "comment_preview"), json.getString("created_at"), json.optBoolean("read"));
+            optional(json, "trip_id"), optional(json, "trip_name"), optional(json, "comment_preview"), optional(json, "import_job_id"), optional(json, "import_status"),
+            json.optInt("import_count"), json.getString("created_at"), json.optBoolean("read"));
     }
 
     private static String text(JSONObject json, String key) { return json.isNull(key) ? "" : json.optString(key, ""); }
     @Nullable private static String optional(JSONObject json, String key) { return json.has(key) && !json.isNull(key) ? json.optString(key) : null; }
 
-    public static String localDate(String instant) {
-        try { return java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd").format(java.time.Instant.parse(instant).atZone(java.time.ZoneId.systemDefault())); }
+    public static String localDate(android.content.Context context, String instant) {
+        try { return java.time.format.DateTimeFormatter.ofPattern(context.getString(com.stog.app.R.string.date_pattern)).format(java.time.Instant.parse(instant).atZone(java.time.ZoneId.systemDefault())); }
         catch (java.time.format.DateTimeParseException invalid) { return ""; }
     }
 }

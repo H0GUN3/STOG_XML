@@ -25,7 +25,7 @@ final class NotificationService {
     private final SocialCursorCodec cursors;
 
     record Item(UUID notificationId, String type, ProfileService.UserRef actor, UUID postId, UUID tripId, String tripName, String commentPreview,
-        Instant createdAt, boolean read) {}
+        UUID importJobId, String importStatus, Integer importCount, Instant createdAt, boolean read) {}
     record Page(List<Item> notifications, String nextCursor, long unreadCount) {}
 
     NotificationService(JdbcTemplate jdbc, SocialCursorCodec cursors) { this.jdbc = jdbc; this.cursors = cursors; }
@@ -58,6 +58,12 @@ final class NotificationService {
             + ProfileService.blocked("m.user_id", "?"), joined, tripId, tripId, joined, joined, joined);
     }
 
+    /** LINK-IMPORT-002: the owner learns that their link import finished or failed; one per job. */
+    void placeImported(UUID owner, UUID jobId) {
+        jdbc.update("INSERT INTO notification(id,recipient_user_id,actor_user_id,type,import_job_id) VALUES (?,?,?,'PLACE_IMPORTED',?) "
+            + "ON CONFLICT (import_job_id) WHERE type='PLACE_IMPORTED' DO NOTHING", UUID.randomUUID(), owner, owner, jobId);
+    }
+
     Page list(UUID me, String cursor, int limit) {
         SocialCursorCodec.Position after = cursor == null ? null : cursors.decode(cursor, me, SocialCursorCodec.Endpoint.NOTIFICATIONS, SocialCursorCodec.NO_SCOPE);
         List<Object> parameters = new ArrayList<>(List.of(me));
@@ -71,10 +77,12 @@ final class NotificationService {
         // The trip name is shown only while the recipient can still see the trip.
         List<Item> rows = jdbc.query("SELECT n.id,n.type," + ProfileService.USER_COLUMNS + ",n.post_id,n.trip_id,CASE WHEN t.deleted_at IS NULL AND EXISTS "
                 + "(SELECT 1 FROM trip_member m WHERE m.trip_id=n.trip_id AND m.user_id=n.recipient_user_id) THEN t.name END,n.comment_preview,n.created_at,"
-                + "n.read_at IS NOT NULL FROM notification n JOIN stog_user u ON u.id=n.actor_user_id LEFT JOIN trip t ON t.id=n.trip_id "
+                + "n.read_at IS NOT NULL,n.import_job_id,j.status,(SELECT count(*) FROM place_import_candidate c WHERE c.job_id=n.import_job_id) "
+                + "FROM notification n JOIN stog_user u ON u.id=n.actor_user_id LEFT JOIN trip t ON t.id=n.trip_id LEFT JOIN place_import_job j ON j.id=n.import_job_id "
                 + "WHERE n.recipient_user_id=?" + NOT_BLOCKED + keyset + " ORDER BY n.created_at DESC,n.id DESC LIMIT ?",
             (rs, row) -> new Item(rs.getObject(1, UUID.class), rs.getString(2), ProfileService.user(rs, 3), rs.getObject(6, UUID.class),
-                rs.getObject(7, UUID.class), rs.getString(8), rs.getString(9), rs.getTimestamp(10).toInstant(), rs.getBoolean(11)), parameters.toArray());
+                rs.getObject(7, UUID.class), rs.getString(8), rs.getString(9), rs.getObject(12, UUID.class), rs.getString(13),
+                rs.getObject(12) == null ? null : rs.getInt(14), rs.getTimestamp(10).toInstant(), rs.getBoolean(11)), parameters.toArray());
         String next = null;
         if (rows.size() > limit) {
             rows = rows.subList(0, limit);

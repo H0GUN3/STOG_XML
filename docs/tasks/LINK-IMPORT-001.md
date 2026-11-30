@@ -28,3 +28,21 @@
 - 고친 결함: 앱이 꺼진 상태에서 공유하면 ViewModel 생성 전이라 죽던 문제, 앱이 열린 상태의 두 번째 공유가 전달되지 않던 문제(singleTask로 해결).
 - NOT_RUN: 실제 Instagram 앱에서의 공유(셸 인텐트로 대체), 백엔드 전체 Postgres 게이트, 실제 기기, 다른 게시물 형식 표본.
 - 한계: 게시물 2건 표본. 캡션에 장소를 적지 않은 게시물은 후보가 없다. Instagram 자동 수집 약관 검토는 배포 전 과제다.
+
+## LINK-IMPORT-002 공유 후 알림 흐름 (2026-11-30)
+
+- 상태: IMPLEMENTED, 에뮬레이터 VERIFIED(실제 게시물 4건). 승인: 2026-11-30 사용자 결정(공유 → 앱이 받음 → 알림 → 여행 선택 → 추출 장소 확인 → 담기).
+- 흐름: 공유 시트에서 STOG를 고르면 화면 없는 `ShareReceiverActivity`가 링크를 제출하고 토스트만 띄운 뒤 끝난다(사용자는 Instagram에 남음). 서버는 작업이 끝나거나 실패하면 `PLACE_IMPORTED` 알림을 남긴다. 알림을 누르면 가져오기 화면이 그 작업으로 열리고, 담을 여행을 고른 뒤 대조된 후보는 카드의 "바구니에 담기"로 바로 저장한다(기존 바구니 저장 API, plan_version·request_id 유지). 카드를 누르면 장소 상세, STOG에 없는 장소는 이름 검색.
+- 초대 링크·Instagram 외 글·로그인 없음은 예전처럼 `MainActivity`로 넘긴다. 앱이 꺼져 있으면 저장된 세션을 한 번 복원한 뒤 같은 request_id로 다시 보낸다.
+- 변경: V18 `notification.import_job_id`·`PLACE_IMPORTED`(수신자=행위자 허용, 작업당 1개, 작업 만료 7일에 함께 삭제), `NotificationService.placeImported`, `PlaceImportService`(완료·실패·시간 초과 때 알림), 알림 응답 `import_job_id/import_status/import_count`. 앱: `ShareReceiverActivity`, `NotificationsFragment`, `MainFragment.openImportJob`·복귀 시 배지 갱신, `PlaceImportFragment` 바로 담기, 초대 공유창 제외 대상 변경.
+- 증거: `assembleDebug` 성공. 백엔드 단위·컨트롤러 테스트 26건 통과(Postgres 게이트 `SemasPlaceImporterPostgresIntegrationTest` 5건은 기존처럼 실패). 개발 DB V18 적용(공개 서버 16:30 재시작). 에뮬레이터: 앱을 끈 상태에서 공유 인텐트 → 홈 화면 유지 → 앱을 열면 "새 알림 2개" → 알림 문구 → 누르면 가져오기 화면에 실패 상태(가짜 게시물 코드). 이전에 받은 실제 게시물 4건을 앱을 끈 상태에서 공유 → 알림 "장소 3곳/1곳/1곳/1곳" → "라이크라이크라이크"(찾음) 알림 열기 → 여행 없이 담기는 여행 선택 안내 → 진행 중 여행 선택 → "바구니에 담기" → 버튼이 "담았어요". 나머지 후보는 STOG에 없는 장소(신규 가게·행사, 계정명이 이름으로 잡힌 게시물 1건).
+- 고친 결함: 앱이 꺼진 상태의 공유가 세션 복원 전이라 로그인 만료로 처리되던 문제, 이전 화면의 여행 ID가 남아 여행 칸이 비었는데 담기가 진행되던 문제.
+- NOT_RUN: 실제 Instagram 앱 공유, 토스트 문구 표시(UI 덤프에 잡히지 않음). 푸시 알림은 없으므로 앱을 열어야 알림을 본다.
+## LINK-IMPORT-003 AI 캡션 읽기와 미등록 장소 추가 (2026-11-30)
+
+- 캡션은 학교 AI 게이트웨이(무료, `STOG_AI_BASE_URL`/`STOG_AI_API_KEY`, 모델 `gpt-6.2-sol`)로 읽는다. 모델이 돌려준 이름·주소가 캡션 원문에 그대로 있을 때만 후보로 쓰고, 설정이 없거나 실패하면 기존 규칙(📍/주소: 줄)으로 읽는다. 결과: 계정명이 이름으로 잡히던 게시물이 "슬링"(확인 필요)·"예술 공간 결"(찾음)·"애드리브"(찾음)로, 행사 게시물(밤밤페스타)은 후보 없음.
+- 미등록 후보는 "새 장소로 추가하고 담기"로 사용자가 고를 때만 공통 Place(`USER_IMPORT`)로 추가한다. 위치는 같은 도로명주소의 카탈로그 장소 좌표를 빌린다(새 지오코딩 API 없음, V19 road_address 삼중자 인덱스). 시군구가 여러 곳이면 추가하지 않는다. 같은 이름이 150m 안에 있으면 그 장소를 쓴다. 게시물 첫 사진은 Instagram CDN에서만 받아 480px JPEG(최대 128KB)로 작업에 두고, 새 장소의 `place_photo`로 옮긴다.
+- 변경: V19(`place_import_job.thumbnail_jpeg`, `place_photo`, 인덱스), `CaptionPlaceExtractor`, `PlaceImportService.addPlace`, `POST /api/place-imports/{id}/candidates/{ordinal}/place`, `GET /api/places/{id}/photo`, 후보 응답 `ordinal`. 앱: 후보 버튼, `TripViewModel.addImportedPlace`, `PlaceImageLoader`의 서버 사진 경로.
+- 증거: API로 "신당동하늘즉석떡볶이" 추가(군산시 미제길 25, 좌표 차용) → 재요청 같은 장소, 사진 200 image/jpeg 46,883B, 검색 1위·사진 있음. 에뮬레이터: 이전 작업의 같은 미등록 후보에서 여행 선택 → 버튼 → 기존 장소 재사용 연결 → "담았어요". USER_IMPORT 1곳.
+- 고친 결함: V19의 `gin_trgm_ops`를 스키마 없이 써서 서버 기동 실패(공개 서버 수 분 중단) → `public.gin_trgm_ops`. `source_snapshot` 20자 초과로 추가 실패 → 날짜로.
+- 한계: 사용자 추가 장소는 모든 사용자 검색에 보인다(신고·정리 기능 없음). 도로명이 아닌 주소(지번·"덕진공원 일원")는 추가할 수 없다. 화면의 사진 표시는 덤프로만 확인(캡처 없음).

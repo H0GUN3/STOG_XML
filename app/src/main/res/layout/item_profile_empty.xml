@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_horizontal"
+    android:orientation="vertical"
+    android:paddingVertical="@dimen/profile_empty_padding">
+    <ImageView
+        android:layout_width="@dimen/profile_empty_ring"
+        android:layout_height="@dimen/profile_empty_ring"
+        android:background="@drawable/profile_empty_ring"
+        android:importantForAccessibility="no"
+        android:padding="@dimen/profile_empty_icon_inset"
+        android:src="@drawable/ic_camera_24" />
+    <com.google.android.material.textview.MaterialTextView
+        style="@style/TextAppearance.Material3.TitleMedium"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_medium"
+        android:text="@string/profile_posts_empty"
+        android:textColor="?attr/colorOnSurface" />
+</LinearLayout>

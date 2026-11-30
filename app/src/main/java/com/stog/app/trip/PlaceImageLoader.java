@@ -19,7 +19,10 @@ import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** Loads public place images (TourAPI host only) off the main thread; the view's tag decides whether a late result still applies. */
+/**
+ * Loads place images off the main thread: public TourAPI images directly, and STOG's own place/post photo paths through the signed-in
+ * client. The view's tag decides whether a late result still applies.
+ */
 final class PlaceImageLoader {
     private static final Set<String> ALLOWED_HOSTS = Set.of("tong.visitkorea.or.kr");
     private static final int MAX_BYTES = 2 * 1024 * 1024;
@@ -33,11 +36,22 @@ final class PlaceImageLoader {
 
     static void bind(ImageView view, String url, int maxEdge) {
         view.setImageDrawable(null);
-        if (!allowed(url)) { view.setTag(null); view.setVisibility(View.GONE); return; }
+        boolean own = url != null && url.startsWith("/api/");
+        if (!own && !allowed(url)) { view.setTag(null); view.setVisibility(View.GONE); return; }
         view.setTag(url); view.setVisibility(View.VISIBLE);
         Bitmap cached = CACHE.get(url);
         if (cached != null) { view.setImageBitmap(cached); return; }
         WeakReference<ImageView> target = new WeakReference<>(view);
+        if (own) {
+            com.stog.app.StogApplication.api(view.getContext()).placeImage(url, result -> {
+                Bitmap bitmap = result.outcome() == AuthApiClient.CoverImageOutcome.CONTENT ? result.bitmap() : null;
+                if (bitmap != null) CACHE.put(url, bitmap);
+                ImageView current = target.get();
+                if (current == null || !url.equals(current.getTag())) return;
+                if (bitmap == null) current.setVisibility(View.GONE); else current.setImageBitmap(bitmap);
+            });
+            return;
+        }
         WORKER.execute(() -> {
             Bitmap bitmap = fetch(url, maxEdge);
             if (bitmap != null) CACHE.put(url, bitmap);

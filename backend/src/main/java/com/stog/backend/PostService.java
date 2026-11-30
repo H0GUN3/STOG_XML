@@ -46,8 +46,9 @@ final class PostService {
         + "EXISTS (SELECT 1 FROM post_like l WHERE l.post_id=p.id AND l.user_id=?),p.edited_at IS NOT NULL";
     /** Post {@code p} is blocked for the viewer; binds the viewer twice. */
     private static final String NOT_BLOCKED = " AND NOT " + ProfileService.blocked("?", "p.author_user_id");
-    /** Post {@code p} is neither reported by nor blocked for the viewer; binds the viewer three times. */
-    private static final String NOT_HIDDEN = " AND NOT EXISTS (SELECT 1 FROM post_report pr WHERE pr.post_id=p.id AND pr.reporter_user_id=?)" + NOT_BLOCKED;
+    /** Post {@code p} is shared, or private and the viewer's own; neither reported by nor blocked for the viewer; binds the viewer four times. */
+    private static final String NOT_HIDDEN = " AND (p.visibility='PUBLIC' OR p.author_user_id=?)"
+        + " AND NOT EXISTS (SELECT 1 FROM post_report pr WHERE pr.post_id=p.id AND pr.reporter_user_id=?)" + NOT_BLOCKED;
     private static final String POST_FROM = " FROM post p JOIN stog_user u ON u.id=p.author_user_id LEFT JOIN place pl ON pl.id=p.place_id ";
 
     private final JdbcTemplate jdbc;
@@ -57,7 +58,12 @@ final class PostService {
     private final SocialCursorCodec cursors;
     private final NotificationService notifications;
 
-    record Draft(UUID requestId, String kind, String caption, UUID placeId, List<UUID> recordIds) {}
+    static final Set<String> VISIBILITIES = Set.of("PUBLIC", "PRIVATE");
+    private static final String SHARED = " AND p.visibility='PUBLIC'";
+
+    record Draft(UUID requestId, String kind, String caption, UUID placeId, List<UUID> recordIds, String visibility) {
+        Draft(UUID requestId, String kind, String caption, UUID placeId, List<UUID> recordIds) { this(requestId, kind, caption, placeId, recordIds, null); }
+    }
     record Created(Post post, boolean created) {}
     record PlaceRef(UUID placeId, String name) {}
     record Photo(int index, int width, int height, BigDecimal latitude, BigDecimal longitude) {}
@@ -128,8 +134,8 @@ final class PostService {
                     throw new SocialException(400, "RECORDS_NOT_IN_SAME_TRIP", "Trip posts need records of one trip");
             }
         }
-        jdbc.update("INSERT INTO post(id,author_user_id,request_id,input_sha256,kind,caption,place_id,trip_id) VALUES (?,?,?,?,?,?,?,?)",
-            postId, author, draft.requestId(), fingerprint, draft.kind(), draft.caption(), draft.placeId(), tripId);
+        jdbc.update("INSERT INTO post(id,author_user_id,request_id,input_sha256,kind,caption,place_id,trip_id,visibility) VALUES (?,?,?,?,?,?,?,?,?)",
+            postId, author, draft.requestId(), fingerprint, draft.kind(), draft.caption(), draft.placeId(), tripId, draft.visibility());
         for (int i = 0; i < draft.recordIds().size(); i++)
             jdbc.update("INSERT INTO post_photo(post_id,photo_index,record_id) VALUES (?,?,?)", postId, i, draft.recordIds().get(i));
         for (int i = 0; i < stored.size(); i++) {
@@ -162,18 +168,24 @@ final class PostService {
     }
 
     Page feed(UUID viewer, String cursor, int limit) {
-        return page(viewer, SocialCursorCodec.Endpoint.FEED, SocialCursorCodec.NO_SCOPE, cursor, limit, "", "p.created_at", "", List.of());
+        return page(viewer, SocialCursorCodec.Endpoint.FEED, SocialCursorCodec.NO_SCOPE, cursor, limit, "", "p.created_at", SHARED, List.of());
     }
 
     Page byAuthor(UUID viewer, UUID author, String cursor, int limit) {
         if (!Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM stog_user WHERE id=?)", Boolean.class, author)))
             throw SocialException.userNotFound();
-        return page(viewer, SocialCursorCodec.Endpoint.USER_POSTS, author, cursor, limit, "", "p.created_at", " AND p.author_user_id=?", List.of(author));
+        return page(viewer, SocialCursorCodec.Endpoint.USER_POSTS, author, cursor, limit, "", "p.created_at", SHARED + " AND p.author_user_id=?", List.of(author));
+    }
+
+    /** The viewer's own private posts; nobody else can list them. */
+    Page privatePosts(UUID viewer, String cursor, int limit) {
+        return page(viewer, SocialCursorCodec.Endpoint.PRIVATE_POSTS, SocialCursorCodec.NO_SCOPE, cursor, limit, "", "p.created_at",
+            " AND p.visibility='PRIVATE' AND p.author_user_id=?", List.of(viewer));
     }
 
     Page liked(UUID viewer, String cursor, int limit) {
         return page(viewer, SocialCursorCodec.Endpoint.LIKED_POSTS, SocialCursorCodec.NO_SCOPE, cursor, limit,
-            "JOIN post_like ml ON ml.post_id=p.id AND ml.user_id=? ", "ml.created_at", "", List.of(viewer));
+            "JOIN post_like ml ON ml.post_id=p.id AND ml.user_id=? ", "ml.created_at", SHARED, List.of(viewer));
     }
 
     private Page page(UUID viewer, SocialCursorCodec.Endpoint endpoint, UUID scope, String cursor, int limit, String join, String sortAt, String filter,
@@ -200,7 +212,7 @@ final class PostService {
             parameters.add(Timestamp.from(after.at()));
             parameters.add(after.id());
         }
-        parameters.addAll(List.of(viewer, viewer, viewer));
+        parameters.addAll(List.of(viewer, viewer, viewer, viewer));
         parameters.add(limit);
         List<Row> rows = jdbc.query("SELECT " + POST_COLUMNS + "," + sortAt + POST_FROM + join + "WHERE " + VISIBLE + filter + keyset + NOT_HIDDEN
                 + " ORDER BY " + sortAt + " DESC,p.id DESC LIMIT ?",
@@ -234,7 +246,7 @@ final class PostService {
                 + "FROM post_photo ph JOIN post p ON p.id=ph.post_id LEFT JOIN record_entry r ON r.id=ph.record_id WHERE ph.post_id=? AND ph.photo_index=? AND "
                 + PHOTO_VISIBLE + NOT_HIDDEN,
             (rs, row) -> new Object[] {rs.getObject(1, UUID.class), rs.getLong(2), rs.getLong(3), rs.getObject(4, UUID.class), rs.getLong(5), rs.getLong(6)},
-            postId, index, viewer, viewer, viewer);
+            postId, index, viewer, viewer, viewer, viewer);
         if (rows.isEmpty()) throw photoNotFound();
         Object[] row = rows.get(0);
         if (row[0] != null) return images.read(SocialImageStorage.Area.POSTS, (UUID) row[0], thumbnail, (Long) (thumbnail ? row[2] : row[1]));
@@ -255,7 +267,7 @@ final class PostService {
         if (reason == null || !REPORT_REASONS.contains(reason)) throw SocialException.invalid();
         String detail = rawDetail == null ? null : text(rawDetail, MAX_REPORT_DETAIL);
         transaction.executeWithoutResult(status -> {
-            List<UUID> authors = jdbc.query("SELECT p.author_user_id FROM post p WHERE p.id=? AND " + VISIBLE + NOT_BLOCKED,
+            List<UUID> authors = jdbc.query("SELECT p.author_user_id FROM post p WHERE p.id=? AND " + VISIBLE + SHARED + NOT_BLOCKED,
                 (rs, row) -> rs.getObject(1, UUID.class), postId, viewer, viewer);
             if (authors.isEmpty()) throw SocialException.postNotFound();
             if (authors.get(0).equals(viewer)) throw SocialException.invalid();
@@ -366,7 +378,7 @@ final class PostService {
     /** Author of a post the viewer may see and act on (not reported by the viewer, no block either way). */
     private UUID visibleAuthor(UUID viewer, UUID postId) {
         List<UUID> rows = jdbc.query("SELECT p.author_user_id FROM post p WHERE p.id=? AND " + VISIBLE + NOT_HIDDEN + " FOR SHARE OF p",
-            (rs, row) -> rs.getObject(1, UUID.class), postId, viewer, viewer, viewer);
+            (rs, row) -> rs.getObject(1, UUID.class), postId, viewer, viewer, viewer, viewer);
         if (rows.isEmpty()) throw SocialException.postNotFound();
         return rows.get(0);
     }
@@ -382,8 +394,10 @@ final class PostService {
             case "GENERAL" -> { if (!records.isEmpty() || imageCount < 1 || imageCount > MAX_PHOTOS) throw SocialException.invalid(); }
             default -> throw SocialException.invalid();
         }
+        String visibility = draft.visibility() == null ? "PUBLIC" : draft.visibility();
+        if (!VISIBILITIES.contains(visibility)) throw SocialException.invalid();
         String caption = draft.caption() == null ? null : text(draft.caption(), MAX_CAPTION);
-        return new Draft(draft.requestId(), draft.kind(), caption, draft.placeId(), Collections.unmodifiableList(records));
+        return new Draft(draft.requestId(), draft.kind(), caption, draft.placeId(), Collections.unmodifiableList(records), visibility);
     }
 
     /** Optional free text: trimmed, at most {@code max} code points, line breaks only; empty means none. */
@@ -415,6 +429,7 @@ final class PostService {
             update(digest, draft.caption() == null ? "\u0000" : draft.caption());
             update(digest, String.valueOf(draft.placeId()));
             for (UUID record : draft.recordIds()) update(digest, record.toString());
+            update(digest, draft.visibility() == null ? "PUBLIC" : draft.visibility());
             for (SocialImageStorage.Stored image : stored) { digest.update((byte) 1); digest.update(image.sha256()); }
             return digest.digest();
         } catch (NoSuchAlgorithmException exception) {

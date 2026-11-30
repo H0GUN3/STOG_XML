@@ -10,7 +10,8 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:background="?attr/colorSurface"
+        android:background="@drawable/stog_section_surface"
+        android:elevation="@dimen/section_elevation"
         android:paddingHorizontal="@dimen/screen_padding_horizontal"
         android:paddingTop="@dimen/space_medium"
         android:paddingBottom="@dimen/aform_space_16">

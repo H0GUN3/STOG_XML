@@ -12,12 +12,15 @@ import androidx.core.content.ContextCompat;
 import com.mapbox.geojson.Feature;
 import com.mapbox.geojson.FeatureCollection;
 import com.mapbox.geojson.Point;
+import com.mapbox.geojson.Polygon;
 import com.mapbox.maps.CameraOptions;
 import com.mapbox.maps.MapView;
 import com.mapbox.maps.MapboxMap;
 import com.mapbox.maps.QueriedRenderedFeature;
 import com.mapbox.maps.RenderedQueryGeometry;
 import com.mapbox.maps.RenderedQueryOptions;
+import com.mapbox.maps.ScreenBox;
+import com.mapbox.maps.ScreenCoordinate;
 import com.mapbox.maps.Style;
 import com.mapbox.maps.extension.localization.StyleInterfaceExtensionKt;
 import com.mapbox.maps.extension.style.expressions.generated.Expression;
@@ -49,11 +52,13 @@ import com.mapbox.maps.plugin.annotation.generated.PolygonAnnotationManagerKt;
 import com.mapbox.maps.plugin.annotation.generated.PolygonAnnotationOptions;
 import com.mapbox.maps.plugin.attribution.AttributionUtils;
 import com.mapbox.maps.plugin.gestures.GesturesUtils;
+import com.mapbox.maps.plugin.gestures.OnMapClickListener;
 import com.mapbox.maps.plugin.logo.LogoUtils;
 import com.mapbox.maps.plugin.scalebar.ScaleBarUtils;
 import com.stog.app.R;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -63,7 +68,7 @@ import java.util.Map;
 public final class StogMap {
     private static final double PLACE_ZOOM = 14.0;
     private static final double TILE_SIZE = 512.0;
-    private static final String CELL_OUTLINE_LAYER = "stog-cell-outline", CELL_PHOTO_PREFIX = "stog-cell-photo-";
+    private static final String CELL_FILL_LAYER = "stog-cell-fill", CELL_OUTLINE_LAYER = "stog-cell-outline", CELL_PHOTO_PREFIX = "stog-cell-photo-";
     private static final String CELL_BADGE_SOURCE = "stog-cell-badges", CELL_BADGE_LAYER = "stog-cell-badge", CELL_CLUSTER_LAYER = "stog-cell-cluster";
     private static final String CELL_BADGE_IMAGE_PREFIX = "stog-cell-badge-", CELL_CLUSTER_IMAGE = "stog-cell-cluster-badge";
     private static final String CELL_ID = "cell_id", BADGE_IMAGE = "badge", POINT_COUNT = "point_count";
@@ -77,6 +82,8 @@ public final class StogMap {
     interface PlaceTap { void open(String placeId); }
     public record CellShape(String cellId, List<Point> ring) {}
     public interface CellTap { void open(String cellId); }
+    public interface BlankTap { boolean open(); }
+    private record CellTaps(Map<String, String> cells, CellTap cell, @Nullable BlankTap blank) {}
     private record Managers(CircleAnnotationManager markers, PointAnnotationManager labels) {}
 
     private StogMap() {}
@@ -145,11 +152,14 @@ public final class StogMap {
      * A res-10 hexagon vanishes at city zoom, so below {@link #CELL_BADGE_MAX_ZOOM} each cell is also a fixed-screen-size hexagon badge,
      * and nearby badges merge into one badge showing their count. The outline layer has a fixed id so cell photos can be placed under it.
      */
-    public static void showCells(MapView map, List<CellShape> shapes, CellTap tap) {
+    public static void showCells(MapView map, List<CellShape> shapes, CellTap tap, @Nullable BlankTap blankTap) {
+        CellTaps taps = new CellTaps(new HashMap<>(), tap, blankTap);
+        map.setTag(R.id.map_cell_tap, taps);
         mapboxMap(map).getStyle(style -> {
+            if (map.getTag(R.id.map_cell_tap) != taps) return;
             AnnotationPlugin annotations = AnnotationsUtils.getAnnotations(map);
             if (map.getTag(R.id.map_cell_manager) instanceof PolygonAnnotationManager previous) annotations.removeAnnotationManager(previous);
-            PolygonAnnotationManager polygons = PolygonAnnotationManagerKt.createPolygonAnnotationManager(annotations, new AnnotationConfig());
+            PolygonAnnotationManager polygons = PolygonAnnotationManagerKt.createPolygonAnnotationManager(annotations, new AnnotationConfig(null, CELL_FILL_LAYER, CELL_FILL_LAYER));
             map.setTag(R.id.map_cell_manager, polygons);
             if (map.getTag(R.id.map_cell_outline) instanceof PolylineAnnotationManager previousOutline) annotations.removeAnnotationManager(previousOutline);
             PolylineAnnotationManager outlines = PolylineAnnotationManagerKt.createPolylineAnnotationManager(annotations, new AnnotationConfig(null, CELL_OUTLINE_LAYER, CELL_OUTLINE_LAYER));
@@ -157,10 +167,9 @@ public final class StogMap {
             int dotStroke = ContextCompat.getColor(map.getContext(), R.color.map_marker_stroke);
             List<Feature> badges = new ArrayList<>();
             int fill = ContextCompat.getColor(map.getContext(), R.color.map_cell_fill), line = ContextCompat.getColor(map.getContext(), R.color.map_cell_line);
-            Map<String, String> cellByShape = new HashMap<>();
             for (CellShape shape : shapes) {
                 PolygonAnnotation polygon = polygons.create(new PolygonAnnotationOptions().withPoints(List.of(shape.ring())).withFillColor(fill).withFillOpacity(0.3).withFillOutlineColor(line));
-                cellByShape.put(polygon.getId(), shape.cellId());
+                taps.cells().put(polygon.getId(), shape.cellId());
                 // A light halo under the brand line keeps the edge readable on both photos and map tiles; round joins soften the corners.
                 outlines.create(new PolylineAnnotationOptions().withPoints(shape.ring()).withLineColor(dotStroke).withLineWidth(6.0)
                     .withLineJoin(LineJoin.ROUND).withLineOpacity(0.9).withLineSortKey(0.0));
@@ -172,10 +181,8 @@ public final class StogMap {
                 badges.add(badge);
                 style.addImage(CELL_BADGE_IMAGE_PREFIX + shape.cellId(), cellBadge(map.getContext(), null, null));
             }
-            polygons.addClickListener(polygon -> { String id = cellByShape.get(polygon.getId()); if (id != null) tap.open(id); return id != null; });
             showBadges(map, style, FeatureCollection.fromFeatures(badges));
-            map.setTag(R.id.map_cell_tap, tap);
-            listenBadgeTaps(map);
+            listenCellTaps(map);
         });
     }
 
@@ -185,6 +192,7 @@ public final class StogMap {
         SourceUtils.addSource(style, new GeoJsonSource.Builder(CELL_BADGE_SOURCE).featureCollection(badges)
             .cluster(true).clusterRadius(CELL_CLUSTER_RADIUS).clusterMaxZoom(CELL_CLUSTER_MAX_ZOOM).build());
         style.addImage(CELL_CLUSTER_IMAGE, cellBadge(map.getContext(), null, ContextCompat.getColor(map.getContext(), R.color.map_cell_line)));
+        // Above this zoom the cell's own photo hexagon is large enough; a badge on top of it would draw the cell twice.
         LayerUtils.addLayer(style, new SymbolLayer(CELL_BADGE_LAYER, CELL_BADGE_SOURCE).filter(Expression.not(Expression.has(POINT_COUNT)))
             .iconImage(Expression.get(BADGE_IMAGE)).iconAllowOverlap(true).iconIgnorePlacement(true).maxZoom(CELL_BADGE_MAX_ZOOM));
         LayerUtils.addLayer(style, new SymbolLayer(CELL_CLUSTER_LAYER, CELL_BADGE_SOURCE).filter(Expression.has(POINT_COUNT))
@@ -193,25 +201,95 @@ public final class StogMap {
             .textColor(ContextCompat.getColor(map.getContext(), R.color.map_marker_stroke)).maxZoom(CELL_BADGE_MAX_ZOOM));
     }
 
-    /** One click listener per map: a single badge opens its cell, a counted badge zooms in two levels around it. */
-    private static void listenBadgeTaps(MapView map) {
+    /** One rendered hit test decides between badge, cluster, polygon and blank space. */
+    private static void listenCellTaps(MapView map) {
         if (map.getTag(R.id.map_cell_badge_click) != null) return;
-        map.setTag(R.id.map_cell_badge_click, Boolean.TRUE);
-        GesturesUtils.getGestures(map).addOnMapClickListener(point -> {
+        OnMapClickListener listener = point -> {
+            if (!(map.getTag(R.id.map_cell_tap) instanceof CellTaps taps)) return true;
             MapboxMap mapbox = mapboxMap(map);
-            mapbox.queryRenderedFeatures(new RenderedQueryGeometry(mapbox.pixelForCoordinate(point)),
-                new RenderedQueryOptions(List.of(CELL_BADGE_LAYER, CELL_CLUSTER_LAYER), null), result -> map.post(() -> {
+            com.mapbox.maps.CameraState camera = mapbox.getCameraState();
+            ScreenCoordinate finger = mapbox.pixelForCoordinate(point);
+            mapbox.queryRenderedFeatures(new RenderedQueryGeometry(finger),
+                new RenderedQueryOptions(Arrays.asList(CELL_BADGE_LAYER, CELL_CLUSTER_LAYER, CELL_FILL_LAYER), null), result -> map.post(() -> {
+                    if (map.getTag(R.id.map_cell_tap) != taps || !map.isAttachedToWindow()
+                            || !camera.equals(mapbox.getCameraState())) return;
                     List<QueriedRenderedFeature> hits = result.getValue();
-                    if (hits == null || hits.isEmpty()) return;
-                    Feature feature = hits.get(0).getQueriedFeature().getFeature();
-                    if (feature.hasProperty(POINT_COUNT) && feature.geometry() instanceof Point centre) {
-                        mapbox.setCamera(new CameraOptions.Builder().center(centre).zoom(mapbox.getCameraState().getZoom() + 2).build());
-                    } else if (feature.hasProperty(CELL_ID) && map.getTag(R.id.map_cell_tap) instanceof CellTap tap) {
-                        tap.open(feature.getStringProperty(CELL_ID));
+                    if (hits == null) return; // A failed query is not blank map space.
+                    // Badges take precedence even where they cover a polygon.
+                    for (QueriedRenderedFeature hit : hits) {
+                        Feature feature = hit.getQueriedFeature().getFeature();
+                        if (openCellBadge(mapbox, taps, feature)) return;
                     }
+                    for (QueriedRenderedFeature hit : hits) {
+                        Feature feature = hit.getQueriedFeature().getFeature();
+                        if (!feature.hasProperty(PolygonAnnotation.ID_KEY)) continue;
+                        String id = taps.cells().get(feature.getStringProperty(PolygonAnnotation.ID_KEY));
+                        if (id != null) { taps.cell().open(id); return; }
+                    }
+                    if (!hits.isEmpty() || taps.blank() == null) return;
+                    double half = map.getResources().getDimension(R.dimen.home_cell_touch_target) / 2.0;
+                    ScreenBox target = new ScreenBox(new ScreenCoordinate(finger.getX() - half, finger.getY() - half),
+                            new ScreenCoordinate(finger.getX() + half, finger.getY() + half));
+                    mapbox.queryRenderedFeatures(new RenderedQueryGeometry(target),
+                        new RenderedQueryOptions(Arrays.asList(CELL_BADGE_LAYER, CELL_CLUSTER_LAYER, CELL_FILL_LAYER), null), nearby -> map.post(() -> {
+                            if (map.getTag(R.id.map_cell_tap) != taps || !map.isAttachedToWindow()
+                                    || !camera.equals(mapbox.getCameraState())) return;
+                            List<QueriedRenderedFeature> candidates = nearby.getValue();
+                            if (candidates == null) return;
+                            Feature nearest = null;
+                            double distance = Double.MAX_VALUE;
+                            boolean symbol = false;
+                            for (QueriedRenderedFeature candidate : candidates) {
+                                Feature feature = candidate.getQueriedFeature().getFeature();
+                                boolean badge = feature.geometry() instanceof Point
+                                        && (feature.hasProperty(CELL_ID) || feature.hasProperty(POINT_COUNT));
+                                Point centre;
+                                if (badge) centre = (Point) feature.geometry();
+                                else if (feature.geometry() instanceof Polygon polygon && feature.hasProperty(PolygonAnnotation.ID_KEY)
+                                        && taps.cells().containsKey(feature.getStringProperty(PolygonAnnotation.ID_KEY)))
+                                    centre = centroid(polygon.coordinates().get(0));
+                                else continue;
+                                ScreenCoordinate pixel = mapbox.pixelForCoordinate(centre);
+                                double dx = pixel.getX() - finger.getX(), dy = pixel.getY() - finger.getY();
+                                if (Math.abs(dx) > half || Math.abs(dy) > half) continue;
+                                double squared = dx * dx + dy * dy;
+                                if ((!symbol && badge) || (symbol == badge && squared < distance)) {
+                                    nearest = feature; distance = squared; symbol = badge;
+                                }
+                            }
+                            if (nearest != null) {
+                                if (!openCellBadge(mapbox, taps, nearest))
+                                    taps.cell().open(taps.cells().get(nearest.getStringProperty(PolygonAnnotation.ID_KEY)));
+                                return;
+                            }
+                            // A rejected navigation leaves the home map ready for the next eligible tap.
+                            if (taps.blank().open()) map.setTag(R.id.map_cell_tap, null);
+                        }));
                 }));
-            return false;
-        });
+            return true;
+        };
+        map.setTag(R.id.map_cell_badge_click, listener);
+        GesturesUtils.getGestures(map).addOnMapClickListener(listener);
+    }
+
+    private static boolean openCellBadge(MapboxMap mapbox, CellTaps taps, Feature feature) {
+        if (feature.hasProperty(POINT_COUNT) && feature.geometry() instanceof Point centre) {
+            mapbox.setCamera(new CameraOptions.Builder().center(centre).zoom(mapbox.getCameraState().getZoom() + 2).build());
+            return true;
+        }
+        if (feature.hasProperty(CELL_ID)) {
+            taps.cell().open(feature.getStringProperty(CELL_ID));
+            return true;
+        }
+        return false;
+    }
+
+    /** Invalidates in-flight style/query callbacks before the owning fragment view is removed. */
+    public static void clearCellTaps(MapView map) {
+        map.setTag(R.id.map_cell_tap, null);
+        if (map.getTag(R.id.map_cell_badge_click) instanceof OnMapClickListener listener)
+            GesturesUtils.getGestures(map).removeOnMapClickListener(listener);
+        map.setTag(R.id.map_cell_badge_click, null);
     }
 
     /**
@@ -343,6 +421,10 @@ public final class StogMap {
 
     /** One point centres at street zoom; several are fitted once the view has a size. */
     public static void fit(MapView map, List<Point> points) {
+        fit(map, points, false);
+    }
+
+    public static void fit(MapView map, List<Point> points, boolean home) {
         if (points.isEmpty()) return;
         if (points.size() == 1) {
             mapboxMap(map).setCamera(new CameraOptions.Builder().center(points.get(0)).zoom(PLACE_ZOOM).build());
@@ -352,22 +434,23 @@ public final class StogMap {
             map.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
                 @Override public void onLayoutChange(View view, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
                     if (r - l == 0 || b - t == 0) return;
-                    view.removeOnLayoutChangeListener(this); fitBounds(map, points);
+                    view.removeOnLayoutChangeListener(this); fitBounds(map, points, home);
                 }
             });
             return;
         }
-        fitBounds(map, points);
+        fitBounds(map, points, home);
     }
 
     private static MapboxMap mapboxMap(MapView map) { return map.getMapboxMap(); }
 
-    private static void fitBounds(MapView map, List<Point> points) {
+    private static void fitBounds(MapView map, List<Point> points, boolean home) {
         double west = 180, east = -180, south = 90, north = -90;
         for (Point point : points) { west = Math.min(west, point.longitude()); east = Math.max(east, point.longitude()); south = Math.min(south, point.latitude()); north = Math.max(north, point.latitude()); }
         float density = map.getResources().getDisplayMetrics().density;
         double padding = map.getResources().getDimension(R.dimen.map_bounds_padding) / density;
-        double width = Math.max(1, map.getWidth() / density - 2 * padding), height = Math.max(1, map.getHeight() / density - 2 * padding);
+        double vertical = home ? map.getResources().getDimension(R.dimen.home_map_vertical_padding) / density : padding;
+        double width = Math.max(1, map.getWidth() / density - 2 * padding), height = Math.max(1, map.getHeight() / density - 2 * vertical);
         double x0 = mercatorX(west), x1 = mercatorX(east), y0 = mercatorY(north), y1 = mercatorY(south);
         double zoom = Math.min(log2(width / (Math.max(x1 - x0, 1e-9) * TILE_SIZE)), log2(height / (Math.max(y1 - y0, 1e-9) * TILE_SIZE)));
         double centerLat = Math.toDegrees(Math.atan(Math.sinh(Math.PI * (1 - (y0 + y1)))));

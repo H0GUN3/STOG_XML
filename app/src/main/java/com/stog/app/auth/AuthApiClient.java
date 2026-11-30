@@ -75,8 +75,10 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
                 try {
                     Tokens tokens = tokenRequest("/api/auth/refresh", new JSONObject().put("refresh_token", refresh));
                     succeeded = accept(tokens, generation);
-                } catch (IOException | JSONException | GeneralSecurityException ignored) {
+                } catch (RefreshRejected | JSONException | GeneralSecurityException rejected) {
                     clearLocal(generation);
+                } catch (IOException unreachable) {
+                    // The server could not be reached: keep the refresh token so the next start can restore the session.
                 }
             }
             List<AuthStateMachine.CompletionCallback> callbacks;
@@ -371,6 +373,11 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
     public void profileImage(String userId, boolean thumbnail, CoverImageCallback callback) {
         image("/api/users/" + userId + "/profile-image?thumbnail=" + thumbnail, thumbnail, callback);
     }
+    /** A place picture served by STOG itself (user-added place photo or a public post photo), fetched with the session. */
+    public void placeImage(String path, CoverImageCallback callback) {
+        if (!path.startsWith("/api/places/") && !path.startsWith("/api/posts/")) { main.post(() -> callback.completed(CoverImageResult.error())); return; }
+        image(path, false, callback);
+    }
     private void image(String path, boolean thumbnail, CoverImageCallback callback) {
         final long generation; synchronized (this) { generation = authGeneration; }
         int cap = thumbnail ? MAX_THUMBNAIL_BYTES : MAX_DISPLAY_BYTES;
@@ -469,6 +476,27 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         sendImport("GET", "/api/place-imports/" + jobId, null, null, callback);
     }
 
+    /** LINK-IMPORT-003: adds an unmatched candidate as a new place; the result candidate then carries that place. */
+    public void addImportPlace(String jobId, int ordinal, AddPlaceCallback callback) {
+        final long generation; synchronized (this) { generation = authGeneration; }
+        executor.execute(() -> {
+            AddPlaceResult result;
+            try {
+                ProtectedResponse response = protectedResponse("POST", "/api/place-imports/" + jobId + "/candidates/" + ordinal + "/place", new JSONObject(), generation,
+                    MAX_PLACE_RESPONSE_BYTES);
+                if (response.authEnded()) result = new AddPlaceResult(AddPlaceOutcome.AUTH_ENDED, null);
+                else if (response.response().statusCode() == HttpURLConnection.HTTP_OK)
+                    result = new AddPlaceResult(AddPlaceOutcome.SUCCESS, parseCandidate(new JSONObject(response.response().body())));
+                else {
+                    String code = errorCodeValue(response.response());
+                    result = new AddPlaceResult("ADDRESS_NOT_FOUND".equals(code) || "ADDRESS_AMBIGUOUS".equals(code) || "PLACE_NAME_MISSING".equals(code)
+                        ? AddPlaceOutcome.NOT_LOCATED : AddPlaceOutcome.RETRYABLE_ERROR, null);
+                }
+            } catch (IOException | JSONException exception) { result = new AddPlaceResult(AddPlaceOutcome.RETRYABLE_ERROR, null); }
+            AddPlaceResult delivered = result; main.post(() -> callback.completed(delivered));
+        });
+    }
+
     private void sendImport(String method, String path, String url, String requestId, ImportCallback callback) {
         final long generation; synchronized (this) { generation = authGeneration; }
         executor.execute(() -> {
@@ -493,19 +521,22 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         if (!java.util.Set.of("QUEUED", "RUNNING", "DONE", "FAILED").contains(jobStatus)) throw new JSONException("Invalid import status");
         List<ImportCandidate> candidates = new ArrayList<>();
         org.json.JSONArray array = json.getJSONArray("candidates");
-        for (int index = 0; index < array.length() && index < 10; index++) {
-            JSONObject item = array.getJSONObject(index);
-            String match = requiredString(item, "match_status");
-            if (!java.util.Set.of("MATCHED", "AMBIGUOUS", "UNMATCHED").contains(match)) throw new JSONException("Invalid match status");
-            Place place = null;
-            if (item.has("place") && !item.isNull("place")) {
-                JSONObject summary = item.getJSONObject("place");
-                place = new Place(canonicalUuid(requiredString(summary, "place_id")), requiredString(summary, "name"), optionalString(summary, "category"),
-                    optionalString(summary, "region_label"), optionalString(summary, "address"), null, null, null, null, optionalString(summary, "image_url"));
-            }
-            candidates.add(new ImportCandidate(optionalString(item, "name"), requiredString(item, "address"), match, place));
-        }
+        for (int index = 0; index < array.length() && index < 10; index++) candidates.add(parseCandidate(array.getJSONObject(index)));
         return new ImportResult(ImportOutcome.SUCCESS, new ImportJob(canonicalUuid(requiredString(json, "job_id")), jobStatus, optionalString(json, "failure_code"), candidates));
+    }
+
+    private static ImportCandidate parseCandidate(JSONObject item) throws JSONException {
+        String match = requiredString(item, "match_status");
+        if (!java.util.Set.of("MATCHED", "AMBIGUOUS", "UNMATCHED").contains(match)) throw new JSONException("Invalid match status");
+        int ordinal = item.getInt("ordinal");
+        if (ordinal < 0 || ordinal >= 10) throw new JSONException("Invalid ordinal");
+        Place place = null;
+        if (item.has("place") && !item.isNull("place")) {
+            JSONObject summary = item.getJSONObject("place");
+            place = new Place(canonicalUuid(requiredString(summary, "place_id")), requiredString(summary, "name"), optionalString(summary, "category"),
+                optionalString(summary, "region_label"), optionalString(summary, "address"), null, null, null, null, optionalString(summary, "image_url"));
+        }
+        return new ImportCandidate(ordinal, optionalString(item, "name"), requiredString(item, "address"), match, place);
     }
 
     public void savePlaceToBasket(String tripId, String placeId, long expectedVersion, String requestId, BasketSaveCallback callback) {
@@ -596,7 +627,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
             if (!accept(tokens, generation)) return new ProtectedResponse(true, null);
             response = request.send(tokens.accessToken());
             if (response.statusCode() != HttpURLConnection.HTTP_UNAUTHORIZED) return new ProtectedResponse(false, response);
-        } catch (IOException | JSONException | GeneralSecurityException ignored) { }
+        } catch (RefreshRejected | JSONException | GeneralSecurityException rejected) { }
         clearLocal(generation); return new ProtectedResponse(true, null);
     }
     private ProtectedResponse protectedMultipartResponse(String tripId, CoverUpload upload, long generation) throws IOException, JSONException {
@@ -623,15 +654,23 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
             if (!accept(tokens, generation)) return new ProtectedResponse(true, null);
             response = authenticatedRequest(method, path, body, tokens.accessToken(), responseCap);
             if (response.statusCode() != HttpURLConnection.HTTP_UNAUTHORIZED) return new ProtectedResponse(false, response);
-        } catch (IOException | JSONException | GeneralSecurityException ignored) { }
+        } catch (RefreshRejected | JSONException | GeneralSecurityException rejected) { }
         clearLocal(generation);
         return new ProtectedResponse(true, null);
     }
 
     private Tokens tokenRequest(String path, JSONObject body) throws IOException, JSONException {
         Response response = request(path, body);
-        if (response.statusCode() != HttpURLConnection.HTTP_OK) throw new IOException("Authentication request failed");
+        int status = response.statusCode();
+        if (status == HttpURLConnection.HTTP_BAD_REQUEST || status == HttpURLConnection.HTTP_UNAUTHORIZED || status == HttpURLConnection.HTTP_FORBIDDEN)
+            throw new RefreshRejected();
+        if (status != HttpURLConnection.HTTP_OK) throw new IOException("Authentication request failed");
         return parseTokens(response);
+    }
+
+    /** The server answered and refused the token; only this ends the session. Other failures are transient. */
+    private static final class RefreshRejected extends IOException {
+        RefreshRejected() { super("Authentication rejected"); }
     }
 
     private Tokens parseTokens(Response response) throws JSONException {
@@ -666,7 +705,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
                 try {
                     tokens = tokenRequest("/api/auth/refresh", new JSONObject().put("refresh_token", refresh));
                     if (!accept(tokens, generation)) return;
-                } catch (IOException | JSONException | GeneralSecurityException ignored) {
+                } catch (RefreshRejected | JSONException | GeneralSecurityException rejected) {
                     clearLocal(generation);
                     completeRead(request, callback, TripItemResult.authEnded());
                     return;
@@ -1234,7 +1273,10 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
     public record JsonResult(JsonOutcome outcome, int status, String errorCode, JSONObject body) { static JsonResult of(JsonOutcome outcome) { return new JsonResult(outcome, 0, null, null); } }
     public interface JsonCallback { void completed(JsonResult result); }
     public enum ImportOutcome { SUCCESS, UNSUPPORTED_LINK, BUSY, NOT_FOUND, RETRYABLE_ERROR, AUTH_ENDED }
-    public record ImportCandidate(String name, String address, String matchStatus, Place place) {}
+    public record ImportCandidate(int ordinal, String name, String address, String matchStatus, Place place) {}
+    public enum AddPlaceOutcome { SUCCESS, NOT_LOCATED, RETRYABLE_ERROR, AUTH_ENDED }
+    public record AddPlaceResult(AddPlaceOutcome outcome, ImportCandidate candidate) {}
+    public interface AddPlaceCallback { void completed(AddPlaceResult result); }
     public record ImportJob(String jobId, String status, String failureCode, List<ImportCandidate> candidates) {}
     public record ImportResult(ImportOutcome outcome, ImportJob job) { static ImportResult of(ImportOutcome outcome) { return new ImportResult(outcome, null); } }
     public interface ImportCallback { void completed(ImportResult result); }
