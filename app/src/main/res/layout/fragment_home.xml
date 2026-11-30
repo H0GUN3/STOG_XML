@@ -17,7 +17,7 @@
         <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="@dimen/ahome_hero_height">
-            <ViewFlipper
+            <com.stog.app.HomePhotoFlipper
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:autoStart="true"
@@ -40,7 +40,7 @@
                     android:contentDescription="@string/banner_cells_description"
                     android:scaleType="centerCrop"
                     android:src="@drawable/banner_cells" />
-            </ViewFlipper>
+            </com.stog.app.HomePhotoFlipper>
             <View
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"

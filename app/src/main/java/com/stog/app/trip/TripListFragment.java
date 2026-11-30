@@ -1,5 +1,8 @@
 package com.stog.app.trip;
 
+import android.animation.Animator;
+import com.stog.app.MainFragment;
+
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -37,7 +40,7 @@ public final class TripListFragment extends Fragment {
         adapter = new TripAdapter(trip -> {
             captureAnchor();
             model.select(trip.tripId());
-            open(new TripDetailFragment());
+            ((MainFragment) requireParentFragment()).openSelectedTrip();
         }, (cover, callback) -> model.loadCoverImage(cover, true, callback));
         binding.tripList.setAdapter(adapter);
         pageListener = new RecyclerView.OnScrollListener() {
@@ -114,6 +117,9 @@ public final class TripListFragment extends Fragment {
     private void open(Fragment fragment) {
         requireParentFragment().getChildFragmentManager().beginTransaction()
             .replace(R.id.trip_product_container, fragment).addToBackStack(null).commit();
+    }
+    @Override public Animator onCreateAnimator(int transit, boolean enter, int nextAnim) {
+        return TripDetailFragment.cardAnimator(this, enter, nextAnim);
     }
     @Override public void onDestroyView() {
         captureAnchor();

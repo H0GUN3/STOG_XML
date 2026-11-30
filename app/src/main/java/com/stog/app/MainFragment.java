@@ -1,9 +1,13 @@
 package com.stog.app;
 
+import android.animation.ValueAnimator;
+import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Rect;
+import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.Gravity;
@@ -25,6 +29,7 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
+import androidx.fragment.app.FragmentTransaction;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.google.android.material.color.MaterialColors;
@@ -124,8 +129,7 @@ public final class MainFragment extends Fragment {
             int bottom = Math.max(bars.bottom, insets.getInsets(WindowInsetsCompat.Type.ime()).bottom);
             root.setPadding(bars.left, 0, bars.right, bottom);
             boolean editing = insets.isVisible(WindowInsetsCompat.Type.ime());
-            binding.cameraTabHost.setVisibility(editing ? View.GONE : View.VISIBLE);
-            binding.navigationDivider.setVisibility(editing ? View.GONE : View.VISIBLE);
+            updateBottomNavigation(getChildFragmentManager().findFragmentById(R.id.trip_product_container), insets);
             binding.ashellHeader.setPadding(0, bars.top, 0, 0);
             setTopMargin(binding.authScroll, bars.top);
             ViewGroup.LayoutParams hero = binding.authHero.getLayoutParams();
@@ -172,9 +176,17 @@ public final class MainFragment extends Fragment {
         auth.start();
     }
 
+    private void updateBottomNavigation(@Nullable Fragment current, @Nullable WindowInsetsCompat insets) {
+        int visibility = current instanceof RecordCameraFragment
+                || (insets != null && insets.isVisible(WindowInsetsCompat.Type.ime())) ? View.GONE : View.VISIBLE;
+        binding.cameraTabHost.setVisibility(visibility);
+        binding.navigationDivider.setVisibility(visibility);
+    }
+
     private void updateToolbar() {
         if (binding == null) return;
         Fragment current = getChildFragmentManager().findFragmentById(R.id.trip_product_container);
+        updateBottomNavigation(current, ViewCompat.getRootWindowInsets(binding.getRoot()));
         boolean nested = current != null && current.getTag() == null;
         boolean cameraAvailable = !(current instanceof RecordCameraFragment) && !(current instanceof RecordComposeFragment);
         View cameraTab = binding.productNavigation.findViewById(R.id.record_camera_fab);
@@ -356,7 +368,7 @@ public final class MainFragment extends Fragment {
     void openPostCompose() { open(new PostComposeFragment()); }
     void openPhotoLocation(double latitude, double longitude) { open(PhotoLocationFragment.create(latitude, longitude)); }
     void openProfileEdit() { open(new ProfileEditFragment()); }
-    void openTrip(String tripId) { trips.select(tripId); openSelectedTrip(); }
+    void openTrip(String tripId) { trips.select(tripId); open(new TripDetailFragment()); }
     void openImportJob(String jobId) { trips.openImportJob(jobId); open(new PlaceImportFragment()); }
 
     /** A link import may have finished while STOG was in the background; refresh the bell badge on return. */
@@ -379,7 +391,14 @@ public final class MainFragment extends Fragment {
         return true;
     }
 
-    void openSelectedTrip() { open(new TripDetailFragment()); }
+    public void openSelectedTrip() {
+        if (!signedIn) return;
+        getChildFragmentManager().beginTransaction().setReorderingAllowed(true)
+                .setCustomAnimations(R.anim.trip_card_forward, R.anim.trip_card_forward,
+                        R.anim.trip_card_back, R.anim.trip_card_back)
+                .replace(R.id.trip_product_container, new TripDetailFragment())
+                .addToBackStack(null).commit();
+    }
 
     private void selectLogin() {
         clearPasswords();
@@ -555,7 +574,17 @@ public final class MainFragment extends Fragment {
         Fragment current = getChildFragmentManager().findFragmentById(R.id.trip_product_container);
         if (current != null && tag.equals(current.getTag())) return;
         getChildFragmentManager().popBackStack(null, androidx.fragment.app.FragmentManager.POP_BACK_STACK_INCLUSIVE);
-        getChildFragmentManager().beginTransaction().replace(R.id.trip_product_container, fragment, tag).runOnCommit(this::updateToolbar).commit();
+        FragmentTransaction swap = getChildFragmentManager().beginTransaction().setReorderingAllowed(true);
+        if (current != null && motionEnabled(requireContext())) {
+            swap.setCustomAnimations(R.animator.tab_fade_in, R.animator.tab_fade_out);
+        }
+        swap.replace(R.id.trip_product_container, fragment, tag).runOnCommit(this::updateToolbar).commit();
+    }
+
+    public static boolean motionEnabled(Context context) {
+        boolean animators = Build.VERSION.SDK_INT >= 26 ? ValueAnimator.areAnimatorsEnabled()
+                : Settings.Global.getFloat(context.getContentResolver(), Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f;
+        return animators && Settings.Global.getFloat(context.getContentResolver(), Settings.Global.TRANSITION_ANIMATION_SCALE, 1f) > 0f;
     }
 
     private void open(Fragment fragment) {
