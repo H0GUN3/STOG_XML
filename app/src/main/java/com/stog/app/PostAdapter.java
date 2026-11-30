@@ -24,6 +24,7 @@ final class PostAdapter extends RecyclerView.Adapter<PostAdapter.Holder> {
         void like(Social.Post post);
         void comments(Social.Post post);
         void place(String placeId);
+        void location(double latitude, double longitude);
         void profile(String userId);
         void more(Social.Post post);
     }
@@ -70,19 +71,30 @@ final class PostAdapter extends RecyclerView.Adapter<PostAdapter.Holder> {
         view.postPhotos.setAdapter(photos);
         view.postPhotoOverlay.setVisibility(View.GONE);
         view.postLocation.setVisibility(View.GONE);
+        view.postLocation.setContentDescription(view.getRoot().getContext().getString(post.placeId() != null ? R.string.post_open_place : R.string.post_open_location));
+        int[] shown = {0};
+        Runnable showLocation = () -> view.postLocation.setVisibility(view.postPhotoOverlay.getVisibility() == View.VISIBLE
+            && (post.placeId() != null || located(post, shown[0])) ? View.VISIBLE : View.GONE);
         photos.onTap = () -> {
-            boolean show = view.postPhotoOverlay.getVisibility() != View.VISIBLE;
-            view.postPhotoOverlay.setVisibility(show ? View.VISIBLE : View.GONE);
-            view.postLocation.setVisibility(show && post.placeId() != null ? View.VISIBLE : View.GONE);
+            view.postPhotoOverlay.setVisibility(view.postPhotoOverlay.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
+            showLocation.run();
         };
         view.postPhotoOverlay.setOnClickListener(ignored -> photos.onTap.run());
-        view.postLocation.setOnClickListener(ignored -> actions.place(post.placeId()));
+        view.postLocation.setOnClickListener(ignored -> {
+            if (post.placeId() != null) { actions.place(post.placeId()); return; }
+            if (!located(post, shown[0])) return;
+            Social.Photo photo = post.photos().get(shown[0]);
+            actions.location(photo.latitude(), photo.longitude());
+        });
         updateIndex(view, 0, post.photos().size());
         view.postPhotos.clearOnScrollListeners();
         view.postPhotos.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override public void onScrollStateChanged(@NonNull RecyclerView list, int state) {
                 if (state != RecyclerView.SCROLL_STATE_IDLE || !(list.getLayoutManager() instanceof LinearLayoutManager manager)) return;
-                updateIndex(view, manager.findFirstCompletelyVisibleItemPosition(), post.photos().size());
+                int index = manager.findFirstCompletelyVisibleItemPosition();
+                if (index >= 0) shown[0] = index;
+                updateIndex(view, index, post.photos().size());
+                showLocation.run();
             }
         });
         view.postLike.setImageResource(post.likedByMe() ? R.drawable.ic_favorite_24 : R.drawable.ic_favorite_border_24);
@@ -96,6 +108,12 @@ final class PostAdapter extends RecyclerView.Adapter<PostAdapter.Holder> {
         view.postCaption.setText(post.caption().isEmpty() ? post.author().displayName()
             : view.getRoot().getContext().getString(R.string.post_caption_line, post.author().displayName(), post.caption()));
         view.postDate.setText(Social.localDate(post.createdAt()));
+    }
+
+    private static boolean located(Social.Post post, int index) {
+        if (index < 0 || index >= post.photos().size()) return false;
+        Social.Photo photo = post.photos().get(index);
+        return photo.latitude() != null && photo.longitude() != null;
     }
 
     private static void updateIndex(ItemPostBinding view, int index, int count) {

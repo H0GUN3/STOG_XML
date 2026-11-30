@@ -123,6 +123,7 @@ No migration, reset, new dependency, redesign or broader product scope.
 ### UI 브랜치 로컬 통합
 
 - [x] UI 브랜치 로컬 통합 [6단계 TASK](tasks/UI-MAIN-INTEGRATION-006.md): main `716f855`의 다섯 목적지와 소셜·초대 동작을 보존하는 병합 소스가 있다. 제품 `assembleDebug`와 Android 단위 16/16, main 레이아웃 40개·메뉴 2개의 ID·문구 참조 보존을 확인했다. 원격 main 반영을 의미하지 않는다.
+- [x] 6단계 후속 소스 통합: 원래 다섯 칸 바를 복원하고 main `9e445b4`의 여행 사진 게시·사진 위치 지도를 받았다. 홈 지도 진입·CELL 터치와 최종 전후 기기 QA는 별도 확인한다.
 
 ## 문서 역할
 

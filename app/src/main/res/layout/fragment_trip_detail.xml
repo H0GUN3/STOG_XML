@@ -132,6 +132,14 @@
                         android:text="@string/record_session_end"
                         android:visibility="gone" />
                 </LinearLayout>
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/trip_post_photos"
+                    style="@style/Widget.STOG.Button.Outlined"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_small"
+                    android:minHeight="@dimen/control_min_height"
+                    android:text="@string/post_trip_open" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
         <com.google.android.material.card.MaterialCardView

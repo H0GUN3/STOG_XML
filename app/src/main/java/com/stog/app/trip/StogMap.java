@@ -108,6 +108,11 @@ public final class StogMap {
         mapboxMap(map).getStyle(style -> drawPlaces(map, places, tap));
     }
 
+    /** One unnamed, untappable marker at street zoom, such as where a post photo was taken. */
+    public static void showPoint(MapView map, double latitude, double longitude) {
+        showPlaces(map, List.of(new MapPlace(null, null, Point.fromLngLat(longitude, latitude))), null);
+    }
+
     private static void drawPlaces(MapView map, List<MapPlace> places, @Nullable PlaceTap tap) {
         AnnotationPlugin annotations = AnnotationsUtils.getAnnotations(map);
         if (map.getTag() instanceof Managers previous) { annotations.removeAnnotationManager(previous.markers()); annotations.removeAnnotationManager(previous.labels()); }

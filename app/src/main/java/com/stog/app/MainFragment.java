@@ -221,7 +221,8 @@ public final class MainFragment extends Fragment {
         else if (current instanceof TripEditFragment) title = R.string.trip_edit_toolbar;
         else if (current instanceof TripMembersFragment) title = R.string.trip_members_toolbar;
         else if (current instanceof NotificationsFragment) title = R.string.notifications_title;
-        else if (current instanceof PostComposeFragment) title = R.string.post_compose_title;
+        else if (current instanceof PostComposeFragment compose) title = compose.forTrip() ? R.string.post_trip_title : R.string.post_compose_title;
+        else if (current instanceof PhotoLocationFragment) title = R.string.photo_location_title;
         else if (current instanceof ProfileEditFragment) title = R.string.profile_edit_title;
         else if (current instanceof AccountFragment && nested) title = R.string.profile_title;
         else if (current instanceof PostListFragment list) title = SocialViewModel.LIKED.equals(list.feedKey()) ? R.string.liked_posts_title : R.string.posts_title;
@@ -348,6 +349,7 @@ public final class MainFragment extends Fragment {
 
     void openPostList(String feed, @Nullable String startPostId) { open(PostListFragment.create(feed, startPostId)); }
     void openPostCompose() { open(new PostComposeFragment()); }
+    void openPhotoLocation(double latitude, double longitude) { open(PhotoLocationFragment.create(latitude, longitude)); }
     void openProfileEdit() { open(new ProfileEditFragment()); }
     void openTrip(String tripId) { trips.select(tripId); openSelectedTrip(); }
 

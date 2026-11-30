@@ -113,6 +113,13 @@ final class RecordService {
             (rs, row) -> new Entry(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getTimestamp(4).toInstant(), rs.getObject(5, UUID.class)), owner, cell);
     }
 
+    /** My records linked to one trip I belong to, newest first; the trip post composer offers the public ones. */
+    List<Entry> tripRecords(UUID owner, UUID tripId) {
+        requireMember(owner, tripId);
+        return jdbc.query("SELECT id,memo,visibility,captured_at,trip_id FROM record_entry WHERE owner_user_id=? AND trip_id=? ORDER BY captured_at DESC,id LIMIT 100",
+            (rs, row) -> new Entry(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getTimestamp(4).toInstant(), rs.getObject(5, UUID.class)), owner, tripId);
+    }
+
     /** Owner always; others only for public records or, for trip-linked records, members of that trip. */
     Photo photo(UUID viewer, UUID recordId, boolean thumbnail) {
         List<Object[]> rows = jdbc.query("SELECT r.storage_key,r.byte_size,r.thumbnail_byte_size FROM record_entry r WHERE r.id=? AND (r.owner_user_id=? OR r.visibility='PUBLIC' "

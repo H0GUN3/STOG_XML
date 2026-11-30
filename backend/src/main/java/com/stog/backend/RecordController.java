@@ -65,6 +65,13 @@ final class RecordController {
         return privateJson(new CellRecordsResponse(cellId, entries));
     }
 
+    @GetMapping("/api/records")
+    ResponseEntity<TripRecordsResponse> tripRecords(@RequestParam("trip_id") String tripId, Authentication authentication) {
+        List<EntryResponse> entries = records.tripRecords(principal(authentication), TripProductController.canonicalUuid(tripId)).stream()
+            .map(entry -> new EntryResponse(entry.recordId(), entry.memo(), entry.visibility(), entry.capturedAt(), entry.tripId())).toList();
+        return privateJson(new TripRecordsResponse(entries));
+    }
+
     @GetMapping("/api/records/{recordId}/thumbnail")
     ResponseEntity<byte[]> thumbnail(@PathVariable String recordId, Authentication authentication) { return photo(recordId, authentication, true); }
 
@@ -138,6 +145,7 @@ final class RecordController {
     record CellResponse(@JsonProperty("cell_id") String cellId, List<List<Double>> boundary, @JsonProperty("latest_record_id") UUID latestRecordId,
         @JsonProperty("record_count") long recordCount, String source) {}
     record CellRecordsResponse(@JsonProperty("cell_id") String cellId, List<EntryResponse> records) {}
+    record TripRecordsResponse(List<EntryResponse> records) {}
     record EntryResponse(@JsonProperty("record_id") UUID recordId, String memo, String visibility, @JsonProperty("captured_at") Instant capturedAt,
         @JsonProperty("trip_id") UUID tripId) {}
     record StartRequest(@JsonProperty("trip_id") @NotNull String tripId, @JsonProperty("request_id") @NotNull String requestId) {}

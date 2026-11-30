@@ -37,6 +37,7 @@
 - Post 객체: `{"post_id","author","kind","caption","created_at","place":{"place_id","name"}|null,"photos":[{"index","width","height","latitude"?,"longitude"?}],"like_count","comment_count","liked_by_me"}`.
 - `GET /api/posts?cursor&limit(1~30, 기본 20)` 최신순 → `{"posts":[...],"next_cursor"}`.
 - `GET /api/users/{user_id}/posts?cursor&limit`, `GET /api/me/liked-posts?cursor&limit`, `GET /api/posts/{post_id}`.
+- `GET /api/records?trip_id=` → `{"records":[{"record_id","memo","visibility","captured_at","trip_id"}]}`: 그 여행의 내 기록(최신순 100개), 여행 구성원이 아니면 404 `TRIP_NOT_FOUND`. 앱 여행 사진 게시 화면은 `PUBLIC`만 고르게 하고 비공개는 개수만 알린다.
 - `DELETE /api/posts/{post_id}` 작성자만(아니면 404) → 204.
 - `GET /api/posts/{post_id}/photos/{index}?thumbnail=true|false` → 이미지.
 - `PUT /api/posts/{post_id}/like`, `DELETE /api/posts/{post_id}/like` → `{"like_count","liked_by_me"}` (멱등).
@@ -57,4 +58,5 @@
 - 개발 서버 재시작: Flyway "Successfully applied 1 migration ... now at version v15", `https://api.genn.club/api/me` 401(정상, 인증 필요).
 - 앱: `PostAdapter`, `PostActions`, `DiscoverFragment`(실제 게시물 + 샘플), `PostListFragment`, `PostComposeFragment`, `AccountFragment`(실제 프로필), `ProfileEditFragment`, `NotificationsFragment`, 종 배지, 기록 저장 후 "발견에 게시하기", 홈 방문 지역 수. `assembleDebug` 성공, Pixel_8 설치·실행 후 크래시 로그 없음.
 - 계약과 다른 점: WebP 업로드 400(서버 디코더 JPEG/PNG만, 앱은 항상 JPEG로 변환), 2048px 초과는 축소, 멀티파트 요청 상한 42MB, 사진 `index`는 0부터.
-- 남은 것: 여행 사진(TRIP) 게시 앱 화면, 장소 없는 사진의 지도 위치 이동, 푸시 알림, 실제 두 계정 간 좋아요·댓글·알림 흐름 확인.
+- 2026-11-30 추가: 여행 상세 '여행 사진 게시하기' → `PostComposeFragment.forTrip`(내 공개 기록 썸네일 최대 10장 선택, 선택 순서대로 TRIP 게시), 장소 없는 게시물은 사진 탭 → 위치 버튼으로 그 사진 좌표 지도(`PhotoLocationFragment`, `StogMap.showPoint`). 백엔드 `RecordService.tripRecords`. `assembleDebug`·`bootJar` 성공, 공개 모드 서버 새 jar로 재시작 후 `GET /api/records?trip_id=` 로컬·`api.genn.club` 모두 401(인증 필요, 정상). 화면 흐름 NOT_RUN(형 확인 대기), 새 API 자동 테스트 없음.
+- 남은 것: 푸시 알림, 실제 두 계정 간 좋아요·댓글·알림 흐름 확인.
