@@ -1,5 +1,5 @@
 <resources>
-    <dimen name="screen_padding_horizontal">24dp</dimen>
+    <dimen name="screen_padding_horizontal">20dp</dimen>
     <dimen name="screen_padding_vertical">32dp</dimen>
     <dimen name="logo_size">168dp</dimen>
     <dimen name="signup_logo_size">144dp</dimen>
@@ -9,8 +9,8 @@
     <dimen name="space_large">20dp</dimen>
     <dimen name="space_extra_large">32dp</dimen>
     <dimen name="card_padding">20dp</dimen>
-    <dimen name="corner_radius">12dp</dimen>
-    <dimen name="card_corner_radius">@dimen/corner_radius</dimen>
+    <dimen name="corner_radius">10dp</dimen>
+    <dimen name="card_corner_radius">16dp</dimen>
     <dimen name="control_min_height">48dp</dimen>
     <dimen name="auth_button_outline">1dp</dimen>
     <dimen name="trip_date_card_corner">@dimen/corner_radius</dimen>
@@ -18,7 +18,10 @@
     <integer name="banner_flip_interval_ms">3000</integer>
     <dimen name="home_banner_text_bottom">52dp</dimen>
     <dimen name="home_stat_overlap">-36dp</dimen>
-    <dimen name="card_elevation">4dp</dimen>
+    <dimen name="card_elevation">0dp</dimen>
+    <dimen name="surface_elevation">4dp</dimen>
+    <dimen name="modal_elevation">12dp</dimen>
+    <dimen name="sheet_corner_radius">24dp</dimen>
     <dimen name="card_shadow_inset">6dp</dimen>
     <dimen name="card_shadow_outset">-6dp</dimen>
     <dimen name="home_stat_icon_size">20dp</dimen>

@@ -39,14 +39,15 @@ public final class HomeFragment extends Fragment {
     @Override public void onViewCreated(@NonNull View view, @Nullable Bundle state) {
         super.onViewCreated(view, state);
         model = new ViewModelProvider(requireParentFragment()).get(TripViewModel.class);
-        bindStat(binding.homeStatTrips, R.drawable.ic_trips_24, R.string.home_stat_trips);
-        bindStat(binding.homeStatCells, R.drawable.ic_cell_24, R.string.home_stat_cells);
-        bindStat(binding.homeStatRegions, R.drawable.ic_place_24, R.string.home_stat_regions);
+        bindStat(binding.homeStatTrips, R.drawable.ahome_trip_fill, R.string.home_stat_trips);
+        bindStat(binding.homeStatCells, R.drawable.ahome_cell_fill, R.string.home_stat_cells);
+        bindStat(binding.homeStatRegions, R.drawable.ahome_pin_fill, R.string.home_stat_regions);
         RecordViewModel records = new ViewModelProvider(requireActivity()).get(RecordViewModel.class);
         records.cellCount().observe(getViewLifecycleOwner(), count -> binding.homeStatCells.homeStatValue.setText(getString(R.string.home_stat_count, count == null ? 0 : count.intValue())));
         records.regionCount().observe(getViewLifecycleOwner(), count -> binding.homeStatRegions.homeStatValue.setText(getString(R.string.home_stat_count, count == null ? 0 : count.intValue())));
         records.loadSummary();
         myMap = new CellMapController(this, records, binding.homeMyMap, binding.homeMyMapEmpty, 0);
+        binding.homeMyMapOpen.setOnClickListener(ignored -> ((MainFragment) requireParentFragment()).openMyMap());
         binding.homeCreateAction.setOnClickListener(ignored -> ((MainFragment) requireParentFragment()).openTripCreate());
         binding.homeRetryAction.setOnClickListener(ignored -> model.loadTrips());
         model.list().observe(getViewLifecycleOwner(), this::render);

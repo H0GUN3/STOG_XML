@@ -1,19 +1,33 @@
 package com.stog.app;
 
+import android.content.res.ColorStateList;
+import android.graphics.Color;
+import android.graphics.Rect;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.view.Gravity;
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
+import android.view.TouchDelegate;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.view.inputmethod.EditorInfo;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.graphics.Insets;
+import androidx.core.view.MenuItemCompat;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 
+import com.google.android.material.color.MaterialColors;
 import com.stog.app.auth.AuthStateMachine;
 import com.stog.app.auth.AuthViewModel;
 import com.stog.app.databinding.FragmentMainBinding;
@@ -42,6 +56,11 @@ public final class MainFragment extends Fragment {
     private String pendingSharedText;
     private boolean signedIn;
     private boolean signedOutSeen;
+    private boolean heroPage;
+    private int heroTitle;
+    private Boolean photoChrome;
+    private final int[] chromeLocation = new int[2];
+    private final ViewTreeObserver.OnPreDrawListener chromeListener = this::syncPhotoChrome;
     private final boolean[] signupEdited = new boolean[4];
     private final boolean[] signupValidated = new boolean[4];
     private final androidx.fragment.app.FragmentManager.OnBackStackChangedListener toolbarListener = this::updateToolbar;
@@ -71,13 +90,56 @@ public final class MainFragment extends Fragment {
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(binding.productNavigation, (bar, insets) -> insets);
         binding.productNavigation.setOnItemSelectedListener(item -> {
             int id = item.getItemId();
-            if (id == R.id.destination_home) showRoot(new HomeFragment(), "home");
+            if (id == R.id.record_camera_fab) {
+                open(new RecordCameraFragment());
+                return false;
+            } else if (id == R.id.destination_home) showRoot(new HomeFragment(), "home");
             else if (id == R.id.destination_trips) showRoot(new TripListFragment(), "trips");
-            else if (id == R.id.destination_map) showRoot(new MyMapFragment(), "map");
             else if (id == R.id.destination_discover) showRoot(new DiscoverFragment(), "discover");
             else showRoot(new AccountFragment(), "account");
             return true;
         });
+        View cameraTab = binding.productNavigation.findViewById(R.id.record_camera_fab);
+        ((ViewGroup) cameraTab.getParent()).setClipChildren(false);
+        cameraTab.setBackgroundResource(R.drawable.ashell_camera_focus);
+        cameraTab.setForegroundGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        cameraTab.setForeground(requireContext().getDrawable(R.drawable.ashell_camera_tab));
+        binding.cameraTabHost.addOnLayoutChangeListener((host, l, t, r, b, ol, ot, or, ob) -> {
+            Rect hit = new Rect();
+            cameraTab.getDrawingRect(hit);
+            binding.cameraTabHost.offsetDescendantRectToMyCoords(cameraTab, hit);
+            int width = Math.min(hit.width(), getResources().getDimensionPixelSize(R.dimen.camera_tab_face_width));
+            int left = hit.centerX() - width / 2;
+            hit.set(left, 0, left + width, hit.bottom);
+            host.setTouchDelegate(new TouchDelegate(hit, cameraTab) {
+                @Override public boolean onTouchEvent(@NonNull MotionEvent event) {
+                    return cameraTab.isEnabled() && super.onTouchEvent(event);
+                }
+            });
+        });
+        // The root reserves system bars once; Material must not add a second bottom inset.
+        ViewCompat.setOnApplyWindowInsetsListener(binding.productNavigation, (nav, insets) -> insets);
+        ViewCompat.setOnApplyWindowInsetsListener(view, (root, insets) -> {
+            Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+            int bottom = Math.max(bars.bottom, insets.getInsets(WindowInsetsCompat.Type.ime()).bottom);
+            root.setPadding(bars.left, 0, bars.right, bottom);
+            boolean editing = insets.isVisible(WindowInsetsCompat.Type.ime());
+            binding.cameraTabHost.setVisibility(editing ? View.GONE : View.VISIBLE);
+            binding.navigationDivider.setVisibility(editing ? View.GONE : View.VISIBLE);
+            binding.ashellHeader.setPadding(0, bars.top, 0, 0);
+            setTopMargin(binding.authScroll, bars.top);
+            ViewGroup.LayoutParams hero = binding.authHero.getLayoutParams();
+            int height = getResources().getDimensionPixelSize(editing
+                ? R.dimen.auth_landscape_editing_height : R.dimen.auth_landscape_height);
+            if (hero.height != height) {
+                hero.height = height;
+                binding.authHero.setLayoutParams(hero);
+            }
+            updateContentInset();
+            return insets;
+        });
+        view.getViewTreeObserver().addOnPreDrawListener(chromeListener);
+        ViewCompat.requestApplyInsets(view);
         binding.productToolbar.setOnMenuItemClickListener(item -> {
             if (item.getItemId() == R.id.action_search) {
                 openHomePlaceSearch();
@@ -103,7 +165,6 @@ public final class MainFragment extends Fragment {
             }
         });
         getChildFragmentManager().addOnBackStackChangedListener(toolbarListener);
-        binding.recordCameraFab.setOnClickListener(ignored -> open(new RecordCameraFragment()));
         auth.state().observe(getViewLifecycleOwner(), this::render);
         auth.start();
     }
@@ -112,11 +173,23 @@ public final class MainFragment extends Fragment {
         if (binding == null) return;
         Fragment current = getChildFragmentManager().findFragmentById(R.id.trip_product_container);
         boolean nested = current != null && current.getTag() == null;
-        binding.recordCameraFab.setVisibility(signedIn && !(current instanceof RecordCameraFragment) && !(current instanceof RecordComposeFragment) ? View.VISIBLE : View.GONE);
+        boolean cameraAvailable = !(current instanceof RecordCameraFragment) && !(current instanceof RecordComposeFragment);
+        View cameraTab = binding.productNavigation.findViewById(R.id.record_camera_fab);
+        binding.productNavigation.getMenu().findItem(R.id.record_camera_fab).setEnabled(cameraAvailable);
+        cameraTab.setAlpha(cameraAvailable ? 1f : 0f);
+        cameraTab.setImportantForAccessibility(cameraAvailable ? View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+                : View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        int section = current instanceof HomeFragment ? R.id.destination_home
+                : (current instanceof TripListFragment || current instanceof TripDetailFragment) ? R.id.destination_trips
+                : current instanceof DiscoverFragment ? R.id.destination_discover
+                : current instanceof AccountFragment ? R.id.destination_account : 0;
+        if (section != 0) binding.productNavigation.getMenu().findItem(section).setChecked(true);
         boolean account = current instanceof AccountFragment && !nested;
         if (signedIn) social.refreshUnread();
-        binding.tripProductContainer.setPadding(0, 0, 0, current instanceof MyMapFragment ? 0 : getResources().getDimensionPixelSize(R.dimen.floating_nav_clearance));
+        heroPage = signedIn && (current instanceof HomeFragment || current instanceof TripDetailFragment);
+        heroTitle = current instanceof HomeFragment ? R.id.home_greeting : R.id.trip_detail_name;
         binding.productToolbar.setVisibility(current instanceof DiscoverFragment ? View.GONE : View.VISIBLE);
+        updateContentInset();
         binding.productToolbar.getMenu().findItem(R.id.action_notifications).setVisible(!account);
         binding.productToolbar.getMenu().findItem(R.id.action_more).setVisible(account);
         androidx.appcompat.widget.Toolbar.LayoutParams logoParams =
@@ -125,7 +198,7 @@ public final class MainFragment extends Fragment {
         binding.productToolbarLogo.setLayoutParams(logoParams);
         binding.productToolbar.getMenu().findItem(R.id.action_search).setVisible(current instanceof HomeFragment);
         if (nested) {
-            binding.productToolbar.setNavigationIcon(androidx.appcompat.R.drawable.abc_ic_ab_back_material);
+            binding.productToolbar.setNavigationIcon(R.drawable.ashell_back);
             binding.productToolbar.setNavigationContentDescription(R.string.navigate_back);
         } else if (account) {
             binding.productToolbar.setNavigationIcon(R.drawable.ic_add_24);
@@ -148,6 +221,7 @@ public final class MainFragment extends Fragment {
         else if (current instanceof NotificationsFragment) title = R.string.notifications_title;
         else if (current instanceof PostComposeFragment compose) title = compose.forTrip() ? R.string.post_trip_title : R.string.post_compose_title;
         else if (current instanceof PhotoLocationFragment) title = R.string.photo_location_title;
+        else if (current instanceof MyMapFragment) title = R.string.record_my_map;
         else if (current instanceof ProfileEditFragment) title = R.string.profile_edit_title;
         else if (current instanceof AccountFragment && nested) title = R.string.profile_title;
         else if (current instanceof PostListFragment list) title = SocialViewModel.LIKED.equals(list.feedKey()) ? R.string.liked_posts_title : R.string.posts_title;
@@ -155,6 +229,60 @@ public final class MainFragment extends Fragment {
         binding.productToolbarLogo.setVisibility(showLogo ? View.VISIBLE : View.GONE);
         if (showLogo) binding.productToolbar.setTitle(null);
         else binding.productToolbar.setTitle(title);
+        photoChrome = null;
+        syncPhotoChrome();
+    }
+
+    private void updateContentInset() {
+        int toolbar = binding.productToolbar.getVisibility() == View.GONE ? 0
+                : getResources().getDimensionPixelSize(R.dimen.ashell_toolbar_height);
+        setTopMargin(binding.tripProductContainer, heroPage ? 0 : binding.ashellHeader.getPaddingTop() + toolbar);
+    }
+
+    private static void setTopMargin(View view, int top) {
+        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) view.getLayoutParams();
+        if (params.topMargin != top) {
+            params.topMargin = top;
+            view.setLayoutParams(params);
+        }
+    }
+
+    private boolean syncPhotoChrome() {
+        if (binding == null) return true;
+        boolean overPhoto = false;
+        if (heroPage) {
+            View scroll = binding.tripProductContainer.findViewById(R.id.a_hero_scroll);
+            View sheet = scroll == null ? null : scroll.findViewById(R.id.a_hero_sheet);
+            if (sheet != null && sheet.isShown()) {
+                binding.ashellHeader.getLocationInWindow(chromeLocation);
+                int toolbarBottom = chromeLocation[1] + binding.ashellHeader.getHeight();
+                sheet.getLocationInWindow(chromeLocation);
+                overPhoto = chromeLocation[1] > toolbarBottom;
+                View title = scroll.findViewById(heroTitle);
+                if (overPhoto && title != null && title.isShown()) {
+                    title.getLocationInWindow(chromeLocation);
+                    overPhoto = chromeLocation[1] > toolbarBottom;
+                }
+            }
+        }
+        if (photoChrome != null && photoChrome == overPhoto) return true;
+        photoChrome = overPhoto;
+        int surface = MaterialColors.getColor(binding.getRoot(), com.google.android.material.R.attr.colorSurface);
+        int ink = overPhoto ? requireContext().getColor(R.color.stog_on_banner)
+                : MaterialColors.getColor(binding.getRoot(), com.google.android.material.R.attr.colorOnSurface);
+        binding.ashellHeader.setBackgroundColor(overPhoto ? Color.TRANSPARENT : surface);
+        binding.ashellHeader.setElevation(overPhoto ? 0 : getResources().getDimension(R.dimen.surface_elevation));
+        binding.productToolbar.setTitleTextColor(ink);
+        binding.productToolbar.setNavigationIconTint(ink);
+        binding.productToolbarLogo.setImageTintList(ColorStateList.valueOf(ink));
+        for (int i = 0; i < binding.productToolbar.getMenu().size(); i++) {
+            MenuItemCompat.setIconTintList(binding.productToolbar.getMenu().getItem(i), ColorStateList.valueOf(ink));
+        }
+        var controller = WindowCompat.getInsetsController(requireActivity().getWindow(), binding.getRoot());
+        boolean lightSurface = MaterialColors.isColorLight(surface);
+        controller.setAppearanceLightStatusBars(lightSurface && !overPhoto);
+        controller.setAppearanceLightNavigationBars(lightSurface);
+        return true;
     }
 
     /** Text shared from another app (an Instagram post link) opens the link import screen once signed in. */
@@ -220,6 +348,7 @@ public final class MainFragment extends Fragment {
 
     void openPostList(String feed, @Nullable String startPostId) { open(PostListFragment.create(feed, startPostId)); }
     void openPostCompose() { open(new PostComposeFragment()); }
+    void openMyMap() { open(new MyMapFragment()); }
     void openPhotoLocation(double latitude, double longitude) { open(PhotoLocationFragment.create(latitude, longitude)); }
     void openProfileEdit() { open(new ProfileEditFragment()); }
     void openTrip(String tripId) { trips.select(tripId); openSelectedTrip(); }
@@ -240,6 +369,7 @@ public final class MainFragment extends Fragment {
     }
 
     private void selectSignup() {
+        binding.authContent.requestFocus();
         clearPasswords();
         clearSignupErrors();
         auth.showSignup();
@@ -371,9 +501,8 @@ public final class MainFragment extends Fragment {
                 signup ? R.dimen.space_medium : R.dimen.space_small);
         binding.authTitle.setLayoutParams(titleParams);
         ViewGroup.LayoutParams logoParams = binding.authLogo.getLayoutParams();
-        int logoSize = getResources().getDimensionPixelSize(signup ? R.dimen.signup_logo_size : R.dimen.logo_size);
-        logoParams.width = logoSize;
-        logoParams.height = logoSize;
+        logoParams.height = getResources().getDimensionPixelSize(
+                signup ? R.dimen.signup_wordmark_height : R.dimen.auth_wordmark_height);
         binding.authLogo.setLayoutParams(logoParams);
         binding.authPassword.setImeOptions(signup ? EditorInfo.IME_ACTION_NEXT : EditorInfo.IME_ACTION_DONE);
         int message = message(state);
@@ -434,8 +563,10 @@ public final class MainFragment extends Fragment {
 
     @Override public void onDestroyView() {
         getChildFragmentManager().removeOnBackStackChangedListener(toolbarListener);
+        binding.getRoot().getViewTreeObserver().removeOnPreDrawListener(chromeListener);
+        ViewCompat.setOnApplyWindowInsetsListener(binding.getRoot(), null);
         binding.authSwitchMode.setOnClickListener(null);
-        binding.authPrimaryAction.setOnClickListener(null); binding.recordCameraFab.setOnClickListener(null);
+        binding.authPrimaryAction.setOnClickListener(null);
         clearSignupErrors();
         pendingInvitationInput = null;
         binding = null;

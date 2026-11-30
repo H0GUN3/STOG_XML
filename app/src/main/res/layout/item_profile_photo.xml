@@ -3,5 +3,7 @@
     android:id="@+id/profile_photo"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:padding="@dimen/grid_gap"
+    android:adjustViewBounds="true"
+    android:background="?attr/colorSurface"
+    android:padding="@dimen/ahome_space_2"
     android:scaleType="centerCrop" />

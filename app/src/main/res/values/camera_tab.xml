@@ -1,0 +1,10 @@
+<resources>
+    <dimen name="camera_tab_art_width">76dp</dimen>
+    <dimen name="camera_tab_art_height">84dp</dimen>
+    <dimen name="camera_tab_overlap_margin">-20dp</dimen>
+    <dimen name="page_scroll_end_clearance">32dp</dimen>
+    <dimen name="camera_tab_face_width">58dp</dimen>
+    <dimen name="camera_tab_face_height">64dp</dimen>
+    <dimen name="camera_tab_rest_y">3dp</dimen>
+    <dimen name="camera_tab_pressed_y">7dp</dimen>
+</resources>

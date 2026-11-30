@@ -1,0 +1,87 @@
+<resources>
+    <color name="adetail_disabled">#b4b8bd</color>
+    <color name="adetail_line">#cfd1d4</color>
+    <color name="adetail_scrim_top">#80000000</color>
+    <color name="adetail_scrim_bottom">#bd000000</color>
+    <dimen name="adetail_hero_height">448dp</dimen>
+    <dimen name="adetail_overlap">-32dp</dimen>
+    <dimen name="adetail_hero_bottom">48dp</dimen>
+    <dimen name="adetail_gutter">20dp</dimen>
+    <dimen name="adetail_gap">6dp</dimen>
+    <dimen name="adetail_action_top">10dp</dimen>
+    <dimen name="adetail_action_bottom">12dp</dimen>
+    <dimen name="adetail_cover_icon">22dp</dimen>
+    <dimen name="adetail_basket_header">72dp</dimen>
+    <dimen name="adetail_basket_header_compact">52dp</dimen>
+    <dimen name="adetail_basket_row">58dp</dimen>
+    <dimen name="adetail_basket_row_compact">46dp</dimen>
+    <dimen name="adetail_map_height">184dp</dimen>
+    <dimen name="adetail_map_compact_gap">4dp</dimen>
+    <dimen name="adetail_add_height">40dp</dimen>
+    <dimen name="adetail_button_pad_end">16dp</dimen>
+    <dimen name="adetail_button_radius">10dp</dimen>
+    <dimen name="adetail_small_icon">18dp</dimen>
+    <dimen name="adetail_schedule_top">18dp</dimen>
+    <dimen name="adetail_day_height">32dp</dimen>
+    <dimen name="adetail_day_next_height">36dp</dimen>
+    <dimen name="adetail_day_bottom">4dp</dimen>
+    <dimen name="adetail_stop">48dp</dimen>
+    <dimen name="adetail_number">24dp</dimen>
+    <dimen name="adetail_number_gap">14dp</dimen>
+    <dimen name="adetail_connector">2dp</dimen>
+    <dimen name="adetail_move_width">40dp</dimen>
+    <dimen name="adetail_link_height">44dp</dimen>
+    <dimen name="adetail_back_width">62dp</dimen>
+    <dimen name="adetail_empty_indent">38dp</dimen>
+    <dimen name="adetail_body_size">14sp</dimen>
+    <dimen name="adetail_link_size">13sp</dimen>
+    <style name="adetail_section_title" parent="">
+        <item name="android:fontFamily">@font/pretendard_semibold</item>
+        <item name="fontFamily">@font/pretendard_semibold</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:letterSpacing">-0.02</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+        <item name="android:textSize">19sp</item>
+    </style>
+    <style name="adetail_label" parent="">
+        <item name="android:fontFamily">@font/pretendard_semibold</item>
+        <item name="fontFamily">@font/pretendard_semibold</item>
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
+        <item name="android:textSize">@dimen/adetail_link_size</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:letterSpacing">-0.01</item>
+    </style>
+    <style name="adetail_flat_button" parent="Widget.Material3.Button.TextButton">
+        <item name="android:insetTop">0dp</item><item name="android:insetBottom">0dp</item>
+        <item name="android:insetLeft">0dp</item><item name="android:insetRight">0dp</item>
+        <item name="android:minWidth">0dp</item><item name="android:minHeight">0dp</item>
+        <item name="android:padding">0dp</item>
+        <item name="android:paddingStart">0dp</item><item name="android:paddingEnd">0dp</item>
+        <item name="android:paddingTop">0dp</item><item name="android:paddingBottom">0dp</item>
+        <item name="android:includeFontPadding">false</item><item name="android:letterSpacing">-0.01</item>
+        <item name="android:textAllCaps">false</item><item name="android:stateListAnimator">@null</item>
+    </style>
+    <style name="adetail_cover_action" parent="adetail_flat_button">
+        <item name="android:layout_width">0dp</item><item name="android:layout_weight">1</item>
+        <item name="android:layout_height">wrap_content</item><item name="android:minHeight">@dimen/control_min_height</item>
+        <item name="android:textAppearance">@style/TextAppearance.Material3.LabelMedium</item>
+        <item name="android:fontFamily">@font/pretendard_medium</item>
+        <item name="fontFamily">@font/pretendard_medium</item><item name="android:textSize">12sp</item>
+        <item name="android:gravity">center</item><item name="iconGravity">textTop</item>
+        <item name="iconPadding">@dimen/adetail_gap</item><item name="iconSize">@dimen/adetail_cover_icon</item>
+        <item name="android:textColor">@color/adetail_action_tint</item><item name="iconTint">@color/adetail_action_tint</item>
+    </style>
+    <style name="adetail_move" parent="adetail_flat_button">
+        <item name="android:layout_width">@dimen/adetail_move_width</item><item name="android:layout_height">@dimen/adetail_link_height</item>
+        <item name="android:visibility">gone</item><item name="iconGravity">textStart</item>
+        <item name="iconPadding">0dp</item><item name="iconSize">@dimen/adetail_small_icon</item><item name="iconTint">?attr/colorOnSurfaceVariant</item>
+    </style>
+    <style name="adetail_feedback" parent="">
+        <item name="android:layout_width">match_parent</item><item name="android:layout_height">wrap_content</item>
+        <item name="android:paddingStart">@dimen/adetail_gutter</item><item name="android:paddingEnd">@dimen/adetail_gutter</item>
+        <item name="android:paddingTop">@dimen/space_small</item><item name="android:paddingBottom">@dimen/space_small</item>
+        <item name="android:textAppearance">@style/TextAppearance.Material3.BodyMedium</item>
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item><item name="android:accessibilityLiveRegion">polite</item>
+        <item name="android:visibility">gone</item>
+    </style>
+</resources>

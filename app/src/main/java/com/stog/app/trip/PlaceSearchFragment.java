@@ -3,6 +3,7 @@ package com.stog.app.trip;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -10,6 +11,8 @@ import android.view.inputmethod.EditorInfo;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.DiffUtil;
@@ -30,6 +33,7 @@ public final class PlaceSearchFragment extends Fragment {
     private RecyclerView.OnScrollListener scrollListener;
     private TextWatcher watcher;
     private boolean anchorRestored;
+    private boolean keyboardVisible;
 
     @Override public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle state) {
         binding = FragmentPlaceSearchBinding.inflate(inflater, container, false); return binding.getRoot();
@@ -38,7 +42,7 @@ public final class PlaceSearchFragment extends Fragment {
     @Override public void onViewCreated(@NonNull View view, @Nullable Bundle state) {
         model = new ViewModelProvider(requireParentFragment()).get(TripViewModel.class);
         binding.placeQueryInput.setText(model.placeDraftQuery()); binding.placeRegionInput.setText(model.placeDraftRegion()); binding.placeCategoryInput.setText(model.placeDraftCategory());
-        watcher = new TextWatcher() { @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { } @Override public void onTextChanged(CharSequence s, int start, int before, int count) { persistDraft(); } @Override public void afterTextChanged(Editable s) { } };
+        watcher = new TextWatcher() { @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { } @Override public void onTextChanged(CharSequence s, int start, int before, int count) { persistDraft(); renderMessage(); } @Override public void afterTextChanged(Editable s) { } };
         binding.placeQueryInput.addTextChangedListener(watcher); binding.placeRegionInput.addTextChangedListener(watcher); binding.placeCategoryInput.addTextChangedListener(watcher);
         adapter = new PlaceAdapter(place -> { captureAnchor(); model.selectPlace(place.placeId()); openDetail(); });
         binding.placeSearchResults.setAdapter(adapter);
@@ -50,6 +54,12 @@ public final class PlaceSearchFragment extends Fragment {
         binding.placeImportEntry.setOnClickListener(ignored -> requireParentFragment().getChildFragmentManager().beginTransaction().replace(R.id.trip_product_container, new PlaceImportFragment()).addToBackStack(null).commit());
         binding.placeQueryInput.setOnEditorActionListener((text, action, event) -> { if (action == EditorInfo.IME_ACTION_SEARCH) { submit(); return true; } return false; });
         model.placeSearch().observe(getViewLifecycleOwner(), this::render);
+        ViewCompat.setOnApplyWindowInsetsListener(view, (root, insets) -> {
+            keyboardVisible = insets.isVisible(WindowInsetsCompat.Type.ime());
+            renderMessage();
+            return insets;
+        });
+        ViewCompat.requestApplyInsets(view);
         model.restoreOrSearchPlaces();
     }
 
@@ -63,7 +73,18 @@ public final class PlaceSearchFragment extends Fragment {
         boolean loading = state.kind() == TripViewModel.PlaceSearchKind.LOADING;
         binding.placeSearchProgress.setVisibility(loading ? View.VISIBLE : View.GONE); binding.placeSearchSubmit.setEnabled(!loading);
         binding.placeSearchRetry.setVisibility(state.kind() == TripViewModel.PlaceSearchKind.RETRYABLE_ERROR ? View.VISIBLE : View.GONE);
-        int message = switch (state.kind()) { case IDLE -> R.string.place_search_idle; case INVALID_QUERY -> R.string.place_search_invalid; case LOADING -> R.string.place_search_loading; case EMPTY -> R.string.place_search_empty; case RETRYABLE_ERROR -> R.string.place_search_error; case AUTH_ENDED -> R.string.place_search_auth_ended; default -> 0; };
+        renderMessage();
+    }
+
+    private void renderMessage() {
+        TripViewModel.PlaceSearchState state = model.placeSearch().getValue();
+        if (state == null) return;
+        String query = text(binding.placeQueryInput).trim();
+        int message = switch (state.kind()) { case IDLE -> query.codePointCount(0, query.length()) < 2 ? R.string.place_search_idle : 0; case INVALID_QUERY -> R.string.place_search_invalid; case LOADING -> R.string.place_search_loading; case EMPTY -> R.string.place_search_empty; case RETRYABLE_ERROR -> R.string.place_search_error; case AUTH_ENDED -> R.string.place_search_auth_ended; default -> 0; };
+        boolean illustrated = state.kind() == TripViewModel.PlaceSearchKind.IDLE || state.kind() == TripViewModel.PlaceSearchKind.EMPTY;
+        binding.placeSearchArt.setVisibility(illustrated && !keyboardVisible ? View.VISIBLE : View.GONE);
+        binding.placeSearchStatus.setVisibility(message == 0 ? View.GONE : View.VISIBLE);
+        binding.placeSearchStatus.setGravity(illustrated ? Gravity.CENTER : Gravity.START);
         binding.placeSearchStatus.setText(message == 0 ? "" : getString(message));
     }
 
@@ -77,6 +98,7 @@ public final class PlaceSearchFragment extends Fragment {
     }
 
     @Override public void onDestroyView() {
+        ViewCompat.setOnApplyWindowInsetsListener(binding.getRoot(), null);
         persistDraft(); captureAnchor(); binding.placeQueryInput.removeTextChangedListener(watcher); binding.placeRegionInput.removeTextChangedListener(watcher); binding.placeCategoryInput.removeTextChangedListener(watcher); binding.placeQueryInput.setOnEditorActionListener(null);
         binding.placeSearchResults.removeOnScrollListener(scrollListener); binding.placeSearchResults.setAdapter(null); binding.placeSearchSubmit.setOnClickListener(null); binding.placeSearchClear.setOnClickListener(null); binding.placeSearchRetry.setOnClickListener(null); binding.placeImportEntry.setOnClickListener(null); binding = null; super.onDestroyView();
     }

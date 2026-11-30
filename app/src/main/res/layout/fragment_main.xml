@@ -11,31 +11,53 @@
         android:fillViewport="true">
 
         <LinearLayout
+            android:id="@+id/auth_content"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="center"
-            android:orientation="vertical"
-            android:paddingHorizontal="@dimen/screen_padding_horizontal"
-            android:paddingVertical="@dimen/screen_padding_vertical">
+            android:focusableInTouchMode="true"
+            android:orientation="vertical">
+
+            <FrameLayout
+                android:id="@+id/auth_hero"
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/auth_landscape_height">
+                <ImageView
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:importantForAccessibility="no"
+                    android:scaleType="centerCrop"
+                    android:src="@drawable/auth_coast" />
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="@dimen/auth_fade_height"
+                    android:layout_gravity="bottom"
+                    android:importantForAccessibility="no"
+                    android:background="@drawable/auth_coast_fade" />
+            </FrameLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingHorizontal="@dimen/screen_padding_horizontal"
+                android:paddingBottom="@dimen/screen_padding_vertical">
 
             <ImageView
                 android:id="@+id/auth_logo"
-                android:layout_width="@dimen/logo_size"
-                android:layout_height="@dimen/logo_size"
-                android:contentDescription="@null"
+                android:layout_width="wrap_content"
+                android:layout_height="@dimen/auth_wordmark_height"
+                android:adjustViewBounds="true"
                 android:importantForAccessibility="no"
-                android:forceDarkAllowed="false"
-                android:src="@drawable/stog_mark_tinted"
-                android:visibility="visible" />
+                android:src="@drawable/stog_wordmark_tinted" />
 
             <com.google.android.material.textview.MaterialTextView
-                style="@style/TextAppearance.Material3.HeadlineSmall"
+                style="@style/aform_title"
                 android:id="@+id/auth_title"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_medium"
-                android:gravity="center"
-                android:textAlignment="center" />
+                android:gravity="start"
+                android:textAlignment="viewStart" />
 
             <com.google.android.material.textfield.TextInputLayout
                 android:id="@+id/auth_display_name_layout"
@@ -128,15 +150,16 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/auth_primary_action"
+                style="@style/aform_primary"
                 android:layout_width="match_parent"
-                android:layout_height="@dimen/control_min_height"
+                android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_large" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/auth_switch_mode"
-                style="@style/Widget.STOG.Button.Text"
+                style="@style/aform_secondary"
                 android:layout_width="match_parent"
-                android:layout_height="@dimen/control_min_height"
+                android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_small" />
 
             <!-- Focused legacy diagnostic seam; it is never rendered in the normal product flow. -->
@@ -153,6 +176,7 @@
                 <TextView android:id="@+id/trip_item_status" android:layout_width="1dp" android:layout_height="1dp" />
                 <Button android:id="@+id/trip_item_load_action" android:layout_width="1dp" android:layout_height="1dp" />
             </LinearLayout>
+            </LinearLayout>
         </LinearLayout>
     </ScrollView>
 
@@ -163,23 +187,6 @@
         android:orientation="vertical"
         android:visibility="gone">
 
-        <com.google.android.material.appbar.MaterialToolbar
-            android:id="@+id/product_toolbar"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:contentInsetStartWithNavigation="0dp"
-            app:contentInsetStart="@dimen/screen_padding_horizontal"
-            app:menu="@menu/menu_product_actions">
-
-            <ImageView
-                android:id="@+id/product_toolbar_logo"
-                android:layout_width="wrap_content"
-                android:layout_height="@dimen/toolbar_logo_height"
-                android:adjustViewBounds="true"
-                android:contentDescription="@string/app_name"
-                android:src="@drawable/stog_wordmark_tinted" />
-        </com.google.android.material.appbar.MaterialToolbar>
-
         <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
@@ -188,38 +195,69 @@
             <FrameLayout
                 android:id="@+id/trip_product_container"
                 android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:paddingBottom="@dimen/floating_nav_clearance" />
+                android:layout_height="match_parent" />
 
-            <com.google.android.material.card.MaterialCardView
+            <FrameLayout
+                android:id="@+id/ashell_header"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_gravity="bottom"
-                android:layout_marginHorizontal="@dimen/floating_nav_margin"
-                android:layout_marginBottom="@dimen/floating_nav_margin_bottom"
-                app:cardBackgroundColor="?attr/colorSurface"
-                app:cardCornerRadius="@dimen/floating_nav_radius"
-                app:cardElevation="@dimen/floating_nav_elevation"
-                app:strokeColor="?attr/colorOutlineVariant"
-                app:strokeWidth="@dimen/divider_thickness">
+                android:layout_height="wrap_content">
 
-                <com.google.android.material.bottomnavigation.BottomNavigationView
-                    android:id="@+id/product_navigation"
-                    style="@style/Widget.STOG.BottomNavigation"
+                <com.google.android.material.appbar.MaterialToolbar
+                    android:id="@+id/product_toolbar"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    app:menu="@menu/menu_product_navigation" />
-            </com.google.android.material.card.MaterialCardView>
+                    android:layout_height="@dimen/ashell_toolbar_height"
+                    android:minHeight="0dp"
+                    android:background="@android:color/transparent"
+                    app:contentInsetStartWithNavigation="0dp"
+                    app:contentInsetStart="@dimen/screen_padding_horizontal"
+                    app:titleTextAppearance="@style/ashell_toolbar_title"
+                    app:menu="@menu/menu_product_actions">
+
+                    <ImageView
+                        android:id="@+id/product_toolbar_logo"
+                        android:layout_width="wrap_content"
+                        android:layout_height="@dimen/ashell_logo_height"
+                        android:adjustViewBounds="true"
+                        android:contentDescription="@string/app_name"
+                        android:src="@drawable/stog_wordmark" />
+                </com.google.android.material.appbar.MaterialToolbar>
+            </FrameLayout>
+        </FrameLayout>
+
+        <View
+            android:id="@+id/navigation_divider"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/divider_thickness"
+            android:background="?attr/colorOutlineVariant"
+            android:importantForAccessibility="no" />
+
+        <!-- Only the camera occupies the transparent strip above the bar. -->
+        <FrameLayout
+            android:id="@+id/camera_tab_host"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/camera_tab_art_height"
+            android:layout_marginTop="@dimen/camera_tab_overlap_margin"
+            android:importantForAccessibility="no"
+            android:clipChildren="false">
+            <com.google.android.material.bottomnavigation.BottomNavigationView
+                android:id="@+id/product_navigation"
+                style="@style/Widget.STOG.BottomNavigation"
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/nav_min_height"
+                android:layout_gravity="bottom"
+                android:clipChildren="false"
+                android:clipToPadding="false"
+                app:itemHorizontalTranslationEnabled="false"
+                app:itemPaddingTop="@dimen/space_medium"
+                app:itemPaddingBottom="@dimen/space_medium"
+                app:activeIndicatorLabelPadding="@dimen/ashell_tab_gap"
+                app:measureBottomPaddingFromLabelBaseline="false"
+                app:itemIconTint="@color/ashell_tab_tint"
+                app:itemTextColor="@color/ashell_tab_tint"
+                app:itemTextAppearanceActiveBoldEnabled="false"
+                app:itemTextAppearanceActive="@style/ashell_tab_selected"
+                app:itemTextAppearanceInactive="@style/ashell_tab"
+                app:menu="@menu/menu_product_navigation" />
         </FrameLayout>
     </LinearLayout>
-    <com.google.android.material.floatingactionbutton.FloatingActionButton
-        android:id="@+id/record_camera_fab"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom|end"
-        android:layout_marginEnd="@dimen/screen_padding_horizontal"
-        android:layout_marginBottom="@dimen/camera_fab_bottom"
-        android:contentDescription="@string/record_camera_action"
-        android:src="@drawable/ic_camera_24"
-        android:visibility="gone" />
 </FrameLayout>

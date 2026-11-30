@@ -1,0 +1,33 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android" android:paddingMode="stack">
+    <item android:width="@dimen/camera_tab_art_width" android:height="@dimen/camera_tab_art_height" android:gravity="center">
+        <vector android:width="@dimen/camera_tab_art_width" android:height="@dimen/camera_tab_art_height"
+            android:viewportWidth="76" android:viewportHeight="84">
+            <group android:translateX="8" android:translateY="10" android:scaleX="1.15385" android:scaleY="1.12">
+                <path android:fillColor="@color/stog_on_surface" android:fillAlpha="0.1"
+                    android:pathData="M22,1.6a8,8 0,0 1,8 0l18,10.4a8,8 0,0 1,4 6.9v20.2a8,8 0,0 1,-4 6.9L30,56.4a8,8 0,0 1,-8 0L4,46a8,8 0,0 1,-4 -6.9V18.9a8,8 0,0 1,4 -6.9z" />
+            </group>
+            <group android:translateX="9" android:translateY="8" android:scaleX="1.11538" android:scaleY="1.10345">
+                <path android:fillColor="@color/stog_on_surface" android:fillAlpha="0.16"
+                    android:pathData="M22,1.6a8,8 0,0 1,8 0l18,10.4a8,8 0,0 1,4 6.9v20.2a8,8 0,0 1,-4 6.9L30,56.4a8,8 0,0 1,-8 0L4,46a8,8 0,0 1,-4 -6.9V18.9a8,8 0,0 1,4 -6.9z" />
+            </group>
+        </vector>
+    </item>
+    <item android:width="@dimen/camera_tab_art_width" android:height="@dimen/camera_tab_art_height" android:gravity="center">
+        <selector>
+            <item android:state_pressed="true">
+                <layer-list>
+                    <item android:width="@dimen/camera_tab_face_width" android:height="@dimen/camera_tab_face_height"
+                        android:top="@dimen/camera_tab_pressed_y" android:gravity="top|center_horizontal"
+                        android:drawable="@drawable/ashell_capture" />
+                </layer-list>
+            </item>
+            <item>
+                <layer-list>
+                    <item android:width="@dimen/camera_tab_face_width" android:height="@dimen/camera_tab_face_height"
+                        android:top="@dimen/camera_tab_rest_y" android:gravity="top|center_horizontal"
+                        android:drawable="@drawable/ashell_capture" />
+                </layer-list>
+            </item>
+        </selector>
+    </item>
+</layer-list>

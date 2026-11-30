@@ -205,6 +205,7 @@
     <string name="navigation_home">홈</string>
     <string name="navigation_trips">내 여행</string>
     <string name="navigation_map">지도</string>
+    <string name="home_open_full_map">전체 지도</string>
     <string name="navigation_discover">발견</string>
     <string name="navigation_account">사용자</string>
     <string name="banner_coast_description">이른 아침 제주 해안 길을 걷는 여행자</string>

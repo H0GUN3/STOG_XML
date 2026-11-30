@@ -13,11 +13,13 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.stog.app.AppWindowBars;
 import com.stog.app.R;
 import com.stog.app.auth.AuthApiClient;
 import com.stog.app.databinding.FragmentTripMembersBinding;
 import com.stog.app.databinding.ItemTripMemberBinding;
 
+import java.text.BreakIterator;
 import java.util.List;
 
 public final class TripMembersFragment extends Fragment {
@@ -48,16 +50,17 @@ public final class TripMembersFragment extends Fragment {
             case LOADING -> getString(R.string.trip_members_loading); case EMPTY -> getString(R.string.trip_members_empty);
             case ERROR -> getString(R.string.trips_error); case AUTH_ENDED -> getString(R.string.trips_auth_ended); default -> "";
         });
+        binding.tripMembersStatus.setVisibility(binding.tripMembersStatus.length() == 0 ? View.GONE : View.VISIBLE);
     }
     private void confirmRole(AuthApiClient.Member member) {
         String nextRole = "ADMIN".equals(member.role()) ? "MEMBER" : "ADMIN";
-        new MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.trip_confirm_role_title)
+        AppWindowBars.show(new MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.trip_confirm_role_title)
             .setMessage(getString(R.string.trip_member_role, roleLabel(nextRole))).setNegativeButton(R.string.trip_confirm_cancel, null)
-            .setPositiveButton(R.string.trip_confirm_continue, (dialog, which) -> model.changeRole(member, nextRole)).show();
+            .setPositiveButton(R.string.trip_confirm_continue, (dialog, which) -> model.changeRole(member, nextRole)).create());
     }
     private void confirmRemove(AuthApiClient.Member member) {
-        new MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.trip_confirm_remove_title).setMessage(R.string.trip_confirm_body)
-            .setNegativeButton(R.string.trip_confirm_cancel, null).setPositiveButton(R.string.trip_confirm_continue, (dialog, which) -> model.removeMember(member)).show();
+        AppWindowBars.show(new MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.trip_confirm_remove_title).setMessage(R.string.trip_confirm_body)
+            .setNegativeButton(R.string.trip_confirm_cancel, null).setPositiveButton(R.string.trip_confirm_continue, (dialog, which) -> model.removeMember(member)).create());
     }
     @Override public void onDestroyView() {
         binding.tripMembersRetry.setOnClickListener(null); binding.tripMembersList.setAdapter(null); binding = null; super.onDestroyView();
@@ -82,6 +85,10 @@ public final class TripMembersFragment extends Fragment {
         void bind(AuthApiClient.Member member, int position, boolean admin, Action role, Action remove) {
             String name = member.self() ? binding.getRoot().getContext().getString(R.string.trip_member_you)
                 : member.memberLabel() == null ? binding.getRoot().getContext().getString(R.string.trip_member_fallback, position + 1) : member.memberLabel();
+            String label = name.trim();
+            BreakIterator characters = BreakIterator.getCharacterInstance();
+            characters.setText(label);
+            binding.memberInitial.setText(label.isEmpty() ? "" : label.substring(0, characters.next()));
             binding.tripMemberName.setText(name); binding.tripMemberRole.setText(binding.getRoot().getContext().getString(R.string.trip_member_role, roleLabel(binding.getRoot().getContext(), member.role())));
             binding.tripMemberRoleAction.setVisibility(admin ? View.VISIBLE : View.GONE); binding.tripMemberRemoveAction.setVisibility(admin ? View.VISIBLE : View.GONE);
             binding.tripMemberRoleAction.setOnClickListener(admin ? view -> role.action(member) : null); binding.tripMemberRemoveAction.setOnClickListener(admin ? view -> remove.action(member) : null);

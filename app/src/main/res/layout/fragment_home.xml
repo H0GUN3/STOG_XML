@@ -1,24 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@id/a_hero_scroll"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="?android:attr/colorBackground"
+    android:scrollbars="none"
     android:fillViewport="true">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:clipChildren="false"
-        android:paddingHorizontal="@dimen/screen_padding_horizontal"
-        android:paddingBottom="@dimen/screen_padding_vertical">
+        android:paddingBottom="@dimen/page_scroll_end_clearance">
 
-        <com.google.android.material.card.MaterialCardView
+        <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="@dimen/banner_height"
-            app:cardCornerRadius="@dimen/card_corner_radius"
-            app:cardElevation="0dp"
-            app:strokeWidth="0dp">
+            android:layout_height="@dimen/ahome_hero_height">
             <ViewFlipper
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
@@ -46,87 +44,98 @@
             <View
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:background="@drawable/bg_banner_scrim"
+                android:background="@drawable/ahome_hero_shade"
                 android:importantForAccessibility="no" />
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_gravity="bottom"
                 android:orientation="vertical"
-                android:paddingHorizontal="@dimen/card_padding"
+                android:paddingHorizontal="@dimen/ahome_gutter"
                 android:paddingBottom="@dimen/home_banner_text_bottom">
                 <com.google.android.material.textview.MaterialTextView
                     android:id="@+id/home_greeting"
-                    style="@style/TextAppearance.Material3.HeadlineSmall"
+                    style="@style/ahome_greeting"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:text="@string/home_greeting"
-                    android:textColor="@color/stog_on_banner" />
+                    android:text="@string/home_greeting" />
                 <com.google.android.material.textview.MaterialTextView
-                    style="@style/TextAppearance.Material3.BodyMedium"
+                    style="@style/ahome_greeting_body"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="@string/home_greeting_body"
-                    android:textColor="@color/stog_on_banner" />
+                    android:layout_marginTop="@dimen/ahome_space_2"
+                    android:text="@string/home_greeting_body" />
             </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
+        </FrameLayout>
 
-        <com.google.android.material.card.MaterialCardView
-    style="@style/Widget.STOG.Card.Raised"
+        <LinearLayout
+            android:id="@id/a_hero_sheet"
+            style="@style/Widget.STOG.HeroSurface"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginHorizontal="@dimen/space_medium"
-            android:layout_marginTop="@dimen/home_stat_overlap">
-            <LinearLayout
-                android:layout_width="match_parent"
+            android:layout_marginTop="@dimen/ahome_sheet_overlap"
+            android:baselineAligned="false"
+            android:gravity="center_vertical"
+            android:minHeight="@dimen/ahome_stat_height"
+            android:orientation="horizontal">
+            <include
+                android:id="@+id/home_stat_trips"
+                layout="@layout/view_home_stat"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:baselineAligned="false"
-                android:orientation="horizontal"
-                android:paddingVertical="@dimen/space_medium">
-                <include
-                    android:id="@+id/home_stat_trips"
-                    layout="@layout/view_home_stat"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1" />
-                <View
-                    android:layout_width="@dimen/divider_thickness"
-                    android:layout_height="match_parent"
-                    android:background="?attr/colorOutlineVariant"
-                    android:importantForAccessibility="no" />
-                <include
-                    android:id="@+id/home_stat_cells"
-                    layout="@layout/view_home_stat"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1" />
-                <View
-                    android:layout_width="@dimen/divider_thickness"
-                    android:layout_height="match_parent"
-                    android:background="?attr/colorOutlineVariant"
-                    android:importantForAccessibility="no" />
-                <include
-                    android:id="@+id/home_stat_regions"
-                    layout="@layout/view_home_stat"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1" />
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
+                android:layout_weight="1" />
+            <View
+                android:layout_width="@dimen/divider_thickness"
+                android:layout_height="@dimen/ahome_stat_rule_height"
+                android:background="?attr/colorOutlineVariant"
+                android:importantForAccessibility="no" />
+            <include
+                android:id="@+id/home_stat_cells"
+                layout="@layout/view_home_stat"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1" />
+            <View
+                android:layout_width="@dimen/divider_thickness"
+                android:layout_height="@dimen/ahome_stat_rule_height"
+                android:background="?attr/colorOutlineVariant"
+                android:importantForAccessibility="no" />
+            <include
+                android:id="@+id/home_stat_regions"
+                layout="@layout/view_home_stat"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1" />
+        </LinearLayout>
 
-        <com.google.android.material.textview.MaterialTextView
-            style="@style/TextAppearance.Material3.TitleMedium"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_large"
-            android:text="@string/record_my_map" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="@dimen/ahome_gutter"
+            android:paddingEnd="@dimen/space_small">
+            <com.google.android.material.textview.MaterialTextView
+                style="@style/ahome_section_title"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:paddingVertical="@dimen/ahome_space_10"
+                android:text="@string/record_my_map" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/home_my_map_open"
+                style="@style/Widget.STOG.Button.Text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="@dimen/control_min_height"
+                android:text="@string/home_open_full_map" />
+        </LinearLayout>
         <FrameLayout
             android:id="@+id/home_my_map"
             android:layout_width="match_parent"
-            android:layout_height="@dimen/my_map_height"
-            android:layout_marginTop="@dimen/space_small"
+            android:layout_height="@dimen/ahome_map_height"
             android:background="?attr/colorSurfaceContainer"
             android:contentDescription="@string/record_map_description" />
         <com.google.android.material.textview.MaterialTextView
@@ -134,6 +143,7 @@
             style="@style/TextAppearance.Material3.BodyMedium"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginHorizontal="@dimen/ahome_gutter"
             android:layout_marginTop="@dimen/space_small"
             android:text="@string/record_my_map_empty"
             android:textColor="?attr/colorOnSurfaceVariant"
@@ -143,6 +153,7 @@
             android:id="@+id/home_progress"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginHorizontal="@dimen/ahome_gutter"
             android:layout_marginTop="@dimen/space_extra_large"
             android:indeterminate="true" />
 
@@ -151,17 +162,18 @@
             android:clipChildren="false"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_extra_large"
+            android:paddingHorizontal="@dimen/ahome_gutter"
             android:orientation="vertical"
             android:visibility="gone">
             <com.google.android.material.textview.MaterialTextView
-                style="@style/TextAppearance.Material3.TitleLarge"
+                style="@style/ahome_section_title"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:paddingTop="@dimen/ahome_space_14"
+                android:paddingBottom="@dimen/ahome_space_10"
                 android:text="@string/home_section_trips" />
             <LinearLayout
                 android:id="@+id/home_trip_cards"
-                android:layout_marginTop="@dimen/space_medium"
                 android:clipChildren="false"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -172,6 +184,7 @@
             android:id="@+id/home_empty_group"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginHorizontal="@dimen/ahome_gutter"
             android:layout_marginTop="@dimen/space_extra_large"
             android:orientation="vertical"
             android:visibility="gone">
@@ -201,6 +214,7 @@
             android:id="@+id/home_error_group"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginHorizontal="@dimen/ahome_gutter"
             android:layout_marginTop="@dimen/space_extra_large"
             android:orientation="vertical"
             android:visibility="gone">

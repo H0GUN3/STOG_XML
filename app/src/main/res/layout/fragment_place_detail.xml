@@ -3,13 +3,13 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="?attr/colorSurface"
     android:fillViewport="true">
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingHorizontal="@dimen/screen_padding_horizontal"
-        android:paddingVertical="@dimen/space_large">
+        android:paddingBottom="@dimen/page_scroll_end_clearance">
         <com.google.android.material.progressindicator.LinearProgressIndicator
             android:id="@+id/place_detail_progress"
             android:layout_width="match_parent"
@@ -17,47 +17,80 @@
             android:contentDescription="@string/place_detail_loading"
             android:indeterminate="true"
             android:visibility="gone" />
-        <com.google.android.material.textview.MaterialTextView
-            android:id="@+id/place_image_placeholder"
-            style="@style/TextAppearance.Material3.TitleMedium"
+        <FrameLayout
+            android:id="@+id/place_detail_visual"
             android:layout_width="match_parent"
-            android:layout_height="@dimen/place_image_height"
-            android:gravity="center"
-            android:text="@string/place_image_missing"
-            android:textColor="?attr/colorOnSurfaceVariant"
-            android:background="?attr/colorSurfaceContainer" />
-        <ImageView
-            android:id="@+id/place_detail_image"
-            android:layout_width="match_parent"
-            android:layout_height="@dimen/place_image_height"
-            android:background="?attr/colorSurfaceContainer"
-            android:importantForAccessibility="no"
-            android:scaleType="centerCrop"
-            android:visibility="gone" />
+            android:layout_height="wrap_content"
+            android:background="?android:attr/colorBackground"
+            android:visibility="gone">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:paddingVertical="@dimen/space_medium">
+                <ImageView
+                    android:layout_width="@dimen/place_art_width"
+                    android:layout_height="@dimen/place_art_height"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/place_photo_art" />
+                <com.google.android.material.textview.MaterialTextView
+                    android:id="@+id/place_image_placeholder"
+                    style="@style/aplace_meta"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/place_image_missing" />
+            </LinearLayout>
+            <ImageView
+                android:id="@+id/place_detail_image"
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/place_image_height"
+                android:importantForAccessibility="no"
+                android:scaleType="centerCrop"
+                android:visibility="gone" />
+        </FrameLayout>
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/place_detail_name"
-            style="@style/TextAppearance.Material3.HeadlineMedium"
+            style="@style/aform_title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginHorizontal="@dimen/screen_padding_horizontal"
             android:layout_marginTop="@dimen/space_large" />
-        <com.google.android.material.textview.MaterialTextView
-            android:id="@+id/place_detail_meta"
-            style="@style/TextAppearance.Material3.BodyLarge"
+        <LinearLayout
+            android:id="@+id/place_detail_info"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_small" />
-        <com.google.android.material.textview.MaterialTextView
-            android:id="@+id/place_detail_description"
-            style="@style/TextAppearance.Material3.BodyMedium"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_medium" />
-        <com.google.android.material.textview.MaterialTextView
-            android:id="@+id/place_coordinate_status"
-            style="@style/TextAppearance.Material3.BodyMedium"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_small" />
+            android:layout_marginHorizontal="@dimen/screen_padding_horizontal"
+            android:layout_marginTop="@dimen/space_medium"
+            android:orientation="vertical"
+            android:visibility="gone">
+            <View style="@style/aplace_rule" />
+            <com.google.android.material.textview.MaterialTextView
+                android:id="@+id/place_detail_meta"
+                style="@style/aplace_meta"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_medium"
+                android:drawablePadding="@dimen/space_medium"
+                app:drawableStartCompat="@drawable/place_map_fold" />
+            <com.google.android.material.textview.MaterialTextView
+                android:id="@+id/place_detail_description"
+                style="@style/TextAppearance.Material3.BodyMedium"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_medium"
+                android:drawablePadding="@dimen/space_medium"
+                app:drawableStartCompat="@drawable/place_note" />
+            <com.google.android.material.textview.MaterialTextView
+                android:id="@+id/place_coordinate_status"
+                style="@style/aplace_meta"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_small"
+                android:drawablePadding="@dimen/space_medium"
+                app:drawableStartCompat="@drawable/ic_place_24" />
+        </LinearLayout>
         <FrameLayout
             android:id="@+id/place_detail_map"
             android:layout_width="match_parent"
@@ -69,14 +102,19 @@
             android:id="@+id/place_save_action"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginHorizontal="@dimen/screen_padding_horizontal"
             android:layout_marginTop="@dimen/space_large"
             android:minHeight="@dimen/control_min_height"
-            android:text="@string/place_save_action" />
+            android:text="@string/place_save_action"
+            app:icon="@drawable/ic_bookmark_border_24"
+            app:iconGravity="textStart"
+            app:iconSize="@dimen/place_field_icon" />
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/place_save_status"
-            style="@style/TextAppearance.Material3.BodyMedium"
+            style="@style/aplace_meta"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginHorizontal="@dimen/screen_padding_horizontal"
             android:layout_marginTop="@dimen/space_small"
             android:accessibilityLiveRegion="polite" />
         <com.google.android.material.button.MaterialButton
@@ -84,6 +122,7 @@
             style="@style/Widget.STOG.Button.Text"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginHorizontal="@dimen/screen_padding_horizontal"
             android:text="@string/trips_retry"
             android:visibility="gone" />
     </LinearLayout>

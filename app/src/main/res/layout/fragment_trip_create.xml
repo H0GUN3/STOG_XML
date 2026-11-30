@@ -9,7 +9,8 @@
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:paddingHorizontal="@dimen/screen_padding_horizontal"
-        android:paddingVertical="@dimen/space_large">
+        android:paddingTop="@dimen/space_large"
+        android:paddingBottom="@dimen/page_scroll_end_clearance">
         <include
             android:id="@+id/trip_dates_card"
             layout="@layout/view_trip_dates"
@@ -19,7 +20,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/space_medium"
-            android:hint="@string/trip_region_label">
+            android:hint="@string/trip_region_label"
+            app:startIconDrawable="@drawable/ic_place_24">
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/trip_region_input"
                 android:layout_width="match_parent"
@@ -33,7 +35,8 @@
             android:layout_marginTop="@dimen/space_medium"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:hint="@string/trip_name_label">
+            android:hint="@string/trip_name_label"
+            app:startIconDrawable="@drawable/ashell_trips">
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/trip_name_input"
                 android:layout_width="match_parent"
@@ -62,10 +65,10 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/trip_create_submit"
+            style="@style/aform_primary"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_large"
-            android:minHeight="@dimen/control_min_height"
+            android:layout_marginTop="@dimen/space_extra_large"
             android:text="@string/trip_create_submit" />
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/trip_create_status"

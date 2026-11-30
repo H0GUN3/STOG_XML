@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="ahome_hero_height">300dp</dimen>
+    <dimen name="ahome_hero_top_shade_height">102dp</dimen>
+    <dimen name="ahome_hero_bottom_shade_height">156dp</dimen>
+    <dimen name="ahome_sheet_overlap">-32dp</dimen>
+    <dimen name="ahome_stat_height">76dp</dimen>
+    <dimen name="ahome_stat_rule_height">44dp</dimen>
+    <dimen name="ahome_map_height">168dp</dimen>
+    <dimen name="ahome_card_height">156dp</dimen>
+    <dimen name="ahome_card_radius">16dp</dimen>
+    <dimen name="ahome_card_shade_start">47dp</dimen>
+    <dimen name="ahome_card_inset">16dp</dimen>
+    <dimen name="ahome_gutter">20dp</dimen>
+    <dimen name="ahome_space_2">2dp</dimen>
+    <dimen name="ahome_space_3">3dp</dimen>
+    <dimen name="ahome_space_4">4dp</dimen>
+    <dimen name="ahome_space_7">7dp</dimen>
+    <dimen name="ahome_space_10">10dp</dimen>
+    <dimen name="ahome_space_14">14dp</dimen>
+    <color name="ahome_hero_top_shade">#73000000</color>
+    <color name="ahome_hero_bottom_shade">#9E000000</color>
+    <color name="ahome_card_shade">#B8000000</color>
+
+    <style name="ahome_greeting" parent="TextAppearance.Material3.HeadlineMedium">
+        <item name="android:textSize">28sp</item>
+        <item name="android:letterSpacing">-0.025</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:textColor">@color/stog_on_banner</item>
+    </style>
+    <style name="ahome_greeting_body" parent="TextAppearance.Material3.BodyMedium">
+        <item name="android:textSize">15sp</item>
+        <item name="android:letterSpacing">-0.01</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:textColor">@color/stog_on_banner</item>
+    </style>
+    <style name="ahome_section_title" parent="TextAppearance.Material3.TitleMedium">
+        <item name="android:textSize">19sp</item>
+        <item name="android:letterSpacing">-0.02</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+    </style>
+    <style name="ahome_stat_count" parent="TextAppearance.Material3.TitleLarge">
+        <item name="android:textSize">24sp</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+    </style>
+    <style name="ahome_stat_label" parent="TextAppearance.Material3.BodySmall">
+        <item name="android:textSize">12sp</item>
+        <item name="android:letterSpacing">-0.01</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
+    </style>
+    <style name="ahome_card_title" parent="TextAppearance.Material3.TitleMedium">
+        <item name="android:textSize">20sp</item>
+        <item name="android:letterSpacing">-0.01</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:textColor">@color/stog_on_banner</item>
+    </style>
+    <style name="ahome_card_meta" parent="TextAppearance.Material3.BodySmall">
+        <item name="android:textSize">13sp</item>
+        <item name="android:letterSpacing">-0.01</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:textColor">@color/stog_on_banner</item>
+    </style>
+    <style name="ahome_card_status" parent="ahome_card_meta">
+        <item name="android:fontFamily">@font/pretendard_semibold</item>
+        <item name="fontFamily">@font/pretendard_semibold</item>
+    </style>
+</resources>

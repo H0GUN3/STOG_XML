@@ -3,4 +3,5 @@
     android:id="@+id/account_content"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:paddingBottom="@dimen/page_scroll_end_clearance"
     android:clipToPadding="false" />

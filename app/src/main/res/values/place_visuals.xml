@@ -1,0 +1,11 @@
+<resources>
+    <dimen name="place_art_width">144dp</dimen>
+    <dimen name="place_art_height">80dp</dimen>
+    <dimen name="place_field_icon">20dp</dimen>
+
+    <style name="place_filter_input" parent="Widget.Material3.TextInputLayout.FilledBox.Dense">
+        <item name="boxBackgroundColor">@android:color/transparent</item>
+        <item name="boxStrokeWidth">0dp</item>
+        <item name="startIconTint">?attr/colorOnSurfaceVariant</item>
+    </style>
+</resources>

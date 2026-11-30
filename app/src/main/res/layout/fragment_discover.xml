@@ -5,35 +5,43 @@
     android:orientation="vertical">
     <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:paddingHorizontal="@dimen/space_small">
-        <ImageButton
-            android:id="@+id/discover_compose"
-            android:layout_width="@dimen/control_min_height"
-            android:layout_height="@dimen/control_min_height"
-            android:layout_gravity="start|center_vertical"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/post_compose_title"
-            android:src="@drawable/ic_add_24" />
+        android:layout_height="@dimen/asocial_masthead_height"
+        android:background="?attr/colorSurface"
+        android:paddingStart="@dimen/screen_padding_horizontal"
+        android:paddingEnd="@dimen/space_small">
         <ImageView
             android:layout_width="wrap_content"
             android:layout_height="@dimen/toolbar_logo_height"
-            android:layout_gravity="center"
-            android:layout_marginVertical="@dimen/space_medium"
+            android:layout_gravity="start|center_vertical"
             android:adjustViewBounds="true"
             android:contentDescription="@string/app_name"
             android:src="@drawable/stog_wordmark_tinted" />
-        <ImageButton
-            android:id="@+id/discover_liked"
-            android:layout_width="@dimen/control_min_height"
-            android:layout_height="@dimen/control_min_height"
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
             android:layout_gravity="end|center_vertical"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/liked_posts_title"
-            android:src="@drawable/ic_favorite_border_24" />
+            android:orientation="horizontal">
+            <ImageButton
+                android:id="@+id/discover_liked"
+                android:layout_width="@dimen/control_min_height"
+                android:layout_height="@dimen/control_min_height"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/liked_posts_title"
+                android:src="@drawable/ic_favorite_border_24" />
+            <ImageButton
+                android:id="@+id/discover_compose"
+                android:layout_width="@dimen/control_min_height"
+                android:layout_height="@dimen/control_min_height"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/post_compose_title"
+                android:src="@drawable/ic_add_24" />
+        </LinearLayout>
     </FrameLayout>
+    <View style="@style/asocial_separator" />
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/discover_feed"
+        android:clipToPadding="false"
+        android:paddingBottom="@dimen/page_scroll_end_clearance"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1" />

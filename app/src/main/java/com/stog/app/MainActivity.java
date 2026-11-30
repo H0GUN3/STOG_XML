@@ -3,10 +3,7 @@ package com.stog.app;
 import android.os.Bundle;
 
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.graphics.Insets;
-import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
-import androidx.core.view.WindowInsetsCompat;
 
 import com.stog.app.databinding.ActivityMainBinding;
 
@@ -15,18 +12,17 @@ public final class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+        getWindow().setStatusBarColor(android.graphics.Color.TRANSPARENT);
+        if (android.os.Build.VERSION.SDK_INT >= 29) getWindow().setStatusBarContrastEnforced(false);
+        if (android.os.Build.VERSION.SDK_INT >= 26) getWindow().setNavigationBarColor(android.graphics.Color.TRANSPARENT);
 
         ActivityMainBinding binding = ActivityMainBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
+        AppWindowBars.install(getWindow());
         getSupportFragmentManager().beginTransaction()
             .setPrimaryNavigationFragment(getSupportFragmentManager().findFragmentById(R.id.fragment_container))
             .commitNow();
 
-        ViewCompat.setOnApplyWindowInsetsListener(binding.fragmentContainer, (view, windowInsets) -> {
-            Insets bars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
-            view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
-            return windowInsets;
-        });
         dispatchInvitationIntent(getIntent());
     }
     @Override protected void onNewIntent(android.content.Intent intent) {

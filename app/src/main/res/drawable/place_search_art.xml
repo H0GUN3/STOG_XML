@@ -1,0 +1,20 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="@dimen/place_art_width" android:height="@dimen/place_art_height"
+    android:viewportWidth="144" android:viewportHeight="80">
+    <!-- Three paper folds form the map; the floating CELL is its only accent. -->
+    <path android:fillColor="?attr/colorOutlineVariant" android:fillAlpha="0.52"
+        android:pathData="M11,59L44,42l34,11l27,-12l24,13l-35,18l-34,-9l-21,8Z" />
+    <path android:fillColor="?attr/colorSurfaceContainer" android:strokeColor="?attr/colorOnSurfaceVariant"
+        android:strokeWidth="1.75" android:strokeLineJoin="round"
+        android:pathData="M13,53L37,28l31,8l24,-10l31,21l-31,18l-32,-10l-21,8Z" />
+    <path android:fillColor="?attr/colorSurface" android:pathData="M37,29l30,8l-8,17l-19,8Z" />
+    <path android:strokeColor="?attr/colorOutlineVariant" android:strokeWidth="1.75"
+        android:strokeLineJoin="round" android:pathData="M37,29l3,32M68,37l-8,17M92,27l0,36M24,44l19,7l16,-8l29,9l22,-10" />
+    <path android:strokeColor="?attr/colorOnSurfaceVariant" android:strokeWidth="1.75"
+        android:strokeLineCap="round" android:pathData="M40,50l4,-2m4,-2l4,-2m5,0l4,1m5,1l4,1m5,1l4,-1m5,-2l4,-2" />
+    <path android:fillColor="?attr/colorPrimary" android:pathData="M96,6l13,7v15l-13,8l-13,-8V13Z" />
+    <path android:strokeColor="?attr/colorPrimary" android:strokeWidth="1.75"
+        android:strokeLineCap="round" android:pathData="M96,36v6" />
+    <path android:strokeColor="?attr/colorOnPrimary" android:strokeWidth="1.75"
+        android:strokeLineCap="round" android:pathData="M96,15a4.5,4.5 0,1 0,0.01 0ZM99.5,23l3.5,3.5" />
+</vector>

@@ -27,8 +27,7 @@ public final class MyMapFragment extends Fragment {
     @Override public void onViewCreated(@NonNull View view, @Nullable Bundle state) {
         super.onViewCreated(view, state);
         RecordViewModel records = new ViewModelProvider(requireActivity()).get(RecordViewModel.class);
-        map = new CellMapController(this, records, binding.myMapContainer, binding.myMapEmpty,
-                getResources().getDimensionPixelSize(R.dimen.floating_nav_clearance));
+        map = new CellMapController(this, records, binding.myMapContainer, binding.myMapEmpty, 0);
     }
 
     @Override public void onDestroyView() {

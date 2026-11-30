@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:height="@dimen/ahome_hero_top_shade_height" android:gravity="top|fill_horizontal">
+        <shape>
+            <gradient android:angle="270" android:startColor="@color/ahome_hero_top_shade" android:endColor="@android:color/transparent" />
+        </shape>
+    </item>
+    <item android:height="@dimen/ahome_hero_bottom_shade_height" android:gravity="bottom|fill_horizontal">
+        <shape>
+            <gradient android:angle="270" android:startColor="@android:color/transparent" android:endColor="@color/ahome_hero_bottom_shade" />
+        </shape>
+    </item>
+</layer-list>

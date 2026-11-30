@@ -1,6 +1,6 @@
 <resources>
     <style name="Base.Theme.STOG" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="colorPrimary">@color/stog_seed_dark</item>
+        <item name="colorPrimary">@color/stog_accent_night</item>
         <item name="colorSecondary">@color/stog_seed_dark</item>
         <item name="colorTertiary">@color/stog_seed_dark</item>
         <item name="colorOnPrimary">@color/stog_dark_surface</item>
@@ -17,8 +17,8 @@
         <item name="colorSecondaryContainer">@color/stog_dark_container</item>
         <item name="colorOnSecondaryContainer">@color/stog_dark_on_container</item>
         <item name="colorSurface">@color/stog_dark_surface</item>
-        <item name="android:colorBackground">@color/stog_dark_surface</item>
-        <item name="android:windowBackground">@color/stog_dark_surface</item>
+        <item name="android:colorBackground">@color/stog_dark_canvas</item>
+        <item name="android:windowBackground">@color/stog_dark_canvas</item>
         <item name="colorSurfaceContainer">@color/stog_dark_surface_container</item>
         <item name="colorSurfaceContainerLow">@color/stog_dark_surface_container</item>
         <item name="colorSurfaceContainerHigh">@color/stog_dark_container</item>

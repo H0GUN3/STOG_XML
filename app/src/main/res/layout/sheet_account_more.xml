@@ -1,22 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
     android:paddingHorizontal="@dimen/screen_padding_horizontal"
+    android:paddingTop="@dimen/asocial_space_16"
     android:paddingBottom="@dimen/space_large">
+    <View
+        android:layout_width="@dimen/space_extra_large"
+        android:layout_height="@dimen/ahome_space_4"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginBottom="@dimen/space_medium"
+        android:importantForAccessibility="no"
+        android:background="?attr/colorOutlineVariant" />
     <com.google.android.material.button.MaterialButton
         android:id="@+id/sheet_edit_profile"
-        style="@style/Widget.STOG.Button.Text"
-        android:layout_width="match_parent"
-        android:layout_height="@dimen/control_min_height"
-        android:gravity="start|center_vertical"
-        android:text="@string/profile_edit" />
+        style="@style/asocial_sheet_action"
+        android:text="@string/profile_edit"
+        app:icon="@drawable/profile_edit"
+        app:iconPadding="@dimen/asocial_space_16"
+        app:iconTint="?attr/colorOnSurface" />
+    <View style="@style/asocial_separator"
+        android:layout_marginStart="@dimen/avatar_size_small" />
     <com.google.android.material.button.MaterialButton
         android:id="@+id/sheet_logout"
-        style="@style/Widget.STOG.Button.Text"
-        android:layout_width="match_parent"
-        android:layout_height="@dimen/control_min_height"
-        android:gravity="start|center_vertical"
-        android:text="@string/auth_logout_action" />
+        style="@style/asocial_sheet_action"
+        android:text="@string/auth_logout_action"
+        app:icon="@drawable/profile_logout"
+        app:iconPadding="@dimen/asocial_space_16"
+        app:iconTint="?attr/colorOnSurfaceVariant" />
 </LinearLayout>

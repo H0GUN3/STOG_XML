@@ -93,7 +93,7 @@ public final class AccountFragment extends Fragment {
             ((MainFragment) requireParentFragment()).logout();
         });
         moreSheet = dialog;
-        dialog.show();
+        AppWindowBars.show(dialog);
     }
 
     @Override public void onDestroyView() {
@@ -138,10 +138,10 @@ public final class AccountFragment extends Fragment {
                 bio.setText(shown == null ? "" : shown.bio());
                 bio.setVisibility(shown == null || shown.bio().isEmpty() ? View.GONE : View.VISIBLE);
                 ((TextView) view.findViewById(R.id.profile_post_count)).setText(String.valueOf(shown == null ? 0 : shown.postCount()));
-                ((TextView) view.findViewById(R.id.profile_region_count)).setText(String.valueOf(shown == null ? 0 : shown.regionCount()));
-                bindStat(view.findViewById(R.id.profile_stat_trips), R.drawable.ic_trips_24, R.string.home_stat_trips, shown == null ? 0 : shown.tripCount());
-                bindStat(view.findViewById(R.id.profile_stat_cells), R.drawable.ic_cell_24, R.string.home_stat_cells, shown == null ? 0 : shown.cellCount());
-                bindStat(view.findViewById(R.id.profile_stat_likes), R.drawable.ic_favorite_border_24, R.string.profile_likes, shown == null ? 0 : shown.likeCount());
+                ((TextView) view.findViewById(R.id.profile_like_count)).setText(String.valueOf(shown == null ? 0 : shown.likeCount()));
+                bindStat(view.findViewById(R.id.profile_stat_trips), R.drawable.ahome_trip_fill, R.string.home_stat_trips, shown == null ? 0 : shown.tripCount());
+                bindStat(view.findViewById(R.id.profile_stat_cells), R.drawable.ahome_cell_fill, R.string.home_stat_cells, shown == null ? 0 : shown.cellCount());
+                bindStat(view.findViewById(R.id.profile_stat_regions), R.drawable.ahome_pin_fill, R.string.home_stat_regions, shown == null ? 0 : shown.regionCount());
                 if (shown != null) PostAdapter.bindAvatar(api, view.findViewById(R.id.profile_avatar), new Social.User(shown.userId(), shown.displayName(), shown.hasProfileImage()));
                 return;
             }

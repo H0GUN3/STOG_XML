@@ -1,0 +1,19 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="@dimen/b3form_illustration" android:height="@dimen/b3form_illustration"
+    android:viewportWidth="56" android:viewportHeight="56">
+    <!-- An invitation slipping out of its envelope. -->
+    <path android:fillColor="?attr/colorSurfaceContainer" android:strokeColor="?attr/colorOnSurface"
+        android:strokeWidth="1.6" android:strokeLineJoin="round"
+        android:pathData="M3,24L23,9L45,24v23H3Z" />
+    <group android:pivotX="30" android:pivotY="26" android:rotation="10">
+        <path android:fillColor="?attr/colorSurface" android:strokeColor="?attr/colorOnSurface"
+            android:strokeWidth="1.6" android:strokeLineJoin="round"
+            android:pathData="M12,8h36v28H12Z" />
+        <path android:strokeColor="?attr/colorOnSurfaceVariant" android:strokeWidth="1.6"
+            android:strokeLineCap="round" android:pathData="M17,18h8M17,23h13" />
+        <path android:fillColor="?attr/colorPrimary" android:pathData="M39,12l5,3v6l-5,3l-5,-3v-6Z" />
+    </group>
+    <path android:fillColor="?attr/colorSurfaceContainer" android:strokeColor="?attr/colorOnSurface"
+        android:strokeWidth="1.6" android:strokeLineJoin="round"
+        android:pathData="M3,24l20,12l22,-12v23H3Z M3,47l15,-14 M45,47L30,33" />
+</vector>
