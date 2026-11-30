@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@id/action_notifications"
+    android:layout_width="@dimen/control_min_height"
+    android:layout_height="@dimen/control_min_height"
+    android:minWidth="@dimen/control_min_height"
+    android:minHeight="@dimen/control_min_height"
+    android:background="?attr/selectableItemBackgroundBorderless"
+    android:focusable="true"
+    android:contentDescription="@string/notifications_title">
+
+    <ImageView
+        android:id="@+id/notification_bell"
+        android:layout_width="@dimen/ashell_icon"
+        android:layout_height="@dimen/ashell_icon"
+        android:layout_gravity="center"
+        android:importantForAccessibility="no"
+        android:src="@drawable/ashell_bell" />
+
+    <TextView
+        android:id="@+id/unread_count"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="@dimen/space_extra_small"
+        android:layout_marginEnd="@dimen/space_extra_small"
+        android:minWidth="@dimen/ashell_badge_min_size"
+        android:minHeight="@dimen/ashell_badge_min_size"
+        android:paddingStart="@dimen/space_extra_small"
+        android:paddingEnd="@dimen/space_extra_small"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:importantForAccessibility="no"
+        android:background="@drawable/ashell_unread_badge"
+        android:textColor="?attr/colorSurface"
+        android:textSize="@dimen/ashell_badge_text"
+        android:visibility="gone" />
+</FrameLayout>

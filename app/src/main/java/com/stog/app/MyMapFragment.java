@@ -14,7 +14,7 @@ import com.stog.app.databinding.FragmentMyMapBinding;
 import com.stog.app.record.CellMapController;
 import com.stog.app.record.RecordViewModel;
 
-/** Full-screen map of my CELLs behind the floating navigation bar. */
+/** Full-screen map of my CELLs. */
 public final class MyMapFragment extends Fragment {
     private FragmentMyMapBinding binding;
     private CellMapController map;
@@ -28,7 +28,7 @@ public final class MyMapFragment extends Fragment {
         super.onViewCreated(view, state);
         RecordViewModel records = new ViewModelProvider(requireActivity()).get(RecordViewModel.class);
         map = new CellMapController(this, records, binding.myMapContainer, binding.myMapEmpty,
-                getResources().getDimensionPixelSize(R.dimen.floating_nav_clearance));
+                getResources().getDimensionPixelSize(R.dimen.map_ornament_bottom_clearance));
     }
 
     @Override public void onDestroyView() {

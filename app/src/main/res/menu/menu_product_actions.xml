@@ -2,6 +2,6 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item android:id="@+id/action_search" android:icon="@drawable/ashell_search" android:title="@string/place_search_title" android:visible="false" app:showAsAction="always" />
-    <item android:id="@+id/action_notifications" android:icon="@drawable/ashell_bell" android:title="@string/notifications_title" app:showAsAction="always" />
+    <item android:id="@+id/action_notifications" android:icon="@drawable/ashell_bell" android:title="@string/notifications_title" app:actionLayout="@layout/toolbar_notifications" app:showAsAction="always" />
     <item android:id="@+id/action_more" android:icon="@drawable/ic_more_vert_24" android:title="@string/more_action" android:visible="false" app:showAsAction="always" />
 </menu>

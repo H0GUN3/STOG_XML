@@ -206,3 +206,5 @@
 2026-11-30 SOCIAL-001: V15 social schema and profile/post/like/comment/notification APIs; visited regions counted as CELL 시군구 via nearest place within 3 km; app discover feed (real posts before samples), composer, comments sheet, liked posts, real profile/edit, notifications with badge, record "share to discover". Also: floating pill navigation with a centre map tab, hexagon-filled CELL photos with black outline and fixed-size badges with clustering below zoom 14, schedule/record API tests, SSE error JSON and day-to-day move fixes. Backend 48 tests and V15 on the dev DB observed; app flows NOT_RUN. Evidence in tasks/SOCIAL-001.md.
 
 2026-11-30 UI-MAIN-INTEGRATION-006: UI 73e8891에 main 716f855의 초대·지도·소셜 변경을 로컬 통합했다. 제품 APK 및 Android 단위 16/16, 파일별 레이아웃·메뉴 계약 대조를 확인했다. 화면 검증 범위와 미확인 사항은 [TASK](tasks/UI-MAIN-INTEGRATION-006.md) 및 레인 증거를 따른다. push·배포는 하지 않았다.
+
+2026-11-30 하단 바 확정: `73e8891`의 중앙 B 카메라 다섯 칸을 선택했다. API 35에서 다섯 칸 각 234px, 네 라벨 중심 오차 최대 1px, 카메라와 종의 실제 탭, 종 배지 `1`을 확인했다. 제품·캡처 각각 JVM 16/16. 단독 원본은 `../phase6/decision-five-slot-native.png`다.

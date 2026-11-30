@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<menu xmlns:android="http://schemas.android.com/apk/res/android">
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
     <item android:id="@+id/destination_home" android:icon="@drawable/ashell_home" android:title="@string/navigation_home" />
     <item android:id="@+id/destination_trips" android:icon="@drawable/ashell_trips" android:title="@string/navigation_trips" />
-    <item android:id="@+id/destination_map" android:icon="@drawable/ic_cell_24" android:title="@string/navigation_map" />
+    <item android:id="@+id/record_camera_fab" android:title="" app:contentDescription="@string/record_camera_action" />
     <item android:id="@+id/destination_discover" android:icon="@drawable/ashell_compass" android:title="@string/navigation_discover" />
     <item android:id="@+id/destination_account" android:icon="@drawable/ashell_user" android:title="@string/navigation_account" />
 </menu>
