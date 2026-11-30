@@ -41,6 +41,13 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     /** Image downloads run here so a screen of pictures never queues API calls; token refresh stays on {@link #executor}. */
     private final ExecutorService imageExecutor = Executors.newFixedThreadPool(4);
+    /** GETs run here in parallel unless a write is still queued or running, so a read issued after a write still sees it. */
+    private final ExecutorService readExecutor = Executors.newFixedThreadPool(3);
+    private final java.util.concurrent.atomic.AtomicInteger pendingSerial = new java.util.concurrent.atomic.AtomicInteger();
+    /** One refresh at a time: refresh tokens rotate, so two concurrent refreshes would sign the user out. */
+    private final Object refreshLock = new Object();
+    /** Encoded bytes of immutable protected images (covers by cover id, records, post and trip photos); cleared whenever the signed-in account changes. */
+    private final android.util.LruCache<String, byte[]> imageBytes = new android.util.LruCache<>(8 * 1024 * 1024) { @Override protected int sizeOf(String key, byte[] value) { return value.length; } };
     private final ExecutorService recommendExecutor = Executors.newSingleThreadExecutor();
     private static final int RECOMMEND_TIMEOUT_MILLIS = 60_000;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -72,7 +79,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         }
         final long generation;
         synchronized (this) { generation = authGeneration; }
-        executor.execute(() -> {
+        serial(() -> {
             boolean succeeded = false;
             String refresh = store.read();
             if (refresh != null) {
@@ -129,7 +136,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
     @Override public void exchange(String providerAccessToken, AuthStateMachine.CompletionCallback callback) {
         final long generation;
         synchronized (this) { generation = authGeneration; }
-        executor.execute(() -> {
+        serial(() -> {
             boolean succeeded = false;
             try {
                 Tokens tokens = tokenRequest("/api/auth/kakao/exchange",
@@ -145,7 +152,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
     private void nativeAuth(String path, JSONObject body, int successStatus, AuthStateMachine.AuthCallback callback) {
         final long generation;
         synchronized (this) { generation = authGeneration; }
-        executor.execute(() -> {
+        serial(() -> {
             boolean succeeded = false;
             String errorCode = "NETWORK_ERROR";
             try {
@@ -169,13 +176,13 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
 
     @Override public void logout(AuthStateMachine.CompletionCallback callback) {
         synchronized (this) {
-            authGeneration++;
+            authGeneration++; imageBytes.evictAll();
             readGeneration++;
             collaborationGeneration++;
             placeGeneration++;
             accessToken = null;
         }
-        executor.execute(() -> {
+        serial(() -> {
             boolean revoked = false;
             String refresh = store.read();
             try {
@@ -199,7 +206,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
             request = ++readGeneration;
             generation = authGeneration;
         }
-        executor.execute(() -> readTripItem(request, generation, tripId, tripItemId, callback));
+        serial(() -> readTripItem(request, generation, tripId, tripItemId, callback));
     }
 
     public synchronized void cancelCurrentTripItem() { readGeneration++; }
@@ -218,7 +225,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
     public void currentDisplayName(DisplayNameCallback callback) {
         final long generation;
         synchronized (this) { generation = authGeneration; }
-        executor.execute(() -> {
+        lane("GET", () -> {
             String name = null;
             try {
                 ProtectedResponse response = protectedResponse("GET", "/api/me", null, generation);
@@ -249,7 +256,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         final long request;
         final long generation;
         synchronized (this) { request = ++readGeneration; generation = authGeneration; }
-        executor.execute(() -> {
+        lane("GET", () -> {
             BasketResult result;
             try {
                 ProtectedResponse response = protectedResponse("GET", "/api/trips/" + tripId
@@ -301,7 +308,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
     public void setTripCover(String tripId, CoverUpload upload, CoverCallback callback) {
         final long request; final long generation;
         synchronized (this) { request = ++coverGeneration; generation = authGeneration; }
-        executor.execute(() -> {
+        serial(() -> {
             CoverResult result;
             try { ProtectedResponse response = protectedMultipartResponse(tripId, upload, generation); result = response.authEnded() ? CoverResult.authEnded() : parseCoverCommand(response.response()); }
             catch (IOException | JSONException exception) { result = CoverResult.retryable(); }
@@ -311,7 +318,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
     public void removeTripCover(String tripId, long expectedVersion, String requestId, CoverCallback callback) {
         final long request; final long generation;
         synchronized (this) { request = ++coverGeneration; generation = authGeneration; }
-        executor.execute(() -> {
+        serial(() -> {
             CoverResult result;
             try { ProtectedResponse response = protectedResponse("DELETE", "/api/trips/" + tripId + "/cover", new JSONObject().put("expected_plan_version", expectedVersion).put("request_id", requestId), generation); result = response.authEnded() ? CoverResult.authEnded() : parseCoverCommand(response.response()); }
             catch (IOException | JSONException exception) { result = CoverResult.retryable(); }
@@ -319,13 +326,10 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         });
     }
     public void coverImage(Cover cover, boolean thumbnail, CoverImageCallback callback) {
-        final long request; final long generation;
-        synchronized (this) { request = coverGeneration; generation = authGeneration; }
-        executor.execute(() -> {
-            CoverImageResult result;
-            try { ProtectedResponse response = protectedImageResponse(thumbnail ? cover.thumbnailPath() : cover.filePath(), thumbnail ? MAX_THUMBNAIL_BYTES : MAX_DISPLAY_BYTES, generation); result = response.authEnded() ? CoverImageResult.authEnded() : parseCoverImage(response.response(), thumbnail ? MAX_THUMBNAIL_BYTES : MAX_DISPLAY_BYTES); }
-            catch (IOException | JSONException exception) { result = CoverImageResult.error(); }
-            completeCoverImage(request, callback, result);
+        final long request; synchronized (this) { request = coverGeneration; }
+        image(thumbnail ? cover.thumbnailPath() : cover.filePath(), thumbnail, "cover:" + cover.coverId() + (thumbnail ? ":t" : ":f"), result -> {
+            synchronized (AuthApiClient.this) { if (coverGeneration != request) { if (result.bitmap() != null) result.bitmap().recycle(); return; } }
+            callback.completed(result);
         });
     }
     public synchronized void cancelCoverRequests() { coverGeneration++; }
@@ -333,7 +337,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
     /** Record, record-session, schedule, profile, post and notification calls return the raw JSON; their view models parse it. */
     public void json(String method, String path, JSONObject body, JsonCallback callback) {
         final long generation; synchronized (this) { generation = authGeneration; }
-        executor.execute(() -> { JsonResult result = jsonNow(method, path, body, generation); main.post(() -> callback.completed(result)); });
+        lane(method, () -> { JsonResult result = jsonNow(method, path, body, generation); main.post(() -> callback.completed(result)); });
     }
     /** Blocking form for background upload work; never call it on the main thread. */
     public JsonResult jsonBlocking(String method, String path, JSONObject body) {
@@ -342,7 +346,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
     }
     public void uploadRecord(File photo, String mediaType, JSONObject record, JsonCallback callback) {
         final long generation; synchronized (this) { generation = authGeneration; }
-        executor.execute(() -> {
+        serial(() -> {
             JsonResult result;
             try {
                 byte[] json = record.toString().getBytes(StandardCharsets.UTF_8);
@@ -360,7 +364,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         if (!("POST".equals(method) && "/api/posts".equals(path)) && !("PUT".equals(method) && "/api/me/profile-image".equals(path))
                 && !("POST".equals(method) && path.matches("/api/trips/[0-9a-f-]{36}/photos"))) throw new IllegalArgumentException("Unsupported upload path");
         final long generation; synchronized (this) { generation = authGeneration; }
-        executor.execute(() -> {
+        serial(() -> {
             JsonResult result;
             try {
                 byte[] body = json == null ? null : json.toString().getBytes(StandardCharsets.UTF_8);
@@ -371,21 +375,21 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         });
     }
     public void recordImage(String recordId, boolean thumbnail, CoverImageCallback callback) {
-        image("/api/records/" + recordId + "/" + (thumbnail ? "thumbnail" : "file"), thumbnail, callback);
+        String path = "/api/records/" + recordId + "/" + (thumbnail ? "thumbnail" : "file"); image(path, thumbnail, path, callback);
     }
     public void postPhoto(String postId, int index, boolean thumbnail, CoverImageCallback callback) {
-        image("/api/posts/" + postId + "/photos/" + index + "?thumbnail=" + thumbnail, thumbnail, callback);
+        String path = "/api/posts/" + postId + "/photos/" + index + "?thumbnail=" + thumbnail; image(path, thumbnail, path, callback);
     }
     public void profileImage(String userId, boolean thumbnail, CoverImageCallback callback) {
         image("/api/users/" + userId + "/profile-image?thumbnail=" + thumbnail, thumbnail, callback);
     }
     public void tripPhoto(String tripId, String photoId, boolean thumbnail, CoverImageCallback callback) {
-        image(tripPhotoPath(tripId, photoId, thumbnail), thumbnail, callback);
+        String path = tripPhotoPath(tripId, photoId, thumbnail); image(path, thumbnail, path, callback);
     }
     /** The full trip album JPEG as served (for saving to the device), or null on failure or ended session. */
     public void tripPhotoBytes(String tripId, String photoId, BytesCallback callback) {
         final long generation; synchronized (this) { generation = authGeneration; }
-        executor.execute(() -> {
+        serial(() -> {
             byte[] result = null;
             try {
                 ProtectedResponse response = protectedImageResponse(tripPhotoPath(tripId, photoId, false), MAX_DISPLAY_BYTES, generation);
@@ -402,26 +406,30 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         if (!path.startsWith("/api/places/") && !path.startsWith("/api/posts/")) { main.post(() -> callback.completed(CoverImageResult.error())); return; }
         image(path, false, callback);
     }
-    private void image(String path, boolean thumbnail, CoverImageCallback callback) {
+    private void image(String path, boolean thumbnail, CoverImageCallback callback) { image(path, thumbnail, null, callback); }
+    private void image(String path, boolean thumbnail, String cacheKey, CoverImageCallback callback) {
         final long generation; synchronized (this) { generation = authGeneration; }
         int cap = thumbnail ? MAX_THUMBNAIL_BYTES : MAX_DISPLAY_BYTES;
         imageExecutor.execute(() -> {
             CoverImageResult result;
             try {
                 String token = currentAccess(generation);
+                byte[] cached = cacheKey == null || token == null ? null : imageBytes.get(cacheKey);
+                Bitmap hit = cached == null ? null : decodeBounded(cached, 1024);
                 if (token == null) result = CoverImageResult.authEnded();
+                else if (hit != null) result = CoverImageResult.content(hit);
                 else {
                     Response response = authenticatedImageRequest(path, cap, token);
-                    if (response.statusCode() == HttpURLConnection.HTTP_UNAUTHORIZED) { executor.execute(() -> refreshedImage(path, cap, generation, callback)); return; }
-                    result = parseCoverImage(response, cap);
+                    if (response.statusCode() == HttpURLConnection.HTTP_UNAUTHORIZED) { serial(() -> refreshedImage(path, cap, cacheKey, generation, callback)); return; }
+                    result = cacheImage(cacheKey, response, parseCoverImage(response, cap), generation);
                 }
             } catch (IOException exception) { result = CoverImageResult.error(); }
             CoverImageResult delivered = result; main.post(() -> callback.completed(delivered));
         });
     }
-    private void refreshedImage(String path, int cap, long generation, CoverImageCallback callback) {
+    private void refreshedImage(String path, int cap, String cacheKey, long generation, CoverImageCallback callback) {
         CoverImageResult result;
-        try { ProtectedResponse response = protectedImageResponse(path, cap, generation); result = response.authEnded() ? CoverImageResult.authEnded() : parseCoverImage(response.response(), cap); }
+        try { ProtectedResponse response = protectedImageResponse(path, cap, generation); result = response.authEnded() ? CoverImageResult.authEnded() : cacheImage(cacheKey, response.response(), parseCoverImage(response.response(), cap), generation); }
         catch (IOException | JSONException exception) { result = CoverImageResult.error(); }
         CoverImageResult delivered = result; main.post(() -> callback.completed(delivered));
     }
@@ -499,7 +507,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
     public void placeDetail(String placeId, PlaceCallback callback) {
         final long request; final long generation;
         synchronized (this) { request = ++placeGeneration; generation = authGeneration; }
-        executor.execute(() -> {
+        lane("GET", () -> {
             PlaceResult result;
             try { ProtectedResponse response = protectedResponse("GET", "/api/places/" + placeId, null, generation, MAX_PLACE_RESPONSE_BYTES); result = response.authEnded() ? PlaceResult.authEnded() : parsePlaceDetail(response.response()); }
             catch (IOException | JSONException exception) { result = PlaceResult.retryable(); }
@@ -518,7 +526,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
     /** LINK-IMPORT-003: adds an unmatched candidate as a new place; the result candidate then carries that place. */
     public void addImportPlace(String jobId, int ordinal, AddPlaceCallback callback) {
         final long generation; synchronized (this) { generation = authGeneration; }
-        executor.execute(() -> {
+        serial(() -> {
             AddPlaceResult result;
             try {
                 ProtectedResponse response = protectedResponse("POST", "/api/place-imports/" + jobId + "/candidates/" + ordinal + "/place", new JSONObject(), generation,
@@ -538,7 +546,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
 
     private void sendImport(String method, String path, String url, String requestId, ImportCallback callback) {
         final long generation; synchronized (this) { generation = authGeneration; }
-        executor.execute(() -> {
+        serial(() -> {
             ImportResult result;
             try {
                 JSONObject body = url == null ? null : new JSONObject().put("url", url).put("request_id", requestId);
@@ -581,7 +589,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
     public void savePlaceToBasket(String tripId, String placeId, long expectedVersion, String requestId, BasketSaveCallback callback) {
         final long request; final long generation;
         synchronized (this) { request = ++placeGeneration; generation = authGeneration; }
-        executor.execute(() -> {
+        serial(() -> {
             BasketSaveResult result;
             try {
                 JSONObject body = new JSONObject().put("place_id", placeId).put("expected_plan_version", expectedVersion).put("request_id", requestId);
@@ -597,7 +605,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
     private void runPlacePageRequest(String path, PlacePageCallback callback) {
         final long request; final long generation;
         synchronized (this) { request = ++placeGeneration; generation = authGeneration; }
-        executor.execute(() -> {
+        lane("GET", () -> {
             PlacePageResult result;
             try { ProtectedResponse response = protectedResponse("GET", path, null, generation, MAX_PLACE_RESPONSE_BYTES); result = response.authEnded() ? PlacePageResult.authEnded() : parsePlacePage(response.response()); }
             catch (IOException | JSONException exception) { result = PlacePageResult.retryable(); }
@@ -612,7 +620,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
     private void runCollaborationRequest(String method, String path, JSONObject body, CollaborationPayload payload, CollaborationCallback callback) {
         final long request; final long generation;
         synchronized (this) { request = ++collaborationGeneration; generation = authGeneration; }
-        executor.execute(() -> {
+        lane(method, () -> {
             CollaborationResult result;
             try { ProtectedResponse response = protectedResponse(method, path, body, generation); result = response.authEnded() ? CollaborationResult.authEnded() : parseCollaboration(response.response(), payload); }
             catch (IOException | JSONException exception) { result = CollaborationResult.retryable(); }
@@ -628,7 +636,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         final long request;
         final long generation;
         synchronized (this) { request = ++readGeneration; generation = authGeneration; }
-        executor.execute(() -> {
+        lane(method, () -> {
             TripResult result;
             try {
                 ProtectedResponse response = protectedResponse(method, path, body, generation);
@@ -642,7 +650,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         final long request;
         final long generation;
         synchronized (this) { request = ++readGeneration; generation = authGeneration; }
-        executor.execute(() -> {
+        lane(method, () -> {
             TripPageResult result;
             try {
                 ProtectedResponse response = protectedResponse(method, path, body, generation);
@@ -654,19 +662,25 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
 
     private interface BearerRequest { Response send(String bearer) throws IOException, JSONException; }
     /** Sends once with the current access token and, on 401, refreshes once and retries; the same rule as JSON requests. */
+    private void serial(Runnable task) {
+        pendingSerial.incrementAndGet();
+        try { executor.execute(() -> { try { task.run(); } finally { pendingSerial.decrementAndGet(); } }); }
+        catch (RuntimeException rejected) { pendingSerial.decrementAndGet(); throw rejected; }
+    }
+    private void lane(String method, Runnable task) {
+        if ("GET".equals(method) && pendingSerial.get() == 0) readExecutor.execute(task); else serial(task);
+    }
     private ProtectedResponse protectedWith(BearerRequest request, long generation) throws IOException, JSONException {
         String token = currentAccess(generation);
         if (token == null) return new ProtectedResponse(true, null);
         Response response = request.send(token);
         if (response.statusCode() != HttpURLConnection.HTTP_UNAUTHORIZED) return new ProtectedResponse(false, response);
-        String refresh = store.read();
-        if (refresh == null) { clearLocal(generation); return new ProtectedResponse(true, null); }
-        try {
-            Tokens tokens = tokenRequest("/api/auth/refresh", new JSONObject().put("refresh_token", refresh));
-            if (!accept(tokens, generation)) return new ProtectedResponse(true, null);
-            response = request.send(tokens.accessToken());
+        if (!refreshAccess(generation, token)) return new ProtectedResponse(true, null);
+        String renewed = currentAccess(generation);
+        if (renewed != null) {
+            response = request.send(renewed);
             if (response.statusCode() != HttpURLConnection.HTTP_UNAUTHORIZED) return new ProtectedResponse(false, response);
-        } catch (RefreshRejected | JSONException | GeneralSecurityException rejected) { }
+        }
         clearLocal(generation); return new ProtectedResponse(true, null);
     }
     private ProtectedResponse protectedMultipartResponse(String tripId, CoverUpload upload, long generation) throws IOException, JSONException {
@@ -686,7 +700,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         if (token == null) return new ProtectedResponse(true, null);
         Response response = authenticatedRequest(method, path, body, token, responseCap);
         if (response.statusCode() != HttpURLConnection.HTTP_UNAUTHORIZED) return new ProtectedResponse(false, response);
-        if (!refreshAccess(generation)) return new ProtectedResponse(true, null);
+        if (!refreshAccess(generation, token)) return new ProtectedResponse(true, null);
         String renewed = currentAccess(generation);
         if (renewed != null) {
             response = authenticatedRequest(method, path, body, renewed, responseCap);
@@ -701,14 +715,20 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
      * the refresh token); a transient failure throws instead and keeps the session. Runs only on the API thread, so two refreshes
      * never race with the same rotating refresh token.
      */
-    private boolean refreshAccess(long generation) throws IOException {
-        String refresh = store.read();
-        if (refresh == null) { clearLocal(generation); return false; }
-        try {
-            return accept(tokenRequest("/api/auth/refresh", new JSONObject().put("refresh_token", refresh)), generation);
-        } catch (RefreshRejected | JSONException | GeneralSecurityException rejected) {
-            clearLocal(generation);
-            return false;
+    /** Refreshes once for everyone that saw the same expired token; a caller arriving after another thread already refreshed just reuses the new token. */
+    private boolean refreshAccess(long generation, String expiredToken) throws IOException {
+        synchronized (refreshLock) {
+            String current = currentAccess(generation);
+            if (current == null) return false;
+            if (!current.equals(expiredToken)) return true;
+            String refresh = store.read();
+            if (refresh == null) { clearLocal(generation); return false; }
+            try {
+                return accept(tokenRequest("/api/auth/refresh", new JSONObject().put("refresh_token", refresh)), generation);
+            } catch (RefreshRejected | JSONException | GeneralSecurityException rejected) {
+                clearLocal(generation);
+                return false;
+            }
         }
     }
 
@@ -731,10 +751,10 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
             else {
                 Response response = openAuthenticated("POST", path, body, token, MAX_RESPONSE_BYTES, RECOMMEND_TIMEOUT_MILLIS, false);
                 if (response.statusCode() == HttpURLConnection.HTTP_UNAUTHORIZED && mayRefresh) {
-                    executor.execute(() -> {
+                    serial(() -> {
                         JsonResult ended;
                         try {
-                            if (refreshAccess(generation)) { recommendExecutor.execute(() -> recommendAttempt(path, body, generation, false, callback)); return; }
+                            if (refreshAccess(generation, token)) { recommendExecutor.execute(() -> recommendAttempt(path, body, generation, false, callback)); return; }
                             ended = JsonResult.of(JsonOutcome.AUTH_ENDED);
                         } catch (IOException transientFailure) { ended = JsonResult.of(JsonOutcome.RETRYABLE_ERROR); }
                         JsonResult delivered = ended; main.post(() -> callback.completed(delivered));
@@ -1233,6 +1253,11 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         if (response.statusCode() == HttpURLConnection.HTTP_CONFLICT && "PLAN_VERSION_CONFLICT".equals(code)) return CoverResult.versionConflict();
         return CoverResult.retryable();
     }
+    /** Keeps the encoded bytes of a decoded image for this account only; a sign-out in between drops them. */
+    private CoverImageResult cacheImage(String cacheKey, Response response, CoverImageResult result, long generation) {
+        if (cacheKey != null && result.outcome() == CoverImageOutcome.CONTENT) synchronized (this) { if (authGeneration == generation) imageBytes.put(cacheKey, response.bytes()); }
+        return result;
+    }
     private static CoverImageResult parseCoverImage(Response response, int cap) {
         if (response.statusCode() == HttpURLConnection.HTTP_NOT_FOUND) return CoverImageResult.missing();
         if (response.statusCode() != HttpURLConnection.HTTP_OK || response.bytes() == null || response.bytes().length < 1 || response.bytes().length > cap) return CoverImageResult.error();
@@ -1280,7 +1305,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
 
     private synchronized void clearLocal(long generation) {
         if (authGeneration != generation) return;
-        authGeneration++;
+        authGeneration++; imageBytes.evictAll();
         accessToken = null;
         store.clear();
     }
@@ -1329,7 +1354,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
 
     @Override public void close() {
         synchronized (this) {
-            authGeneration++;
+            authGeneration++; imageBytes.evictAll();
             readGeneration++;
             collaborationGeneration++;
             placeGeneration++;

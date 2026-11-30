@@ -25,3 +25,7 @@
 - `invite.genn.club`: CNAME(`invite` → `stog-invite.pages.dev`, Proxy) 추가 후 Pages 도메인 active. 2026-11-30 외부 확인: `/join` 308 → `/join/` 200(페이지의 APK 링크 `invite-test-20261130`), `/.well-known/assetlinks.json` 200 JSON. 실기기에서 앱 링크 자동 검증과 설치·가입 흐름은 NOT_RUN.
 - owner `test` 계정 로그인, 실기기 설치·초대 링크, Postgres 통합 테스트 게이트는 NOT_RUN.
 - 검증용 시험 계정 `stogpub*` 3개와 여행 "공개 시험"이 개발 DB에 추가됨(기존 시험 계정 정리 때 함께 삭제).
+
+## 2026-12-01 변경
+
+- 사용자 결정으로 회원가입을 연다. 제한 모드(소유자·초대 계정만)를 끄고 `Run-LocalBackend.ps1`을 `-Public` 없이 실행한다. 초대 링크 주소는 그대로다.
