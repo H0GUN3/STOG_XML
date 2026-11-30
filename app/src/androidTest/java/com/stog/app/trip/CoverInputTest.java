@@ -44,6 +44,27 @@ public final class CoverInputTest {
         } finally { source.delete(); clear(root); }
     }
 
+    @Test public void multiFrameJpegUploadsAsOneJpegFrame() throws Exception {
+        Context context = ApplicationProvider.getApplicationContext(); File root = new File(context.getCacheDir(), "cover-input-multiframe"); clear(root); root.mkdirs();
+        File frame = jpeg(context, "cover-input-frame.jpg", 64, 48); File source = new File(context.getCacheDir(), "cover-input-multiframe.jpg");
+        CoverInput.Prepared prepared = null;
+        try {
+            byte[] bytes = java.nio.file.Files.readAllBytes(frame.toPath());
+            try (FileOutputStream output = new FileOutputStream(source)) { output.write(bytes); output.write(bytes); }
+            assertEquals(2, startOfImageMarkers(java.nio.file.Files.readAllBytes(source.toPath())));
+            prepared = CoverInput.copyAndPreview(context.getContentResolver(), Uri.fromFile(source), "image/jpeg", root);
+            assertEquals("image/jpeg", prepared.mediaType());
+            assertEquals(1, startOfImageMarkers(java.nio.file.Files.readAllBytes(prepared.file().toPath())));
+            File[] files = root.listFiles(); assertEquals("only the upload file remains", 1, files == null ? 0 : files.length);
+        } finally { if (prepared != null) { prepared.preview().recycle(); prepared.file().delete(); } frame.delete(); source.delete(); clear(root); }
+    }
+
+    private static int startOfImageMarkers(byte[] bytes) {
+        int count = 0;
+        for (int i = 0; i + 2 < bytes.length; i++) if ((bytes[i] & 0xff) == 0xff && (bytes[i + 1] & 0xff) == 0xd8 && (bytes[i + 2] & 0xff) == 0xff) count++;
+        return count;
+    }
+
     private static void assertOrientation(Context context, File root, File source, int orientation,
             int width, int height, int[] corners) throws Exception {
         CoverInput.Prepared prepared = null;

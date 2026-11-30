@@ -18,7 +18,8 @@ import java.util.UUID;
 
 /** Foreground-only copy and sampled preview of one user-selected document. */
 final class CoverInput {
-    static final long MAX_BYTES = 8L * 1024L * 1024L;
+    /** Bound on the temporary private copy of the pick; the uploaded JPEG is far smaller. */
+    static final long MAX_SOURCE_BYTES = 40L * 1024L * 1024L;
     record Prepared(File file, String mediaType, String sha256, Bitmap preview) {}
 
     private CoverInput() { }
@@ -27,32 +28,39 @@ final class CoverInput {
     private static final OrientationReader EXIF_ORIENTATION = file -> { try (FileInputStream input = new FileInputStream(file)) { return new ExifInterface(input).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL); } };
 
     static Prepared copyAndPreview(ContentResolver resolver, Uri uri, String mediaType, File directory) throws IOException { return copyAndPreview(resolver, uri, mediaType, directory, EXIF_ORIENTATION); }
+    /** Previews the pick as selected and uploads one upright JPEG frame (the path posts use), so multi-frame, rotated, or oversized camera files are accepted. */
     static Prepared copyAndPreview(ContentResolver resolver, Uri uri, String mediaType, File directory, OrientationReader orientationReader) throws IOException {
-        if (!("image/jpeg".equals(mediaType) || "image/png".equals(mediaType))) throw new IOException("Unsupported image type");
+        if (mediaType == null || !mediaType.startsWith("image/")) throw new IOException("Unsupported image type");
         if (!directory.isDirectory() && !directory.mkdirs()) throw new IOException("Private directory unavailable");
-        File target = new File(directory, "cover-" + UUID.randomUUID());
-        MessageDigest digest;
-        try { digest = MessageDigest.getInstance("SHA-256"); } catch (NoSuchAlgorithmException exception) { throw new IOException(exception); }
-        Bitmap preview = null;
+        File source = new File(directory, "cover-" + UUID.randomUUID());
+        File upload = null; Bitmap preview = null;
         try {
-            try (InputStream input = resolver.openInputStream(uri); FileOutputStream output = new FileOutputStream(target)) {
+            try (InputStream input = resolver.openInputStream(uri); FileOutputStream output = new FileOutputStream(source)) {
                 if (input == null) throw new IOException("Selected document unavailable");
                 byte[] buffer = new byte[8192]; long total = 0;
                 for (int read; (read = input.read(buffer)) != -1;) {
                     total += read;
-                    if (total > MAX_BYTES) throw new IOException("Cover exceeds limit");
-                    digest.update(buffer, 0, read); output.write(buffer, 0, read);
+                    if (total > MAX_SOURCE_BYTES) throw new IOException("Cover exceeds limit");
+                    output.write(buffer, 0, read);
                 }
                 if (total == 0) throw new IOException("Empty cover");
             }
-            preview = sampledPreview(target, orientationReader);
+            preview = sampledPreview(source, orientationReader);
             if (preview == null) throw new IOException("Image cannot be decoded");
-            return new Prepared(target, mediaType, hex(digest.digest()), preview);
+            upload = com.stog.app.social.ImageInput.jpegForUpload(resolver, Uri.fromFile(source), directory);
+            return new Prepared(upload, "image/jpeg", sha256(upload), preview);
         } catch (IOException | RuntimeException exception) {
             if (preview != null && !preview.isRecycled()) preview.recycle();
-            target.delete();
+            if (upload != null) upload.delete();
             throw exception;
-        }
+        } finally { source.delete(); }
+    }
+
+    private static String sha256(File file) throws IOException {
+        MessageDigest digest;
+        try { digest = MessageDigest.getInstance("SHA-256"); } catch (NoSuchAlgorithmException exception) { throw new IOException(exception); }
+        try (FileInputStream input = new FileInputStream(file)) { byte[] buffer = new byte[8192]; for (int read; (read = input.read(buffer)) != -1;) digest.update(buffer, 0, read); }
+        return hex(digest.digest());
     }
 
     private static Bitmap sampledPreview(File file, OrientationReader orientationReader) throws IOException {

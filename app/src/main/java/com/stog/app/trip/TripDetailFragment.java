@@ -128,20 +128,20 @@ public final class TripDetailFragment extends Fragment {
             .setItems(labels.toArray(new CharSequence[0]), (dialog, which) -> actions.get(which).run()).create();
         AppWindowBars.show(moreDialog);
     }
-    private void pickCover() { long selection = ++selectionGeneration; Uri injected = BuildConfig.DEBUG ? debugPickerUri : null; if (injected != null) selectedDocument(injected, selection); else picker.launch(new String[]{"image/jpeg", "image/png"}); }
+    private void pickCover() { long selection = ++selectionGeneration; Uri injected = BuildConfig.DEBUG ? debugPickerUri : null; if (injected != null) selectedDocument(injected, selection); else picker.launch(new String[]{"image/*"}); }
     private void selectedDocument(Uri uri) { selectedDocument(uri, selectionGeneration); }
     private void selectedDocument(Uri uri, long selection) {
         if (uri == null || !selectionCurrent(selection, model == null ? null : model.selectedTripId())) { if (binding != null) model.coverPermissionDenied(); return; }
         final String tripId = model.selectedTripId();
         ContentResolver resolver = requireContext().getApplicationContext().getContentResolver(); String type = resolver.getType(uri);
-        if (!("image/jpeg".equals(type) || "image/png".equals(type))) { model.coverPermissionDenied(); return; }
+        if (type == null || !type.startsWith("image/")) { model.coverPermissionDenied(); return; }
         try { resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (SecurityException ignored) { }
         android.content.Context appContext = requireContext().getApplicationContext(); android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
         coverWorker.execute(() -> {
             try {
                 DebugPreparationHook hook = BuildConfig.DEBUG ? debugPreparationHook : null; if (hook != null) hook.beforePreparation();
                 CoverInput.Prepared prepared = CoverInput.copyAndPreview(resolver, uri, type, new File(appContext.getCacheDir(), "private-cover"));
-                main.post(() -> { if (selectionCurrent(selection, tripId)) model.selectCover(prepared); else disposePrepared(prepared); });
+                main.post(() -> { if (selectionCurrent(selection, tripId)) { model.selectCover(prepared); model.submitCover(); } else disposePrepared(prepared); });
             } catch (Exception exception) { main.post(() -> { if (selectionCurrent(selection, tripId)) model.coverPermissionDenied(); }); }
             finally { try { resolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (SecurityException ignored) { } }
         });

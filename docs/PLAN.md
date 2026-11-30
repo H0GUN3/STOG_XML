@@ -126,6 +126,8 @@ No migration, reset, new dependency, redesign or broader product scope.
 
 **화면 다듬기 (2026-11-30 밤): IMPLEMENTED, 빌드 VERIFIED, 화면 일부 NOT_RUN.** STOG AI 화면(주황 버튼, 헤더 로고, 예시 버튼, 키보드 여백), 알림 종 읽지 않은 점(20초 확인), Mapbox TextureView로 둥근 카드 잘림, 내 여행·여행 상세 구역 그림자 제거(옅은 테두리만, 테두리+그림자 겹침 정리), 재철님 ui/camera 병합(9d3fb7f) 반영.
 
+**여행 상세 정리·대표 이미지 변경 수정 (2026-11-30 밤): IMPLEMENTED, 빌드·CoverInputTest 3개(Pixel_8 에뮬) VERIFIED, 화면 NOT_RUN.** 여행 상세 순서 바구니 → 지도 → 일정(사용자 최신 결정), 일정·바구니 구역 테두리 제거(지도 위 선·여행 기록 위 이중 선 정리). 대표 이미지는 고르면 바로 저장하고, 업로드 파일은 게시물과 같은 경로로 한 장짜리 바른 방향 JPEG(최대 2048px)로 바꿔 보낸다(서버가 MPO 등 여러 장 JPEG를 `INVALID_COVER`로 거절하고 EXIF 회전을 처리하지 않던 문제). 선택 가능한 형식은 image/*.
+
 **초대 흐름 보완 (2026-11-29): IMPLEMENTED, 에뮬레이터 VERIFIED.** 초대 안내 문구, 공유창 STOG 제외, 공유받은 초대 문구·통째 붙여넣기 참여, 참여 화면 즉시 닫힘 수정, 참여 후 여행 상세 이동, https 초대 링크(Cloudflare Pages `stog-invite.pages.dev`, 앱 링크 verified, 시험용 APK는 GitHub Releases). 백엔드 공개는 아래 PUBLIC-SERVER-001. [TASK](tasks/INVITE-FLOW-001.md)
 
 **시험 서버 공개 (2026-11-30): IMPLEMENTED, 외부 API VERIFIED.** `api.genn.club`(Cloudflare Tunnel, PC가 켜져 있을 때만), 제한 모드를 owner+초대 계정으로 확장(V14), 앱 서버·초대 주소 변경, 시험 APK 재배포. `invite.genn.club/join`과 assetlinks 외부 200 확인. 실기기 앱 링크 검증은 NOT_RUN. [TASK](tasks/PUBLIC-SERVER-001.md)
