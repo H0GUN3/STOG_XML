@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/stog_raised_surface"
+    android:foreground="?attr/selectableItemBackground"
+    android:elevation="@dimen/surface_elevation"
+    android:layout_marginHorizontal="@dimen/screen_padding_horizontal"
+    android:layout_marginVertical="@dimen/space_small"
+    android:gravity="center_vertical"
+    android:minHeight="@dimen/control_min_height"
+    android:orientation="horizontal"
+    android:paddingHorizontal="@dimen/screen_padding_horizontal"
+    android:paddingVertical="@dimen/space_small">
+    <ImageView
+        android:id="@+id/notification_avatar"
+        android:layout_width="@dimen/avatar_size_small"
+        android:layout_height="@dimen/avatar_size_small"
+        android:background="@drawable/bg_avatar"
+        android:importantForAccessibility="no"
+        android:padding="@dimen/avatar_padding"
+        android:src="@drawable/ic_person_24" />
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/space_small"
+        android:layout_weight="1"
+        android:orientation="vertical">
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/notification_text"
+            style="@style/TextAppearance.Material3.BodyMedium"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/notification_date"
+            style="@style/TextAppearance.Material3.BodySmall"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="?attr/colorOnSurfaceVariant" />
+    </LinearLayout>
+    <View
+        android:id="@+id/notification_unread"
+        android:layout_width="@dimen/unread_dot_size"
+        android:layout_height="@dimen/unread_dot_size"
+        android:background="@drawable/bg_unread_dot"
+        android:importantForAccessibility="no" />
+</LinearLayout>

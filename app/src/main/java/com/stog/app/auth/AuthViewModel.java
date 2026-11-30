@@ -59,6 +59,9 @@ public final class AuthViewModel extends ViewModel {
     public void detach() { machine.cancelPending(); }
     public void login() { machine.login(); }
     public void retryProviderCleanup() { machine.retryProviderCleanup(); }
+    public void rememberInvitation(String raw) {
+        if (api != null) api.setInvitationToken(raw == null ? null : com.stog.app.trip.InvitationInput.parse(raw));
+    }
 
     /** Non-product diagnostic seam retained for focused current-item tests. */
     public void loadTripItem(String tripId, String tripItemId) {

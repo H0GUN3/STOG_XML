@@ -2,21 +2,39 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical">
+    android:orientation="vertical"
+    android:background="?android:attr/colorBackground">
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="@dimen/asocial_masthead_height"
         android:background="?attr/colorSurface"
+        android:elevation="@dimen/surface_elevation"
         android:paddingHorizontal="@dimen/screen_padding_horizontal">
+        <ImageButton
+            android:id="@+id/discover_compose"
+            android:layout_width="@dimen/control_min_height"
+            android:layout_height="@dimen/control_min_height"
+            android:layout_gravity="start|center_vertical"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/post_compose_title"
+            android:src="@drawable/ic_add_24" />
         <ImageView
             android:layout_width="wrap_content"
             android:layout_height="@dimen/toolbar_logo_height"
-            android:layout_gravity="start|center_vertical"
+            android:layout_gravity="center"
+            android:layout_marginVertical="@dimen/space_medium"
             android:adjustViewBounds="true"
             android:contentDescription="@string/app_name"
             android:src="@drawable/stog_wordmark_tinted" />
+        <ImageButton
+            android:id="@+id/discover_liked"
+            android:layout_width="@dimen/control_min_height"
+            android:layout_height="@dimen/control_min_height"
+            android:layout_gravity="end|center_vertical"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/liked_posts_title"
+            android:src="@drawable/ic_favorite_border_24" />
     </FrameLayout>
-    <View style="@style/asocial_separator" />
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/discover_feed"
         android:clipToPadding="false"

@@ -27,12 +27,12 @@ final class AuthController {
     @PostMapping("/signup")
     ResponseEntity<TokenResponse> signup(@Valid @RequestBody SignupRequest request) {
         return tokenResponse(HttpStatus.CREATED, service.signup(
-            request.username(), request.password(), request.displayName()));
+            request.username(), request.password(), request.displayName(), request.invitationToken()));
     }
 
     @PostMapping("/login")
     ResponseEntity<TokenResponse> login(@Valid @RequestBody LoginRequest request) {
-        return tokenResponse(HttpStatus.OK, service.login(request.username(), request.password()));
+        return tokenResponse(HttpStatus.OK, service.login(request.username(), request.password(), request.invitationToken()));
     }
 
     @PostMapping("/kakao/exchange")
@@ -60,11 +60,13 @@ final class AuthController {
     record SignupRequest(
         @NotBlank @Size(max = 32) String username,
         @NotNull String password,
-        @JsonProperty("display_name") @NotBlank @Size(max = 80) String displayName) {}
+        @JsonProperty("display_name") @NotBlank @Size(max = 80) String displayName,
+        @JsonProperty("invitation_token") @Size(max = 64) @Pattern(regexp = "[A-Za-z0-9_-]+") String invitationToken) {}
 
     record LoginRequest(
         @NotBlank @Size(max = 32) String username,
-        @NotNull String password) {}
+        @NotNull String password,
+        @JsonProperty("invitation_token") @Size(max = 64) @Pattern(regexp = "[A-Za-z0-9_-]+") String invitationToken) {}
 
     record KakaoExchangeRequest(
         @JsonProperty("kakao_access_token") @NotBlank @Size(max = 4096) @Pattern(regexp = "\\S+") String kakaoAccessToken) {}

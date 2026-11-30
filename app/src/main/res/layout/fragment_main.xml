@@ -197,6 +197,18 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent" />
 
+            <androidx.appcompat.widget.AppCompatImageButton
+                android:id="@+id/record_camera_fab"
+                android:layout_width="@dimen/camera_tab_art_width"
+                android:layout_height="@dimen/camera_tab_art_height"
+                android:layout_gravity="bottom|center_horizontal"
+                android:background="@drawable/ashell_camera_focus"
+                android:contentDescription="@string/record_camera_action"
+                android:padding="0dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ashell_camera_tab"
+                android:visibility="gone" />
+
             <FrameLayout
                 android:id="@+id/ashell_header"
                 android:layout_width="match_parent"
@@ -231,19 +243,15 @@
             android:background="?attr/colorOutlineVariant"
             android:importantForAccessibility="no" />
 
-        <!-- Only the camera occupies the transparent strip above the bar. -->
         <FrameLayout
             android:id="@+id/camera_tab_host"
             android:layout_width="match_parent"
-            android:layout_height="@dimen/camera_tab_art_height"
-            android:layout_marginTop="@dimen/camera_tab_overlap_margin"
-            android:importantForAccessibility="no"
-            android:clipChildren="false">
+            android:layout_height="@dimen/ashell_navigation_height">
             <com.google.android.material.bottomnavigation.BottomNavigationView
                 android:id="@+id/product_navigation"
                 style="@style/Widget.STOG.BottomNavigation"
                 android:layout_width="match_parent"
-                android:layout_height="@dimen/nav_min_height"
+                android:layout_height="@dimen/ashell_navigation_height"
                 android:layout_gravity="bottom"
                 android:clipChildren="false"
                 android:clipToPadding="false"

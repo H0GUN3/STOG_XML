@@ -47,9 +47,13 @@ public class TripCollaborationService {
     private final TripCursorCodec cursors;
     private final TripPlanEventPublisher events;
     private final ObjectMapper json;
+    private final NotificationService notifications;
+    @org.springframework.beans.factory.annotation.Value("${stog.invite.link-prefix:stog://trip-invitations/}")
+    private String linkPrefix = "stog://trip-invitations/";
 
     public TripCollaborationService(JdbcTemplate jdbc, PlatformTransactionManager transactionManager,
-            TripCursorCodec cursors, TripPlanEventPublisher events, ObjectMapper json) {
+            TripCursorCodec cursors, TripPlanEventPublisher events, ObjectMapper json, NotificationService notifications) {
+        this.notifications = notifications;
         this.jdbc = jdbc;
         this.transactions = new TransactionTemplate(transactionManager);
         this.cursors = cursors;
@@ -293,6 +297,7 @@ public class TripCollaborationService {
             long version = nextVersion(trip.planVersion());
             jdbc.update("INSERT INTO trip_member(trip_id,user_id,role,member_label) VALUES (?,?,'MEMBER',?)", tripId, principal, label);
             jdbc.update("UPDATE trip SET plan_version=? WHERE id=?", version, tripId);
+            notifications.tripMemberJoined(tripId, principal);
             JoinResult result = new JoinResult("JOINED", tripId, "MEMBER", label, version, true);
             insertExecution(principal, tripId, JOIN_TRIP, requestId, input, 201, joinMap(result));
             recordAttempt(principal, tokenHash, true);
@@ -535,7 +540,7 @@ public class TripCollaborationService {
         catch (Exception exception) { throw new IllegalStateException("SHA-256 is unavailable", exception); }
     }
 
-    private static String uri(String token) { return "stog://trip-invitations/" + token; }
+    private String uri(String token) { return linkPrefix + token; }
     private static OffsetDateTime offset(Object value) {
         if (value instanceof OffsetDateTime offset) return offset;
         if (value instanceof Timestamp timestamp) return timestamp.toInstant().atOffset(ZoneOffset.UTC);

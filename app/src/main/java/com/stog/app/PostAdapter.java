@@ -1,0 +1,156 @@
+package com.stog.app;
+
+import android.graphics.Bitmap;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ImageView;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.PagerSnapHelper;
+import androidx.recyclerview.widget.RecyclerView;
+
+import com.stog.app.auth.AuthApiClient;
+import com.stog.app.databinding.ItemPostBinding;
+import com.stog.app.social.Social;
+
+import java.util.List;
+
+/** Real discover posts: author, swipeable photos, like/comment/save actions, caption and date. */
+final class PostAdapter extends RecyclerView.Adapter<PostAdapter.Holder> {
+    interface Actions {
+        void like(Social.Post post);
+        void comments(Social.Post post);
+        void place(String placeId);
+        void profile(String userId);
+        void more(Social.Post post);
+    }
+
+    private final AuthApiClient api;
+    private final Actions actions;
+    private List<Social.Post> posts = List.of();
+    @Nullable private String myUserId;
+
+    PostAdapter(AuthApiClient api, Actions actions) {
+        this.api = api;
+        this.actions = actions;
+        setHasStableIds(true);
+    }
+
+    void submit(List<Social.Post> next) { posts = next; notifyDataSetChanged(); }
+    void setMyUserId(@Nullable String userId) { myUserId = userId; notifyDataSetChanged(); }
+    int positionOf(String postId) { for (int index = 0; index < posts.size(); index++) if (posts.get(index).postId().equals(postId)) return index; return -1; }
+
+    @Override public long getItemId(int position) { return posts.get(position).postId().hashCode(); }
+    @Override public int getItemCount() { return posts.size(); }
+
+    @NonNull @Override public Holder onCreateViewHolder(@NonNull ViewGroup parent, int type) {
+        ItemPostBinding binding = ItemPostBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false);
+        binding.postMedia.getLayoutParams().height = parent.getMeasuredWidth();
+        binding.postImage.setVisibility(View.GONE);
+        binding.postPhotos.setVisibility(View.VISIBLE);
+        binding.postPhotos.setLayoutManager(new LinearLayoutManager(parent.getContext(), LinearLayoutManager.HORIZONTAL, false));
+        new PagerSnapHelper().attachToRecyclerView(binding.postPhotos);
+        return new Holder(binding);
+    }
+
+    @Override public void onBindViewHolder(@NonNull Holder holder, int position) {
+        Social.Post post = posts.get(position);
+        ItemPostBinding view = holder.binding;
+        view.postAuthor.setText(post.author().displayName());
+        view.postPlace.setText(post.placeName() == null ? "" : post.placeName());
+        view.postPlace.setVisibility(post.placeName() == null ? View.GONE : View.VISIBLE);
+        bindAvatar(api, view.postAvatar, post.author());
+        view.postHeader.setOnClickListener(ignored -> actions.profile(post.author().userId()));
+        view.postMore.setVisibility(post.author().userId().equals(myUserId) ? View.VISIBLE : View.GONE);
+        view.postMore.setOnClickListener(ignored -> actions.more(post));
+        PhotoAdapter photos = new PhotoAdapter(api, post);
+        view.postPhotos.setAdapter(photos);
+        view.postPhotoOverlay.setVisibility(View.GONE);
+        view.postLocation.setVisibility(View.GONE);
+        photos.onTap = () -> {
+            boolean show = view.postPhotoOverlay.getVisibility() != View.VISIBLE;
+            view.postPhotoOverlay.setVisibility(show ? View.VISIBLE : View.GONE);
+            view.postLocation.setVisibility(show && post.placeId() != null ? View.VISIBLE : View.GONE);
+        };
+        view.postPhotoOverlay.setOnClickListener(ignored -> photos.onTap.run());
+        view.postLocation.setOnClickListener(ignored -> actions.place(post.placeId()));
+        updateIndex(view, 0, post.photos().size());
+        view.postPhotos.clearOnScrollListeners();
+        view.postPhotos.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override public void onScrollStateChanged(@NonNull RecyclerView list, int state) {
+                if (state != RecyclerView.SCROLL_STATE_IDLE || !(list.getLayoutManager() instanceof LinearLayoutManager manager)) return;
+                updateIndex(view, manager.findFirstCompletelyVisibleItemPosition(), post.photos().size());
+            }
+        });
+        view.postLike.setImageResource(post.likedByMe() ? R.drawable.ic_favorite_24 : R.drawable.ic_favorite_border_24);
+        view.postLike.setContentDescription(view.getRoot().getContext().getString(post.likedByMe() ? R.string.post_unlike : R.string.post_like));
+        view.postLike.setOnClickListener(ignored -> actions.like(post));
+        view.postLikeCount.setText(String.valueOf(post.likeCount()));
+        view.postComment.setOnClickListener(ignored -> actions.comments(post));
+        view.postCommentCount.setText(String.valueOf(post.commentCount()));
+        view.postSave.setVisibility(post.placeId() == null ? View.INVISIBLE : View.VISIBLE);
+        view.postSave.setOnClickListener(ignored -> actions.place(post.placeId()));
+        view.postCaption.setText(post.caption().isEmpty() ? post.author().displayName()
+            : view.getRoot().getContext().getString(R.string.post_caption_line, post.author().displayName(), post.caption()));
+        view.postDate.setText(Social.localDate(post.createdAt()));
+    }
+
+    private static void updateIndex(ItemPostBinding view, int index, int count) {
+        view.postPhotoIndex.setVisibility(count > 1 ? View.VISIBLE : View.GONE);
+        if (count > 1) view.postPhotoIndex.setText(view.getRoot().getContext().getString(R.string.post_photo_index, Math.max(0, index) + 1, count));
+    }
+
+    /** Shows a user's profile thumbnail in a round avatar view, or the person icon; a recycled view ignores late results. */
+    static void bindAvatar(AuthApiClient api, ImageView avatar, Social.User user) {
+        avatar.setTag(R.id.avatar_user, user.userId());
+        avatar.setImageResource(R.drawable.ic_person_24);
+        int padding = avatar.getContext().getResources().getDimensionPixelSize(R.dimen.avatar_padding);
+        avatar.setPadding(padding, padding, padding, padding);
+        if (!user.hasProfileImage()) return;
+        api.profileImage(user.userId(), true, result -> {
+            Bitmap bitmap = result.bitmap();
+            if (bitmap == null || !user.userId().equals(avatar.getTag(R.id.avatar_user))) return;
+            avatar.setPadding(0, 0, 0, 0);
+            avatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            avatar.setClipToOutline(true);
+            avatar.setImageBitmap(bitmap);
+        });
+    }
+
+    static final class Holder extends RecyclerView.ViewHolder {
+        final ItemPostBinding binding;
+        Holder(ItemPostBinding binding) { super(binding.getRoot()); this.binding = binding; }
+    }
+
+    private static final class PhotoAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
+        private final AuthApiClient api;
+        private final Social.Post post;
+        Runnable onTap = () -> { };
+
+        PhotoAdapter(AuthApiClient api, Social.Post post) { this.api = api; this.post = post; }
+
+        @Override public int getItemCount() { return post.photos().size(); }
+
+        @NonNull @Override public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int type) {
+            ImageView image = (ImageView) LayoutInflater.from(parent.getContext()).inflate(R.layout.item_post_photo, parent, false);
+            image.setLayoutParams(new RecyclerView.LayoutParams(parent.getMeasuredWidth(), ViewGroup.LayoutParams.MATCH_PARENT));
+            return new RecyclerView.ViewHolder(image) { };
+        }
+
+        @Override public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
+            ImageView image = (ImageView) holder.itemView;
+            Social.Photo photo = post.photos().get(position);
+            String key = post.postId() + "/" + photo.index();
+            image.setTag(R.id.avatar_user, key);
+            image.setImageDrawable(null);
+            image.setContentDescription(image.getContext().getString(R.string.post_image_description, post.author().displayName()));
+            image.setOnClickListener(ignored -> onTap.run());
+            api.postPhoto(post.postId(), photo.index(), false, result -> {
+                if (result.bitmap() != null && key.equals(image.getTag(R.id.avatar_user))) image.setImageBitmap(result.bitmap());
+            });
+        }
+    }
+}

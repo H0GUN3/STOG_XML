@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <item name="map_cell_manager" type="id" />
-    <item name="map_photo_manager" type="id" />
+    <item name="map_cell_photos" type="id" />
     <item name="map_cell_outline" type="id" />
+    <item name="map_cell_tap" type="id" />
+    <item name="map_cell_badge_click" type="id" />
+    <item name="avatar_user" type="id" />
 </resources>

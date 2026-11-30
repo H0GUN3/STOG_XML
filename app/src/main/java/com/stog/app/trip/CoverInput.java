@@ -65,21 +65,7 @@ final class CoverInput {
         Bitmap bitmap = BitmapFactory.decodeFile(file.getPath(), decode);
         if (bitmap == null) return null;
         try {
-            int orientation = orientationReader.orientation(file);
-            android.graphics.Matrix matrix = new android.graphics.Matrix();
-            switch (orientation) {
-                case ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.setScale(-1, 1);
-                case ExifInterface.ORIENTATION_ROTATE_180 -> matrix.setRotate(180);
-                case ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.setScale(1, -1);
-                case ExifInterface.ORIENTATION_TRANSPOSE -> { matrix.setRotate(90); matrix.postScale(-1, 1); }
-                case ExifInterface.ORIENTATION_ROTATE_90 -> matrix.setRotate(90);
-                case ExifInterface.ORIENTATION_TRANSVERSE -> { matrix.setRotate(-90); matrix.postScale(-1, 1); }
-                case ExifInterface.ORIENTATION_ROTATE_270 -> matrix.setRotate(270);
-                default -> { return bitmap; }
-            }
-            Bitmap rotated = Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(), bitmap.getHeight(), matrix, true);
-            if (rotated != bitmap) bitmap.recycle();
-            return rotated;
+            return com.stog.app.social.ImageInput.applyOrientation(bitmap, orientationReader.orientation(file));
         } catch (IOException | RuntimeException exception) {
             if (!bitmap.isRecycled()) bitmap.recycle();
             throw exception;

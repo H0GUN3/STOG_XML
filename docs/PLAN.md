@@ -108,13 +108,21 @@ No migration, reset, new dependency, redesign or broader product scope.
 
 **기록·CELL (2026-11-29): IMPLEMENTED, 로컬 API·에뮬레이터 VERIFIED.** STOG 카메라 사진과 여행 기록 세션으로 H3 res10 CELL을 채우고 홈 나의 지도에 표시. 화면 잠금 전후 유지는 실기기 NOT_RUN. [TASK](tasks/RECORD-CELL-001.md)
 
+**프로필·발견 게시물·알림·방문 지역 (2026-11-30): IMPLEMENTED, 백엔드 테스트·V15 적용 VERIFIED, 앱 흐름 NOT_RUN.** 게시물(일상·여행 사진·일반), 좋아요·댓글·좋아요한 게시물, 실제 프로필과 편집, 앱 안 알림, 방문 지역 = CELL이 속한 시군구 수. 샘플 피드는 실제 게시물 뒤에 유지. [TASK](tasks/SOCIAL-001.md)
+
 **일정 동기화 (2026-11-29): IMPLEMENTED, 로컬 API·에뮬레이터 VERIFIED.** 바구니↔날짜별 일정 이동·순서 변경(plan_version·request_id·트랜잭션), 커밋 후 SSE로 구성원 화면 자동 갱신, 여행 지도에 일정 표시. 다음 슬롯: AI 일정(사용자 진행 지시 대기). [TASK](tasks/SCHEDULE-SYNC-001.md)
 
-**초대 흐름 보완 (2026-11-29): IMPLEMENTED, 에뮬레이터 VERIFIED.** 초대 안내 문구, 공유창 STOG 제외, 공유받은 초대 문구·통째 붙여넣기 참여, 참여 화면 즉시 닫힘 수정, 참여 후 여행 상세 이동. [TASK](tasks/INVITE-FLOW-001.md)
+**초대 흐름 보완 (2026-11-29): IMPLEMENTED, 에뮬레이터 VERIFIED.** 초대 안내 문구, 공유창 STOG 제외, 공유받은 초대 문구·통째 붙여넣기 참여, 참여 화면 즉시 닫힘 수정, 참여 후 여행 상세 이동, https 초대 링크(Cloudflare Pages `stog-invite.pages.dev`, 앱 링크 verified, 시험용 APK는 GitHub Releases). 백엔드 공개는 아래 PUBLIC-SERVER-001. [TASK](tasks/INVITE-FLOW-001.md)
+
+**시험 서버 공개 (2026-11-30): IMPLEMENTED, 외부 API VERIFIED.** `api.genn.club`(Cloudflare Tunnel, PC가 켜져 있을 때만), 제한 모드를 owner+초대 계정으로 확장(V14), 앱 서버·초대 주소 변경, 시험 APK 재배포. `invite.genn.club/join`과 assetlinks 외부 200 확인. 실기기 앱 링크 검증은 NOT_RUN. [TASK](tasks/PUBLIC-SERVER-001.md)
 
 ### 대기 중 (위 작업의 적재 뒤 재개): MVP-TRIP-005 R3c pg_trgm ranked search
 
 **상태: IMPLEMENTED / FULL GATE 155/155 (2026-11-21) / ACCEPTANCE 7 실데이터 EXPLAIN VERIFIED (PLACE-DATA-001 §8).** 남은 것: 대표 SEMAS sample+EXPLAIN, `Run-SemasImportVerification.ps1`의 public USAGE 확인. Evidence: `.omo/artifacts/mvp-trip-005/r3c-focused/`, `r3c-full/`. 이하 기존 기록: [MVP-TRIP-005](tasks/MVP-TRIP-005.md)의 ranking/cursor 계약과 기존 evidence는 바꾸지 않는다. Native auth가 V7을 소유하므로 R3c additive index는 future V8이다.
+
+### UI 브랜치 로컬 통합
+
+- [x] UI 브랜치 로컬 통합 [6단계 TASK](tasks/UI-MAIN-INTEGRATION-006.md): main `716f855`의 다섯 목적지와 소셜·초대 동작을 보존하는 병합 소스가 있다. 제품 `assembleDebug`와 Android 단위 16/16, main 레이아웃 40개·메뉴 2개의 ID·문구 참조 보존을 확인했다. 원격 main 반영을 의미하지 않는다.
 
 ## 문서 역할
 

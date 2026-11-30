@@ -81,7 +81,7 @@
         <item name="alertDialogStyle">@style/Widget.STOG.AlertDialog</item>
     </style>
     <style name="Widget.STOG.BottomNavigation" parent="Widget.Material3.BottomNavigationView">
-        <item name="android:minHeight">@dimen/nav_min_height</item>
+        <item name="android:minHeight">@dimen/ashell_navigation_height</item>
         <item name="android:background">?attr/colorSurface</item>
         <item name="backgroundTint">?attr/colorSurface</item>
         <item name="elevation">@dimen/surface_elevation</item>

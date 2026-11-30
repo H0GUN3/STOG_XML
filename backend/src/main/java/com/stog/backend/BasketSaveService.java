@@ -96,8 +96,9 @@ public class BasketSaveService {
                 trip.planVersion());
         }
 
+        // Basket and schedule are states of one TripItem, so a place already scheduled in this trip is not saved again.
         UUID existingItemId = one("SELECT id FROM trip_item WHERE trip_id = ? AND place_id = ? "
-                + "AND schedule_date IS NULL AND sort_order IS NULL",
+                + "ORDER BY schedule_date IS NOT NULL, schedule_date, sort_order LIMIT 1",
             (rs, row) -> rs.getObject(1, UUID.class), input.tripId(), input.placeId());
         if (existingItemId != null) {
             Result result = new Result("ALREADY_EXISTS", existingItemId, input.placeId(), trip.planVersion());

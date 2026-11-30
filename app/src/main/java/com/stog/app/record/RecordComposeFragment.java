@@ -39,7 +39,10 @@ public final class RecordComposeFragment extends Fragment {
         binding.composeLinkTrip.setVisibility(hasTrip ? View.VISIBLE : View.GONE);
         if (hasTrip) { binding.composeLinkTrip.setText(getString(R.string.record_link_trip, trip.trip().name())); binding.composeLinkTrip.setChecked(true); }
         binding.composeSave.setOnClickListener(ignored -> model.saveDraft(String.valueOf(binding.composeMemo.getText()), binding.composePublic.isChecked(),
-            binding.composeLinkTrip.getVisibility() == View.VISIBLE && binding.composeLinkTrip.isChecked() ? trips.selectedTripId() : null));
+            binding.composeLinkTrip.getVisibility() == View.VISIBLE && binding.composeLinkTrip.isChecked() ? trips.selectedTripId() : null,
+            binding.composeShare.isChecked()));
+        binding.composePublic.setOnCheckedChangeListener((button, checked) -> binding.composeShare.setVisibility(checked ? View.VISIBLE : View.GONE));
+        binding.composeShare.setVisibility(binding.composePublic.isChecked() ? View.VISIBLE : View.GONE);
         model.save().observe(getViewLifecycleOwner(), this::render);
     }
 
@@ -60,7 +63,8 @@ public final class RecordComposeFragment extends Fragment {
         binding.composeSave.setEnabled(!saving && model.draft() != null);
         binding.composeStatus.setText(switch (state.kind()) {
             case SAVING -> getString(R.string.record_saving);
-            case SAVED -> getString(state.newCell() ? R.string.record_saved_new_cell : R.string.record_saved_same_cell, (int) state.cellCount());
+            case SAVED -> getString(state.newCell() ? R.string.record_saved_new_cell : R.string.record_saved_same_cell, (int) state.cellCount())
+                + (state.posted() ? getString(R.string.record_posted_suffix) : "");
             case TOO_COARSE -> getString(R.string.record_too_coarse);
             case FAILED -> getString(R.string.record_save_failed);
             case AUTH_ENDED -> getString(R.string.place_search_auth_ended);
@@ -68,6 +72,6 @@ public final class RecordComposeFragment extends Fragment {
         });
     }
 
-    @Override public void onDestroyView() { binding.composeSave.setOnClickListener(null); binding = null; super.onDestroyView(); }
+    @Override public void onDestroyView() { binding.composeSave.setOnClickListener(null); binding.composePublic.setOnCheckedChangeListener(null); binding = null; super.onDestroyView(); }
     @Override public void onDestroy() { decoder.shutdown(); super.onDestroy(); }
 }

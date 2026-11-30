@@ -2,14 +2,10 @@ package com.stog.app;
 
 import android.content.res.ColorStateList;
 import android.graphics.Color;
-import android.graphics.Rect;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
-import android.view.Gravity;
 import android.view.LayoutInflater;
-import android.view.MotionEvent;
-import android.view.TouchDelegate;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
@@ -43,16 +39,20 @@ import com.stog.app.trip.PlaceSearchFragment;
 import com.stog.app.trip.PlaceDetailFragment;
 import com.stog.app.trip.TripEditFragment;
 import com.stog.app.trip.TripMembersFragment;
+import com.stog.app.social.SocialViewModel;
 
 /** Auth gate and the two real signed-in roots. Child trip flows remain owned by this fragment. */
 public final class MainFragment extends Fragment {
     private FragmentMainBinding binding;
     private AuthViewModel auth;
     private TripViewModel trips;
+    private SocialViewModel social;
+    @Nullable private com.google.android.material.badge.BadgeDrawable unreadBadge;
     private String pendingInvitationInput;
     private String pendingSharedText;
     private boolean signedIn;
     private boolean signedOutSeen;
+    private boolean imeVisible;
     private boolean heroPage;
     private int heroTitle;
     private Boolean photoChrome;
@@ -72,6 +72,8 @@ public final class MainFragment extends Fragment {
         super.onViewCreated(view, state);
         auth = new ViewModelProvider(requireActivity(), new AuthViewModel.Factory(requireContext())).get(AuthViewModel.class);
         trips = new ViewModelProvider(this, new TripViewModel.Factory(this, auth.api())).get(TripViewModel.class);
+        social = new ViewModelProvider(requireActivity()).get(SocialViewModel.class);
+        social.unread().observe(getViewLifecycleOwner(), this::showUnread);
         binding.authSwitchMode.setOnClickListener(ignored -> {
             if (signupMode(auth.state().getValue())) selectLogin();
             else selectSignup();
@@ -83,33 +85,14 @@ public final class MainFragment extends Fragment {
         watchSignupField(3, binding.authPasswordConfirm);
         binding.productNavigation.setOnItemSelectedListener(item -> {
             int id = item.getItemId();
-            if (id == R.id.record_camera_fab) {
-                open(new RecordCameraFragment());
-                return false;
-            } else if (id == R.id.destination_home) showRoot(new HomeFragment(), "home");
+            if (id == R.id.destination_home) showRoot(new HomeFragment(), "home");
             else if (id == R.id.destination_trips) showRoot(new TripListFragment(), "trips");
+            else if (id == R.id.destination_map) showRoot(new MyMapFragment(), "map");
             else if (id == R.id.destination_discover) showRoot(new DiscoverFragment(), "discover");
             else showRoot(new AccountFragment(), "account");
             return true;
         });
-        View cameraTab = binding.productNavigation.findViewById(R.id.record_camera_fab);
-        ((ViewGroup) cameraTab.getParent()).setClipChildren(false);
-        cameraTab.setBackgroundResource(R.drawable.ashell_camera_focus);
-        cameraTab.setForegroundGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        cameraTab.setForeground(requireContext().getDrawable(R.drawable.ashell_camera_tab));
-        binding.cameraTabHost.addOnLayoutChangeListener((host, l, t, r, b, ol, ot, or, ob) -> {
-            Rect hit = new Rect();
-            cameraTab.getDrawingRect(hit);
-            binding.cameraTabHost.offsetDescendantRectToMyCoords(cameraTab, hit);
-            int width = Math.min(hit.width(), getResources().getDimensionPixelSize(R.dimen.camera_tab_face_width));
-            int left = hit.centerX() - width / 2;
-            hit.set(left, 0, left + width, hit.bottom);
-            host.setTouchDelegate(new TouchDelegate(hit, cameraTab) {
-                @Override public boolean onTouchEvent(@NonNull MotionEvent event) {
-                    return cameraTab.isEnabled() && super.onTouchEvent(event);
-                }
-            });
-        });
+        binding.recordCameraFab.setOnClickListener(ignored -> open(new RecordCameraFragment()));
         // The root reserves system bars once; Material must not add a second bottom inset.
         ViewCompat.setOnApplyWindowInsetsListener(binding.productNavigation, (nav, insets) -> insets);
         ViewCompat.setOnApplyWindowInsetsListener(view, (root, insets) -> {
@@ -117,8 +100,11 @@ public final class MainFragment extends Fragment {
             int bottom = Math.max(bars.bottom, insets.getInsets(WindowInsetsCompat.Type.ime()).bottom);
             root.setPadding(bars.left, 0, bars.right, bottom);
             boolean editing = insets.isVisible(WindowInsetsCompat.Type.ime());
+            imeVisible = editing;
             binding.cameraTabHost.setVisibility(editing ? View.GONE : View.VISIBLE);
             binding.navigationDivider.setVisibility(editing ? View.GONE : View.VISIBLE);
+            binding.recordCameraFab.setVisibility(!editing && signedIn && binding.recordCameraFab.isEnabled()
+                    ? View.VISIBLE : View.GONE);
             binding.ashellHeader.setPadding(0, bars.top, 0, 0);
             setTopMargin(binding.authScroll, bars.top);
             ViewGroup.LayoutParams hero = binding.authHero.getLayoutParams();
@@ -150,9 +136,9 @@ public final class MainFragment extends Fragment {
             return false;
         });
         binding.productToolbar.setNavigationOnClickListener(ignored -> {
-            if (getChildFragmentManager().findFragmentById(R.id.trip_product_container) instanceof AccountFragment) {
-                com.google.android.material.snackbar.Snackbar.make(binding.getRoot(), R.string.feature_coming_soon,
-                        com.google.android.material.snackbar.Snackbar.LENGTH_SHORT).show();
+            Fragment shown = getChildFragmentManager().findFragmentById(R.id.trip_product_container);
+            if (shown instanceof AccountFragment && shown.getTag() != null) {
+                openPostCompose();
             } else {
                 getChildFragmentManager().popBackStack();
             }
@@ -166,20 +152,19 @@ public final class MainFragment extends Fragment {
         if (binding == null) return;
         Fragment current = getChildFragmentManager().findFragmentById(R.id.trip_product_container);
         boolean nested = current != null && current.getTag() == null;
-        boolean cameraAvailable = !(current instanceof RecordCameraFragment) && !(current instanceof RecordComposeFragment);
-        View cameraTab = binding.productNavigation.findViewById(R.id.record_camera_fab);
-        binding.productNavigation.getMenu().findItem(R.id.record_camera_fab).setEnabled(cameraAvailable);
-        cameraTab.setAlpha(cameraAvailable ? 1f : 0f);
-        cameraTab.setImportantForAccessibility(cameraAvailable ? View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
-                : View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        boolean cameraAvailable = signedIn && !(current instanceof RecordCameraFragment) && !(current instanceof RecordComposeFragment);
+        binding.recordCameraFab.setEnabled(cameraAvailable);
+        binding.recordCameraFab.setVisibility(cameraAvailable && !imeVisible ? View.VISIBLE : View.GONE);
         int section = current instanceof HomeFragment ? R.id.destination_home
                 : (current instanceof TripListFragment || current instanceof TripDetailFragment) ? R.id.destination_trips
+                : current instanceof MyMapFragment ? R.id.destination_map
                 : current instanceof DiscoverFragment ? R.id.destination_discover
                 : current instanceof AccountFragment ? R.id.destination_account : 0;
         if (section != 0) binding.productNavigation.getMenu().findItem(section).setChecked(true);
-        boolean account = current instanceof AccountFragment;
+        boolean account = current instanceof AccountFragment && !nested;
         heroPage = signedIn && (current instanceof HomeFragment || current instanceof TripDetailFragment);
         heroTitle = current instanceof HomeFragment ? R.id.home_greeting : R.id.trip_detail_name;
+        if (signedIn) social.refreshUnread();
         binding.productToolbar.setVisibility(current instanceof DiscoverFragment ? View.GONE : View.VISIBLE);
         updateContentInset();
         binding.productToolbar.getMenu().findItem(R.id.action_notifications).setVisible(!account);
@@ -210,7 +195,11 @@ public final class MainFragment extends Fragment {
         else if (current instanceof RecordComposeFragment) title = R.string.record_compose_title;
         else if (current instanceof TripEditFragment) title = R.string.trip_edit_toolbar;
         else if (current instanceof TripMembersFragment) title = R.string.trip_members_toolbar;
-        else if (nested && current instanceof InfoScreenFragment) title = R.string.notifications_title;
+        else if (current instanceof NotificationsFragment) title = R.string.notifications_title;
+        else if (current instanceof PostComposeFragment) title = R.string.post_compose_title;
+        else if (current instanceof ProfileEditFragment) title = R.string.profile_edit_title;
+        else if (current instanceof AccountFragment && nested) title = R.string.profile_title;
+        else if (current instanceof PostListFragment list) title = SocialViewModel.LIKED.equals(list.feedKey()) ? R.string.liked_posts_title : R.string.posts_title;
         boolean showLogo = title == R.string.app_name;
         binding.productToolbarLogo.setVisibility(showLogo ? View.VISIBLE : View.GONE);
         if (showLogo) binding.productToolbar.setTitle(null);
@@ -223,6 +212,10 @@ public final class MainFragment extends Fragment {
         int toolbar = binding.productToolbar.getVisibility() == View.GONE ? 0
                 : getResources().getDimensionPixelSize(R.dimen.ashell_toolbar_height);
         setTopMargin(binding.tripProductContainer, heroPage ? 0 : binding.ashellHeader.getPaddingTop() + toolbar);
+        Fragment current = getChildFragmentManager().findFragmentById(R.id.trip_product_container);
+        int bottom = binding.recordCameraFab.getVisibility() == View.VISIBLE && !(current instanceof MyMapFragment)
+                ? getResources().getDimensionPixelSize(R.dimen.camera_fab_clearance) : 0;
+        binding.tripProductContainer.setPadding(0, 0, 0, bottom);
     }
 
     private static void setTopMargin(View view, int top) {
@@ -285,6 +278,7 @@ public final class MainFragment extends Fragment {
 
     public void receiveInvitation(String raw) {
         pendingInvitationInput = raw;
+        if (!signedIn) auth.rememberInvitation(raw);
         if (signedIn && trips.prepareJoin(raw)) {
             pendingInvitationInput = null;
             openJoin();
@@ -302,10 +296,39 @@ public final class MainFragment extends Fragment {
     void logout() { auth.logout(); }
 
     private void openNotifications() {
-        boolean alreadyOpen = getChildFragmentManager().getBackStackEntryCount() > 0
-                && getChildFragmentManager().findFragmentById(R.id.trip_product_container) instanceof InfoScreenFragment;
-        if (!alreadyOpen) open(InfoScreenFragment.create(0, R.string.notifications_empty));
+        if (!(getChildFragmentManager().findFragmentById(R.id.trip_product_container) instanceof NotificationsFragment)) open(new NotificationsFragment());
     }
+
+    @androidx.annotation.OptIn(markerClass = com.google.android.material.badge.ExperimentalBadgeUtils.class)
+    private void showUnread(Long count) {
+        if (binding == null) return;
+        if (unreadBadge == null) {
+            unreadBadge = com.google.android.material.badge.BadgeDrawable.create(requireContext());
+            com.google.android.material.badge.BadgeUtils.attachBadgeDrawable(unreadBadge, binding.productToolbar, R.id.action_notifications);
+        }
+        unreadBadge.setVisible(count != null && count > 0);
+        if (count != null && count > 0) unreadBadge.setNumber((int) Math.min(count, 99));
+    }
+
+    void openPlace(String placeId) {
+        trips.startPlaceSearchWithoutTrip();
+        trips.selectPlace(placeId);
+        open(new PlaceDetailFragment());
+    }
+
+    void openProfile(String userId) {
+        com.stog.app.social.SocialViewModel.ProfileState me = social.profile(SocialViewModel.ME).getValue();
+        if (me != null && me.profile() != null && me.profile().userId().equals(userId)) {
+            binding.productNavigation.setSelectedItemId(R.id.destination_account);
+            return;
+        }
+        open(AccountFragment.forUser(userId));
+    }
+
+    void openPostList(String feed, @Nullable String startPostId) { open(PostListFragment.create(feed, startPostId)); }
+    void openPostCompose() { open(new PostComposeFragment()); }
+    void openProfileEdit() { open(new ProfileEditFragment()); }
+    void openTrip(String tripId) { trips.select(tripId); openSelectedTrip(); }
 
     private void openHomePlaceSearch() {
         trips.startPlaceSearchWithoutTrip();
@@ -417,6 +440,7 @@ public final class MainFragment extends Fragment {
         if (nowSignedIn) {
             if (signedOutSeen || getChildFragmentManager().findFragmentById(R.id.trip_product_container) == null) showHome();
             signedOutSeen = false;
+            auth.rememberInvitation(null);
             if (pendingInvitationInput != null && trips.prepareJoin(pendingInvitationInput)) {
                 pendingInvitationInput = null;
                 openJoin();
@@ -520,6 +544,8 @@ public final class MainFragment extends Fragment {
         ViewCompat.setOnApplyWindowInsetsListener(binding.getRoot(), null);
         binding.authSwitchMode.setOnClickListener(null);
         binding.authPrimaryAction.setOnClickListener(null);
+        binding.recordCameraFab.setOnClickListener(null);
+        unreadBadge = null;
         clearSignupErrors();
         pendingInvitationInput = null;
         binding = null;

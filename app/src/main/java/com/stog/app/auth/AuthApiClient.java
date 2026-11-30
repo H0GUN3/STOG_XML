@@ -1,5 +1,6 @@
 package com.stog.app.auth;
 
+import androidx.annotation.Nullable;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.os.Handler;
@@ -42,6 +43,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
     private final List<AuthStateMachine.CompletionCallback> restoreCallbacks = new ArrayList<>();
     private volatile HttpURLConnection activeConnection;
     private volatile String accessToken;
+    private volatile String invitationToken;
     private boolean restoreInFlight;
     private long authGeneration;
     private long readGeneration;
@@ -90,11 +92,15 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         });
     }
 
+    /** Pending invitation sent with login/signup so a restricted test server can admit the invited account. */
+    void setInvitationToken(String token) { invitationToken = token; }
+
     @Override public void login(String username, String password, AuthStateMachine.AuthCallback callback) {
         try {
             nativeAuth("/api/auth/login", new JSONObject()
                 .put("username", username)
-                .put("password", password), HttpURLConnection.HTTP_OK, callback);
+                .put("password", password)
+                .putOpt("invitation_token", invitationToken), HttpURLConnection.HTTP_OK, callback);
         } catch (JSONException exception) {
             callback.completed(false, "INVALID_REQUEST");
         }
@@ -105,7 +111,8 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
             nativeAuth("/api/auth/signup", new JSONObject()
                 .put("username", username)
                 .put("password", password)
-                .put("display_name", displayName), HttpURLConnection.HTTP_CREATED, callback);
+                .put("display_name", displayName)
+                .putOpt("invitation_token", invitationToken), HttpURLConnection.HTTP_CREATED, callback);
         } catch (JSONException exception) {
             callback.completed(false, "INVALID_REQUEST");
         }
@@ -316,7 +323,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
     }
     public synchronized void cancelCoverRequests() { coverGeneration++; }
 
-    /** Record, record-session and schedule calls return the raw JSON; their view models parse it. */
+    /** Record, record-session, schedule, profile, post and notification calls return the raw JSON; their view models parse it. */
     public void json(String method, String path, JSONObject body, JsonCallback callback) {
         final long generation; synchronized (this) { generation = authGeneration; }
         executor.execute(() -> { JsonResult result = jsonNow(method, path, body, generation); main.post(() -> callback.completed(result)); });
@@ -332,24 +339,51 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
             JsonResult result;
             try {
                 byte[] json = record.toString().getBytes(StandardCharsets.UTF_8);
-                ProtectedResponse response = protectedWith(bearer -> multipartRequest("/api/records", photo, mediaType, "record", json, bearer), generation);
+                ProtectedResponse response = protectedWith(bearer -> multipartRequest("POST", "/api/records", List.of(photo), "image", mediaType, "record", json, bearer), generation);
+                result = response.authEnded() ? JsonResult.of(JsonOutcome.AUTH_ENDED) : jsonResult(response.response());
+            } catch (IOException | JSONException exception) { result = JsonResult.of(JsonOutcome.RETRYABLE_ERROR); }
+            JsonResult delivered = result; main.post(() -> callback.completed(delivered));
+        });
+    }
+    /**
+     * Multipart upload for posts (part "post", gallery images in "images", none for record-based posts) and the profile image
+     * (part "image", no JSON part).
+     */
+    public void upload(String method, String path, List<File> images, String imagePart, @Nullable String jsonPart, @Nullable JSONObject json, JsonCallback callback) {
+        if (!("POST".equals(method) && "/api/posts".equals(path)) && !("PUT".equals(method) && "/api/me/profile-image".equals(path))) throw new IllegalArgumentException("Unsupported upload path");
+        final long generation; synchronized (this) { generation = authGeneration; }
+        executor.execute(() -> {
+            JsonResult result;
+            try {
+                byte[] body = json == null ? null : json.toString().getBytes(StandardCharsets.UTF_8);
+                ProtectedResponse response = protectedWith(bearer -> multipartRequest(method, path, images, imagePart, "image/jpeg", jsonPart, body, bearer), generation);
                 result = response.authEnded() ? JsonResult.of(JsonOutcome.AUTH_ENDED) : jsonResult(response.response());
             } catch (IOException | JSONException exception) { result = JsonResult.of(JsonOutcome.RETRYABLE_ERROR); }
             JsonResult delivered = result; main.post(() -> callback.completed(delivered));
         });
     }
     public void recordImage(String recordId, boolean thumbnail, CoverImageCallback callback) {
+        image("/api/records/" + recordId + "/" + (thumbnail ? "thumbnail" : "file"), thumbnail, callback);
+    }
+    public void postPhoto(String postId, int index, boolean thumbnail, CoverImageCallback callback) {
+        image("/api/posts/" + postId + "/photos/" + index + "?thumbnail=" + thumbnail, thumbnail, callback);
+    }
+    public void profileImage(String userId, boolean thumbnail, CoverImageCallback callback) {
+        image("/api/users/" + userId + "/profile-image?thumbnail=" + thumbnail, thumbnail, callback);
+    }
+    private void image(String path, boolean thumbnail, CoverImageCallback callback) {
         final long generation; synchronized (this) { generation = authGeneration; }
         int cap = thumbnail ? MAX_THUMBNAIL_BYTES : MAX_DISPLAY_BYTES;
         executor.execute(() -> {
             CoverImageResult result;
-            try { ProtectedResponse response = protectedImageResponse("/api/records/" + recordId + "/" + (thumbnail ? "thumbnail" : "file"), cap, generation); result = response.authEnded() ? CoverImageResult.authEnded() : parseCoverImage(response.response(), cap); }
+            try { ProtectedResponse response = protectedImageResponse(path, cap, generation); result = response.authEnded() ? CoverImageResult.authEnded() : parseCoverImage(response.response(), cap); }
             catch (IOException | JSONException exception) { result = CoverImageResult.error(); }
             CoverImageResult delivered = result; main.post(() -> callback.completed(delivered));
         });
     }
     private JsonResult jsonNow(String method, String path, JSONObject body, long generation) {
-        if (!path.startsWith("/api/records") && !path.startsWith("/api/record-sessions") && !path.startsWith("/api/trips/")) throw new IllegalArgumentException("Unsupported JSON path");
+        if (!path.startsWith("/api/records") && !path.startsWith("/api/record-sessions") && !path.startsWith("/api/trips/") && !path.startsWith("/api/me/")
+                && !path.startsWith("/api/users/") && !path.startsWith("/api/posts") && !path.startsWith("/api/notifications")) throw new IllegalArgumentException("Unsupported JSON path");
         try {
             ProtectedResponse response = protectedResponse(method, path, body, generation);
             return response.authEnded() ? JsonResult.of(JsonOutcome.AUTH_ENDED) : jsonResult(response.response());
@@ -692,7 +726,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
             if (payload == CollaborationPayload.MEMBERS) return CollaborationResult.success(null, parseMemberPage(json), null, null);
             if (payload == CollaborationPayload.INVITATION) {
                 if (json.length() != 3 || !"ISSUED".equals(requiredString(json, "result")) || !json.has("invite_uri") || !json.has("expires_at")) throw new JSONException("Invalid invitation response");
-                String uri = requiredString(json, "invite_uri"); if (!uri.matches("stog://trip-invitations/[A-Za-z0-9_-]{43}")) throw new JSONException("Invalid invitation URI");
+                String uri = requiredString(json, "invite_uri"); if (com.stog.app.trip.InvitationInput.parse(uri) == null) throw new JSONException("Invalid invitation URI");
                 return CollaborationResult.success(null, null, null, uri);
             }
             if (payload == CollaborationPayload.JOIN) {
@@ -935,26 +969,43 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
 
     private Response authenticatedMultipartRequest(String tripId, CoverUpload upload, String bearer) throws IOException, JSONException {
         byte[] command = new JSONObject().put("expected_plan_version", upload.expectedPlanVersion()).put("request_id", upload.requestId()).toString().getBytes(StandardCharsets.UTF_8);
-        return multipartRequest("/api/trips/" + tripId + "/cover", upload.file(), upload.mediaType(), "command", command, bearer);
+        return multipartRequest("POST", "/api/trips/" + tripId + "/cover", List.of(upload.file()), "image", upload.mediaType(), "command", command, bearer);
     }
-    private Response multipartRequest(String path, File file, String mediaType, String partName, byte[] json, String bearer) throws IOException {
-        if (!file.isFile() || file.length() < 1 || file.length() > 8L * 1024L * 1024L || !("image/jpeg".equals(mediaType) || "image/png".equals(mediaType))) throw new IOException("Invalid image source");
+    /** Image parts first (all named {@code imagePart}), then the optional JSON part. */
+    private Response multipartRequest(String method, String path, List<File> files, String imagePart, String mediaType, @Nullable String jsonPart, @Nullable byte[] json, String bearer) throws IOException {
+        if (!("image/jpeg".equals(mediaType) || "image/png".equals(mediaType))) throw new IOException("Invalid image type");
+        for (File file : files) if (!file.isFile() || file.length() < 1 || file.length() > 8L * 1024L * 1024L) throw new IOException("Invalid image source");
         String boundary = "stog-" + UUID.randomUUID();
-        byte[] imageHeader = ("--" + boundary + "\r\nContent-Disposition: form-data; name=\"image\"; filename=\"image\"\r\nContent-Type: " + mediaType + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII);
-        byte[] jsonHeader = ("\r\n--" + boundary + "\r\nContent-Disposition: form-data; name=\"" + partName + "\"\r\nContent-Type: application/json; charset=utf-8\r\n\r\n").getBytes(StandardCharsets.US_ASCII);
-        byte[] end = ("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.US_ASCII);
+        byte[] imageHeader = ("--" + boundary + "\r\nContent-Disposition: form-data; name=\"" + imagePart + "\"; filename=\"image\"\r\nContent-Type: " + mediaType + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII);
+        byte[] lineBreak = "\r\n".getBytes(StandardCharsets.US_ASCII);
+        byte[] jsonHeader = jsonPart == null ? new byte[0] : ("--" + boundary + "\r\nContent-Disposition: form-data; name=\"" + jsonPart + "\"\r\nContent-Type: application/json; charset=utf-8\r\n\r\n").getBytes(StandardCharsets.US_ASCII);
+        byte[] jsonBody = json == null ? new byte[0] : json;
+        byte[] end = ("--" + boundary + "--\r\n").getBytes(StandardCharsets.US_ASCII);
+        long length = jsonPart == null ? 0 : jsonHeader.length + jsonBody.length + lineBreak.length;
+        for (File file : files) length += imageHeader.length + file.length() + lineBreak.length;
+        length += end.length;
         HttpURLConnection connection = (HttpURLConnection) URI.create(baseUri + path).toURL().openConnection(); activeConnection = connection;
         try {
-            connection.setConnectTimeout(TIMEOUT_MILLIS); connection.setReadTimeout(TIMEOUT_MILLIS); connection.setInstanceFollowRedirects(false); connection.setRequestMethod("POST"); connection.setRequestProperty("Accept", "application/json"); connection.setRequestProperty("Authorization", "Bearer " + bearer); connection.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary); connection.setUseCaches(false); connection.setDoOutput(true);
-            connection.setFixedLengthStreamingMode((long) imageHeader.length + file.length() + jsonHeader.length + json.length + end.length);
-            try (OutputStream output = connection.getOutputStream(); InputStream input = new FileInputStream(file)) { output.write(imageHeader); byte[] buffer = new byte[8192]; for (int read; (read = input.read(buffer)) != -1;) output.write(buffer, 0, read); output.write(jsonHeader); output.write(json); output.write(end); }
+            connection.setConnectTimeout(TIMEOUT_MILLIS); connection.setReadTimeout(TIMEOUT_MILLIS); connection.setInstanceFollowRedirects(false); connection.setRequestMethod(method); connection.setRequestProperty("Accept", "application/json"); connection.setRequestProperty("Authorization", "Bearer " + bearer); connection.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary); connection.setUseCaches(false); connection.setDoOutput(true);
+            connection.setFixedLengthStreamingMode(length);
+            try (OutputStream output = connection.getOutputStream()) {
+                byte[] buffer = new byte[8192];
+                for (File file : files) {
+                    output.write(imageHeader);
+                    try (InputStream input = new FileInputStream(file)) { for (int read; (read = input.read(buffer)) != -1;) output.write(buffer, 0, read); }
+                    output.write(lineBreak);
+                }
+                if (jsonPart != null) { output.write(jsonHeader); output.write(jsonBody); output.write(lineBreak); }
+                output.write(end);
+            }
             int status = connection.getResponseCode(); InputStream stream = status >= 400 ? connection.getErrorStream() : connection.getInputStream(); return new Response(status, stream == null ? "" : readLimited(stream));
         } finally { activeConnection = null; connection.disconnect(); }
     }
     private Response authenticatedImageRequest(String path, int cap, String bearer) throws IOException {
-        if (!path.matches("/api/trips/[0-9a-f-]{36}/covers/[0-9a-f-]{36}/(file|thumbnail)") && !path.matches("/api/records/[0-9a-f-]{36}/(file|thumbnail)")) throw new IOException("Invalid image path");
+        if (!path.matches("/api/trips/[0-9a-f-]{36}/covers/[0-9a-f-]{36}/(file|thumbnail)") && !path.matches("/api/records/[0-9a-f-]{36}/(file|thumbnail)")
+                && !path.matches("/api/posts/[0-9a-f-]{36}/photos/[0-9]{1,2}\\?thumbnail=(true|false)") && !path.matches("/api/users/[0-9a-f-]{36}/profile-image\\?thumbnail=(true|false)")) throw new IOException("Invalid image path");
         HttpURLConnection connection = (HttpURLConnection) URI.create(baseUri + path).toURL().openConnection(); activeConnection = connection;
-        try { connection.setConnectTimeout(TIMEOUT_MILLIS); connection.setReadTimeout(TIMEOUT_MILLIS); connection.setInstanceFollowRedirects(false); connection.setRequestMethod("GET"); connection.setRequestProperty("Accept", "image/jpeg"); connection.setRequestProperty("Authorization", "Bearer " + bearer); connection.setUseCaches(false); int status = connection.getResponseCode(); InputStream stream = status >= 400 ? connection.getErrorStream() : connection.getInputStream(); return status >= 400 ? new Response(status, stream == null ? "" : readLimited(stream)) : new Response(status, "", stream == null ? null : readLimitedBytes(stream, cap)); }
+        try { connection.setConnectTimeout(TIMEOUT_MILLIS); connection.setReadTimeout(TIMEOUT_MILLIS); connection.setInstanceFollowRedirects(false); connection.setRequestMethod("GET"); connection.setRequestProperty("Accept", "image/*"); connection.setRequestProperty("Authorization", "Bearer " + bearer); connection.setUseCaches(false); int status = connection.getResponseCode(); InputStream stream = status >= 400 ? connection.getErrorStream() : connection.getInputStream(); return status >= 400 ? new Response(status, stream == null ? "" : readLimited(stream)) : new Response(status, "", stream == null ? null : readLimitedBytes(stream, cap)); }
         finally { activeConnection = null; connection.disconnect(); }
     }
     private Response authenticatedRequest(String method, String path, JSONObject body, String bearer) throws IOException {

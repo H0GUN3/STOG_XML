@@ -12,6 +12,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
@@ -50,8 +51,9 @@ public class ApiErrorHandler {
         if (exception.scheduledOutsideCount() != null) {
             detail.put("scheduled_outside_count", exception.scheduledOutsideCount());
         }
-        ResponseEntity.BodyBuilder response = ResponseEntity.status(exception.status()).cacheControl(CacheControl.noStore())
-            .header("Pragma", "no-cache");
+        // Explicit JSON so the envelope still renders when an SSE client sent Accept: text/event-stream.
+        ResponseEntity.BodyBuilder response = ResponseEntity.status(exception.status()).contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+            .cacheControl(CacheControl.noStore()).header("Pragma", "no-cache");
         if (exception.retryAfterSeconds() != null) {
             response.header("Retry-After", Long.toString(exception.retryAfterSeconds()));
         }
@@ -76,6 +78,11 @@ public class ApiErrorHandler {
         return error(exception.status(), exception.code(), exception.getMessage());
     }
 
+    @ExceptionHandler(SocialException.class)
+    ResponseEntity<Map<String, Object>> socialError(SocialException exception) {
+        return error(exception.status(), exception.code(), exception.getMessage());
+    }
+
     @ExceptionHandler(PlaceCatalogException.class)
     ResponseEntity<Map<String, Object>> placeCatalogError(PlaceCatalogException exception) {
         return error(exception.status(), exception.code(), exception.getMessage());
@@ -92,7 +99,7 @@ public class ApiErrorHandler {
     }
 
     @ExceptionHandler({MethodArgumentNotValidException.class, HttpMessageNotReadableException.class,
-        HttpMessageConversionException.class, MissingServletRequestPartException.class})
+        HttpMessageConversionException.class, MissingServletRequestPartException.class, MethodArgumentTypeMismatchException.class})
     ResponseEntity<Map<String, Object>> invalidRequest(Exception exception) {
         return error(400, "INVALID_REQUEST", "The request is invalid");
     }

@@ -46,7 +46,8 @@ final class RecordController {
 
     @GetMapping("/api/records/summary")
     ResponseEntity<SummaryResponse> summary(Authentication authentication) {
-        return privateJson(new SummaryResponse(records.cellCount(principal(authentication))));
+        UUID owner = principal(authentication);
+        return privateJson(new SummaryResponse(records.cellCount(owner), records.regionCount(owner)));
     }
 
     @GetMapping("/api/records/cells")
@@ -132,7 +133,7 @@ final class RecordController {
         @NotNull String visibility, @JsonProperty("trip_id") String tripId) {}
     record SavedResponse(@JsonProperty("record_id") UUID recordId, @JsonProperty("cell_id") String cellId,
         @JsonProperty("cell_activated") boolean cellActivated, @JsonProperty("cell_count") long cellCount) {}
-    record SummaryResponse(@JsonProperty("cell_count") long cellCount) {}
+    record SummaryResponse(@JsonProperty("cell_count") long cellCount, @JsonProperty("region_count") long regionCount) {}
     record CellsResponse(List<CellResponse> cells) {}
     record CellResponse(@JsonProperty("cell_id") String cellId, List<List<Double>> boundary, @JsonProperty("latest_record_id") UUID latestRecordId,
         @JsonProperty("record_count") long recordCount, String source) {}
