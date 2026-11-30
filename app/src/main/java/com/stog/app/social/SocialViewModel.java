@@ -38,6 +38,8 @@ public final class SocialViewModel extends AndroidViewModel {
     public record CommentsState(String postId, Kind kind, List<Social.Comment> comments) {}
     public record NoticesState(Kind kind, List<Social.Notice> notices) {}
     public record DraftImage(File file, Bitmap preview) {}
+    /** My public records of one trip that a trip post can show; private ones are only counted. */
+    public record TripRecordsState(String tripId, Kind kind, List<String> recordIds, int privateCount) {}
 
     public static final String FEED = "feed", LIKED = "liked", ME = "me";
     public static final int MAX_POST_IMAGES = 10;
@@ -54,6 +56,8 @@ public final class SocialViewModel extends AndroidViewModel {
     private final MutableLiveData<SaveKind> postSave = new MutableLiveData<>(SaveKind.IDLE);
     private final MutableLiveData<SaveKind> profileSave = new MutableLiveData<>(SaveKind.IDLE);
     private final MutableLiveData<List<DraftImage>> draft = new MutableLiveData<>(List.of());
+    private final MutableLiveData<TripRecordsState> tripRecords = new MutableLiveData<>(null);
+    private final MutableLiveData<List<String>> pickedRecords = new MutableLiveData<>(List.of());
     private String postRequestId;
     private String commentRequestId;
 
@@ -282,18 +286,67 @@ public final class SocialViewModel extends AndroidViewModel {
 
     public void startPost() { if (postRequestId == null) postRequestId = UUID.randomUUID().toString(); postSave.setValue(SaveKind.IDLE); }
 
+    public LiveData<TripRecordsState> tripRecords() { return tripRecords; }
+    public LiveData<List<String>> pickedRecords() { return pickedRecords; }
+
+    /** Loads my records of the trip; opening another trip's composer starts a fresh selection, a late answer for another trip is ignored. */
+    public void loadTripRecords(String tripId) {
+        TripRecordsState previous = tripRecords.getValue();
+        if (previous == null || !tripId.equals(previous.tripId())) pickedRecords.setValue(List.of());
+        tripRecords.setValue(new TripRecordsState(tripId, Kind.LOADING, List.of(), 0));
+        api.json("GET", "/api/records?trip_id=" + Uri.encode(tripId), null, result -> {
+            TripRecordsState current = tripRecords.getValue();
+            if (current == null || !tripId.equals(current.tripId())) return;
+            if (result.outcome() != AuthApiClient.JsonOutcome.SUCCESS) {
+                tripRecords.setValue(new TripRecordsState(tripId, result.outcome() == AuthApiClient.JsonOutcome.AUTH_ENDED ? Kind.AUTH_ENDED : Kind.ERROR, List.of(), 0));
+                return;
+            }
+            List<String> visible = new ArrayList<>();
+            int hidden = 0;
+            JSONArray array = result.body().optJSONArray("records");
+            for (int index = 0; array != null && index < array.length(); index++) {
+                JSONObject record = array.optJSONObject(index);
+                if (record == null) continue;
+                if ("PUBLIC".equals(record.optString("visibility"))) visible.add(record.optString("record_id")); else hidden++;
+            }
+            List<String> kept = new ArrayList<>(pickedRecords.getValue());
+            kept.retainAll(visible);
+            pickedRecords.setValue(kept);
+            tripRecords.setValue(new TripRecordsState(tripId, Kind.CONTENT, visible, hidden));
+        });
+    }
+
+    public void toggleRecord(String recordId) {
+        List<String> next = new ArrayList<>(pickedRecords.getValue());
+        if (!next.remove(recordId)) { if (next.size() >= MAX_POST_IMAGES) return; next.add(recordId); }
+        pickedRecords.setValue(next);
+    }
+
     public void submitPost(String caption) {
         List<DraftImage> images = draft.getValue();
         if (images.isEmpty() || postSave.getValue() == SaveKind.SAVING) return;
-        JSONObject post;
-        try { post = new JSONObject().put("request_id", postRequestId).put("kind", "GENERAL").put("caption", caption.strip()); }
-        catch (JSONException invalid) { postSave.setValue(SaveKind.FAILED); return; }
         List<File> files = new ArrayList<>();
         for (DraftImage image : images) files.add(image.file());
+        sendPost("GENERAL", caption, null, files);
+    }
+
+    public void submitTripPost(String caption) {
+        List<String> records = pickedRecords.getValue();
+        if (records.isEmpty() || postSave.getValue() == SaveKind.SAVING) return;
+        sendPost("TRIP", caption, records, List.of());
+    }
+
+    private void sendPost(String kind, String caption, @Nullable List<String> recordIds, List<File> files) {
+        JSONObject post;
+        try {
+            post = new JSONObject().put("request_id", postRequestId).put("kind", kind).put("caption", caption.strip());
+            if (recordIds != null) post.put("record_ids", new JSONArray(recordIds));
+        } catch (JSONException invalid) { postSave.setValue(SaveKind.FAILED); return; }
         postSave.setValue(SaveKind.SAVING);
         api.upload("POST", "/api/posts", files, "images", "post", post, result -> {
             if (result.outcome() != AuthApiClient.JsonOutcome.SUCCESS) { postSave.setValue(SaveKind.FAILED); return; }
             clearDraft();
+            pickedRecords.setValue(List.of());
             postRequestId = null;
             postSave.setValue(SaveKind.SAVED);
             loadFeed(FEED, false);

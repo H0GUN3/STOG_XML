@@ -35,6 +35,7 @@ final class PostActions implements PostAdapter.Actions {
     @Override public void like(Social.Post post) { social.toggleLike(post); }
     @Override public void comments(Social.Post post) { social.openComments(post.postId()); }
     @Override public void place(String placeId) { if (placeId != null) main().openPlace(placeId); }
+    @Override public void location(double latitude, double longitude) { main().openPhotoLocation(latitude, longitude); }
     @Override public void profile(String userId) { main().openProfile(userId); }
 
     @Override public void more(Social.Post post) {
