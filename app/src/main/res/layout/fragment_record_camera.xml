@@ -59,27 +59,17 @@
             android:layout_width="match_parent"
             android:layout_height="@dimen/camera_tab_art_height">
 
-            <FrameLayout
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_gravity="bottom"
                 android:background="@color/stog_banner_scrim"
-                android:paddingTop="@dimen/divider_thickness">
-
-                <Space
-                    android:layout_width="match_parent"
-                    android:layout_height="@dimen/nav_min_height" />
-            </FrameLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="@dimen/camera_tab_face_height"
-                android:layout_marginTop="@dimen/camera_tab_rest_y"
                 android:gravity="center_vertical"
-                android:orientation="horizontal">
+                android:orientation="horizontal"
+                android:weightSum="5">
                 <FrameLayout
                     android:layout_width="0dp"
-                    android:layout_height="match_parent"
+                    android:layout_height="wrap_content"
                     android:layout_weight="1">
                     <ImageButton
                         android:id="@+id/camera_back"
@@ -93,13 +83,11 @@
                         android:src="@drawable/ashell_back"
                         app:tint="@color/stog_on_banner" />
                 </FrameLayout>
-                <Space
-                    android:layout_width="@dimen/camera_tab_face_width"
-                    android:layout_height="0dp" />
+                <!-- Keep the full visible strip as the alignment reference, divider included. -->
                 <Space
                     android:layout_width="0dp"
-                    android:layout_height="0dp"
-                    android:layout_weight="1" />
+                    android:layout_height="@dimen/nav_min_height"
+                    android:layout_marginTop="@dimen/divider_thickness" />
             </LinearLayout>
 
             <ImageButton
