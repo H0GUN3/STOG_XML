@@ -59,7 +59,7 @@
                 android:accessibilityLiveRegion="polite" android:textColor="?attr/colorOnSurfaceVariant" />
         </LinearLayout>
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_medium" android:orientation="vertical" android:background="@drawable/stog_section_surface" android:elevation="@dimen/section_elevation">
+            android:layout_marginTop="@dimen/space_medium" android:orientation="vertical" android:background="@drawable/stog_section_surface">
             <com.google.android.material.progressindicator.LinearProgressIndicator android:id="@+id/trip_detail_progress"
                 android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:contentDescription="@string/trip_detail_loading" android:indeterminate="true" android:visibility="gone" />
@@ -110,7 +110,7 @@
         </LinearLayout>
         <com.google.android.material.card.MaterialCardView
             style="@style/Widget.STOG.Card.Raised"
-            app:cardCornerRadius="0dp" app:cardElevation="@dimen/section_elevation" app:strokeWidth="@dimen/card_stroke" app:strokeColor="@color/stog_hairline"
+            app:cardCornerRadius="0dp" app:cardElevation="0dp" app:strokeWidth="@dimen/card_stroke" app:strokeColor="@color/stog_hairline"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/space_medium">
