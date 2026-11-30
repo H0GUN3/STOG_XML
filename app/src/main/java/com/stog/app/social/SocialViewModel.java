@@ -44,6 +44,8 @@ public final class SocialViewModel extends AndroidViewModel {
     public static final String FEED = "feed", LIKED = "liked", ME = "me";
     public static final int MAX_POST_IMAGES = 10;
     private static final int PAGE = 20;
+    /** The largest page the server accepts (`limit` 1 to 30). */
+    private static final int MAX_PAGE = 30;
 
     private final AuthApiClient api;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -216,7 +218,7 @@ public final class SocialViewModel extends AndroidViewModel {
     public void closeComments() { comments.setValue(null); }
 
     private void loadComments(String postId) {
-        api.json("GET", "/api/posts/" + postId + "/comments?limit=50", null, result -> {
+        api.json("GET", "/api/posts/" + postId + "/comments?limit=" + MAX_PAGE, null, result -> {
             CommentsState open = comments.getValue();
             if (open == null || !open.postId().equals(postId)) return;
             if (result.outcome() != AuthApiClient.JsonOutcome.SUCCESS) { comments.setValue(new CommentsState(postId, Kind.ERROR, open.comments())); return; }
@@ -372,7 +374,7 @@ public final class SocialViewModel extends AndroidViewModel {
     /** Loads the latest notifications, then marks them read on the server; the list keeps showing which ones were new. */
     public void loadNotices() {
         notices.setValue(new NoticesState(Kind.LOADING, notices.getValue() == null ? List.of() : notices.getValue().notices()));
-        api.json("GET", "/api/notifications?limit=50", null, result -> {
+        api.json("GET", "/api/notifications?limit=" + MAX_PAGE, null, result -> {
             if (result.outcome() != AuthApiClient.JsonOutcome.SUCCESS) {
                 notices.setValue(new NoticesState(result.outcome() == AuthApiClient.JsonOutcome.AUTH_ENDED ? Kind.AUTH_ENDED : Kind.ERROR, List.of()));
                 return;

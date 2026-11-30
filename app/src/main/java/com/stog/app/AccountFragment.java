@@ -142,7 +142,12 @@ public final class AccountFragment extends Fragment {
                 bindStat(view.findViewById(R.id.profile_stat_trips), R.drawable.ahome_trip_fill, R.string.home_stat_trips, shown == null ? 0 : shown.tripCount());
                 bindStat(view.findViewById(R.id.profile_stat_cells), R.drawable.ahome_cell_fill, R.string.home_stat_cells, shown == null ? 0 : shown.cellCount());
                 bindStat(view.findViewById(R.id.profile_stat_regions), R.drawable.ahome_pin_fill, R.string.home_stat_regions, shown == null ? 0 : shown.regionCount());
-                if (shown != null) PostAdapter.bindAvatar(api, view.findViewById(R.id.profile_avatar), new Social.User(shown.userId(), shown.displayName(), shown.hasProfileImage()));
+                String name = shown == null ? "" : shown.displayName();
+                ((TextView) view.findViewById(R.id.profile_initial)).setText(name.isEmpty() ? null : name.substring(0, name.offsetByCodePoints(0, 1)));
+                ImageView avatar = view.findViewById(R.id.profile_avatar);
+                boolean photo = shown != null && shown.hasProfileImage();
+                avatar.setVisibility(photo ? View.VISIBLE : View.GONE);
+                if (photo) PostAdapter.bindAvatar(api, avatar, new Social.User(shown.userId(), shown.displayName(), true));
                 return;
             }
             Social.Post post = posts.get(position - 1);

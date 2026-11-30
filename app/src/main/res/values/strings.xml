@@ -204,7 +204,6 @@
     <string name="auth_retryable_error">연결을 확인한 뒤 다시 시도해 주세요.</string>
     <string name="navigation_home">홈</string>
     <string name="navigation_trips">내 여행</string>
-    <string name="navigation_map">지도</string>
     <string name="home_open_full_map">전체 지도</string>
     <string name="navigation_discover">발견</string>
     <string name="navigation_account">사용자</string>
