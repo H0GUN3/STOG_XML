@@ -55,7 +55,7 @@ final class TripMapContent {
         if (spaced) ((android.view.ViewGroup.MarginLayoutParams) header.getLayoutParams()).topMargin = header.getResources().getDimensionPixelSize(R.dimen.space_large);
     }
 
-    List<StogMap.MapPlace> places(TripViewModel model, @Nullable TripScheduleViewModel.State planned) {
+    List<StogMap.MapPlace> places(TripViewModel model, @Nullable TripScheduleViewModel.State planned, boolean withBasket) {
         TripViewModel.DetailState detail = model.detail().getValue();
         List<AuthApiClient.BasketItem> basket = detail == null || detail.basket() == null ? List.of() : detail.basket().items();
         List<LocalDate> days = tripDays(model);
@@ -68,7 +68,7 @@ final class TripMapContent {
             places.add(new StogMap.MapPlace(item.placeId(), context.getString(R.string.schedule_map_label, day, item.name()), Point.fromLngLat(item.longitude(), item.latitude()),
                 day > 0 ? dayColor(context, day - 1) : null, day > 0 ? day : null, day > 0 ? position : null));
         }
-        for (AuthApiClient.BasketItem item : basket) if (item.latitude() != null && item.longitude() != null)
+        if (withBasket) for (AuthApiClient.BasketItem item : basket) if (item.latitude() != null && item.longitude() != null)
             places.add(new StogMap.MapPlace(item.placeId(), item.placeName(), Point.fromLngLat(item.longitude(), item.latitude())));
         return places;
     }

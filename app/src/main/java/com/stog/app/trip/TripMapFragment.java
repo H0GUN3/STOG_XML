@@ -25,7 +25,8 @@ import java.util.List;
 
 /**
  * The selected trip's map on a whole screen, drawn like the trip detail map and kept current with the schedule. A bottom
- * sheet lists the schedule by day; tapping a day fits its stops, tapping a stop zooms to it.
+ * sheet lists the schedule by day; tapping a day fits its stops, tapping a stop zooms to it. A chip hides basket places
+ * when they crowd the schedule markers; the chip keeps its own checked state across recreation.
  */
 public final class TripMapFragment extends Fragment {
     private TripViewModel model;
@@ -33,6 +34,7 @@ public final class TripMapFragment extends Fragment {
     private TripMapContent content;
     @Nullable private MapView map;
     @Nullable private LinearLayout days;
+    @Nullable private com.google.android.material.chip.Chip basketChip;
 
     @Override public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle state) {
         return inflater.inflate(R.layout.fragment_trip_map, container, false);
@@ -44,13 +46,15 @@ public final class TripMapFragment extends Fragment {
         content = new TripMapContent(requireContext());
         map = StogMap.attach((FrameLayout) view.findViewById(R.id.trip_map_full));
         days = view.findViewById(R.id.trip_map_days);
+        basketChip = view.findViewById(R.id.trip_map_basket_toggle);
+        basketChip.setOnCheckedChangeListener((chip, checked) -> render());
         model.detail().observe(getViewLifecycleOwner(), ignored -> render());
         schedule.state().observe(getViewLifecycleOwner(), ignored -> render());
     }
 
     private void render() {
         TripScheduleViewModel.State planned = schedule.state().getValue();
-        if (map != null) content.show(map, content.places(model, planned), model, planned, placeId -> {
+        if (map != null) content.show(map, content.places(model, planned, basketChip == null || basketChip.isChecked()), model, planned, placeId -> {
             model.selectPlace(placeId);
             requireParentFragment().getChildFragmentManager().beginTransaction().replace(R.id.trip_product_container, new PlaceDetailFragment()).addToBackStack(null).commit();
         });
@@ -106,6 +110,7 @@ public final class TripMapFragment extends Fragment {
         content.cancel();
         map = null;
         days = null;
+        basketChip = null;
         super.onDestroyView();
     }
 }

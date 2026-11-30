@@ -40,7 +40,7 @@
             android:orientation="vertical">
             <com.google.android.material.textview.MaterialTextView
                 android:id="@+id/profile_name"
-                style="@style/TextAppearance.Material3.HeadlineSmall"
+                style="@style/TextAppearance.Material3.HeadlineMedium"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:textColor="?attr/colorOnSurface" />
@@ -107,15 +107,29 @@
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>
-    <com.google.android.material.textview.MaterialTextView
-        android:id="@+id/profile_bio"
-        style="@style/TextAppearance.Material3.BodyMedium"
+    <LinearLayout
+        android:id="@+id/profile_intro"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/space_medium"
+        android:orientation="vertical"
         android:paddingHorizontal="@dimen/screen_padding_horizontal"
-        android:textColor="?attr/colorOnSurfaceVariant"
-        android:visibility="gone" />
+        android:visibility="gone">
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/profile_real_name"
+            style="@style/TextAppearance.Material3.TitleSmall"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="?attr/colorOnSurface"
+            android:visibility="gone" />
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/profile_bio"
+            style="@style/TextAppearance.Material3.BodyMedium"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:visibility="gone" />
+    </LinearLayout>
     <com.google.android.material.textview.MaterialTextView
         android:id="@+id/profile_blocked_notice"
         style="@style/TextAppearance.Material3.BodyMedium"

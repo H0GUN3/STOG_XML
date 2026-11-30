@@ -457,6 +457,7 @@
     <string name="post_submit_failed">게시하지 못했어요. 잠시 후 다시 시도해 주세요.</string>
     <string name="post_open_location">사진 위치 보기</string>
     <string name="trip_map_expand">지도 크게 보기</string>
+    <string name="trip_map_basket_toggle">바구니 장소</string>
     <string name="trip_map_title">여행 지도</string>
     <string name="trip_map_focus">%1$d번 %2$s, 지도에서 보기</string>
     <string name="trip_photos_open">여행 사진첩</string>
@@ -499,4 +500,30 @@
     <string name="posts_title">게시물</string>
     <string name="record_share_discover">발견에 게시하기</string>
     <string name="record_posted_suffix"> 발견에도 게시했어요.</string>
+    <string name="notifications_unread">읽지 않은 알림 %1$d개</string>
+    <string name="recommend_open">STOG AI</string>
+    <string-array name="recommend_intro">
+        <item>안녕하세요, STOG예요.</item>
+        <item>이 여행 주변에서 갈 만한 곳을 추천해 드려요.</item>
+        <item>어떤 곳을 찾고 있나요?</item>
+    </string-array>
+    <string-array name="recommend_presets">
+        <item>비 오는 날 갈 만한 실내 장소</item>
+        <item>근처 카페</item>
+        <item>저녁 먹기 좋은 곳</item>
+        <item>산책하기 좋은 곳</item>
+    </string-array>
+    <string name="recommend_hint">어떤 곳을 찾고 있나요?</string>
+    <string name="recommend_send">보내기</string>
+    <string name="recommend_waiting">추천을 고르는 중이에요</string>
+    <string name="recommend_save">담기</string>
+    <string name="recommend_saved">담김</string>
+    <string name="recommend_saved_toast">바구니에 담았어요</string>
+    <string name="recommend_save_failed">담지 못했어요. 다시 눌러 주세요</string>
+    <string name="recommend_failed">추천을 받지 못했어요. 다시 보내 주세요</string>
+    <string name="recommend_limit">오늘 추천 횟수를 다 썼어요. 내일 다시 이용해 주세요</string>
+    <string name="recommend_no_places">일정이나 바구니에 위치가 있는 장소를 먼저 담아 주세요</string>
+    <string name="recommend_unavailable">지금은 추천을 쓸 수 없어요. 잠시 뒤 다시 시도해 주세요</string>
+    <string name="recommend_distance_m">%1$dm</string>
+    <string name="recommend_distance_km">%1$.1fkm</string>
 </resources>

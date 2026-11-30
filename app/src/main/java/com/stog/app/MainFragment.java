@@ -56,7 +56,16 @@ public final class MainFragment extends Fragment {
     private AuthViewModel auth;
     private TripViewModel trips;
     private SocialViewModel social;
-    @Nullable private com.google.android.material.badge.BadgeDrawable unreadBadge;
+    private static final long UNREAD_POLL_MILLIS = 20_000;
+    private long unreadCount;
+    @Nullable private Integer bellInk;
+    private final android.os.Handler unreadPoll = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable pollUnread = new Runnable() {
+        @Override public void run() {
+            if (signedIn && social != null) social.refreshUnread();
+            unreadPoll.postDelayed(this, UNREAD_POLL_MILLIS);
+        }
+    };
     private String pendingInvitationInput;
     private String pendingSharedText;
     private boolean signedIn;
@@ -185,8 +194,6 @@ public final class MainFragment extends Fragment {
         binding.navigationDivider.setVisibility(visibility);
     }
 
-    /** For a child page whose title arrives later, such as a profile showing its nickname once loaded. */
-    void refreshToolbar() { updateToolbar(); }
 
     private void updateToolbar() {
         if (binding == null) return;
@@ -215,7 +222,8 @@ public final class MainFragment extends Fragment {
         binding.productToolbar.getMenu().findItem(R.id.action_more).setVisible(current instanceof AccountFragment || current instanceof TripDetailFragment);
         androidx.appcompat.widget.Toolbar.LayoutParams logoParams =
                 (androidx.appcompat.widget.Toolbar.LayoutParams) binding.productToolbarLogo.getLayoutParams();
-        logoParams.gravity = account ? android.view.Gravity.CENTER : android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL;
+        boolean recommend = current instanceof com.stog.app.trip.TripRecommendFragment;
+        logoParams.gravity = account || recommend ? android.view.Gravity.CENTER : android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL;
         binding.productToolbarLogo.setLayoutParams(logoParams);
         binding.productToolbar.getMenu().findItem(R.id.action_search).setVisible(current instanceof HomeFragment);
         if (nested) {
@@ -248,11 +256,9 @@ public final class MainFragment extends Fragment {
         else if (current instanceof ProfileEditFragment) title = R.string.profile_edit_title;
         else if (current instanceof AccountFragment && nested) title = R.string.profile_title;
         else if (current instanceof PostListFragment list) title = SocialViewModel.LIKED.equals(list.feedKey()) ? R.string.liked_posts_title : R.string.posts_title;
-        String nickname = current instanceof AccountFragment profile ? profile.nickname() : null;
-        boolean showLogo = nickname == null && title == R.string.app_name;
+        boolean showLogo = title == R.string.app_name || recommend;
         binding.productToolbarLogo.setVisibility(showLogo ? View.VISIBLE : View.GONE);
         if (showLogo) binding.productToolbar.setTitle(null);
-        else if (nickname != null) binding.productToolbar.setTitle(nickname);
         else binding.productToolbar.setTitle(title);
         photoChrome = null;
         syncPhotoChrome();
@@ -303,8 +309,11 @@ public final class MainFragment extends Fragment {
         binding.productToolbar.setNavigationIconTint(ink);
         binding.productToolbarLogo.setImageTintList(ColorStateList.valueOf(ink));
         for (int i = 0; i < binding.productToolbar.getMenu().size(); i++) {
-            MenuItemCompat.setIconTintList(binding.productToolbar.getMenu().getItem(i), ColorStateList.valueOf(ink));
+            android.view.MenuItem item = binding.productToolbar.getMenu().getItem(i);
+            if (item.getItemId() != R.id.action_notifications) MenuItemCompat.setIconTintList(item, ColorStateList.valueOf(ink));
         }
+        bellInk = ink;
+        refreshBell();
         var controller = WindowCompat.getInsetsController(requireActivity().getWindow(), binding.getRoot());
         boolean lightSurface = MaterialColors.isColorLight(surface);
         controller.setAppearanceLightStatusBars(lightSurface && !overPhoto);
@@ -347,15 +356,31 @@ public final class MainFragment extends Fragment {
         if (!(getChildFragmentManager().findFragmentById(R.id.trip_product_container) instanceof NotificationsFragment)) open(new NotificationsFragment());
     }
 
-    @androidx.annotation.OptIn(markerClass = com.google.android.material.badge.ExperimentalBadgeUtils.class)
+    /** The bell itself carries the unread dot, so it survives the toolbar rebuilding its action views on every navigation. */
     private void showUnread(Long count) {
+        unreadCount = count == null ? 0 : count;
+        refreshBell();
+    }
+
+    /**
+     * The toolbar tints its icons to match the page (dark over a photo, light otherwise). A tint on the menu item would also paint the
+     * unread dot, so only the bell layer is tinted here and the item itself carries no tint.
+     */
+    private void refreshBell() {
         if (binding == null) return;
-        if (unreadBadge == null) {
-            unreadBadge = com.google.android.material.badge.BadgeDrawable.create(requireContext());
-            com.google.android.material.badge.BadgeUtils.attachBadgeDrawable(unreadBadge, binding.productToolbar, R.id.action_notifications);
+        android.view.MenuItem bell = binding.productToolbar.getMenu().findItem(R.id.action_notifications);
+        int ink = bellInk != null ? bellInk : MaterialColors.getColor(binding.getRoot(), com.google.android.material.R.attr.colorOnSurface);
+        android.graphics.drawable.Drawable body = java.util.Objects.requireNonNull(androidx.core.content.ContextCompat.getDrawable(requireContext(), R.drawable.ashell_bell)).mutate();
+        body.setTint(ink);
+        boolean unread = unreadCount > 0;
+        if (unread) {
+            android.graphics.drawable.LayerDrawable withDot = (android.graphics.drawable.LayerDrawable)
+                java.util.Objects.requireNonNull(androidx.core.content.ContextCompat.getDrawable(requireContext(), R.drawable.ashell_bell_unread)).mutate();
+            withDot.setDrawable(0, body);
+            body = withDot;
         }
-        unreadBadge.setVisible(count != null && count > 0);
-        if (count != null && count > 0) unreadBadge.setNumber((int) Math.min(count, 99));
+        bell.setIcon(body);
+        MenuItemCompat.setContentDescription(bell, unread ? getString(R.string.notifications_unread, (int) Math.min(unreadCount, 99)) : getString(R.string.notifications_title));
     }
 
     void openPlace(String placeId) {
@@ -380,10 +405,19 @@ public final class MainFragment extends Fragment {
     void openTrip(String tripId) { trips.select(tripId); open(new TripDetailFragment()); }
     void openImportJob(String jobId) { trips.openImportJob(jobId); open(new PlaceImportFragment()); }
 
-    /** A link import may have finished while STOG was in the background; refresh the bell badge on return. */
+    /**
+     * There is no push channel, so the bell is refreshed on return and then every {@link #UNREAD_POLL_MILLIS} while the app is in
+     * front: a link import finishes seconds after the share, and likes arrive while a screen stays open.
+     */
     @Override public void onResume() {
         super.onResume();
-        if (signedIn && social != null) social.refreshUnread();
+        unreadPoll.removeCallbacks(pollUnread);
+        pollUnread.run();
+    }
+
+    @Override public void onPause() {
+        unreadPoll.removeCallbacks(pollUnread);
+        super.onPause();
     }
 
     private void openHomePlaceSearch() {

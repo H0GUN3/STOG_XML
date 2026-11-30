@@ -103,7 +103,11 @@ public final class StogMap {
     public static MapView attach(FrameLayout container) {
         container.removeAllViews();
         if (!available(container.getContext())) return null;
-        MapView map = new MapView(container.getContext());
+        // A TextureView draws inside the view tree, so the card's rounded outline clips the map; the default SurfaceView ignores it
+        // and its square corners cover the card's top edge.
+        android.content.Context context = container.getContext();
+        MapView map = new MapView(context, new com.mapbox.maps.MapInitOptions(context, com.mapbox.maps.MapInitOptions.Companion.getDefaultMapOptions(context),
+            com.mapbox.maps.MapInitOptions.Companion.getDefaultPluginList(), null, true));
         ScaleBarUtils.getScaleBar(map).setEnabled(false);
         map.setOnTouchListener((view, event) -> {
             int action = event.getActionMasked();
@@ -147,9 +151,10 @@ public final class StogMap {
         PolylineAnnotationManager walkLines = PolylineAnnotationManagerKt.createPolylineAnnotationManager(annotations, new AnnotationConfig());
         walkLines.setLineDasharray(List.of(1.5, 1.5));
         CircleAnnotationManager markers = CircleAnnotationManagerKt.createCircleAnnotationManager(annotations, new AnnotationConfig());
-        PointAnnotationManager numbers = PointAnnotationManagerKt.createPointAnnotationManager(annotations, new AnnotationConfig());
-        numbers.setTextAllowOverlap(true); numbers.setTextIgnorePlacement(true);
+        // Names go in below the numbers: the topmost symbol layer is placed first, so a number is never hidden by a name.
         PointAnnotationManager labels = PointAnnotationManagerKt.createPointAnnotationManager(annotations, new AnnotationConfig());
+        PointAnnotationManager numbers = PointAnnotationManagerKt.createPointAnnotationManager(annotations, new AnnotationConfig());
+        numbers.setTextAllowOverlap(false); numbers.setTextIgnorePlacement(false);
         map.setTag(new Managers(lines, walkLines, markers, numbers, labels));
         Map<Integer, List<Point>> dayPoints = new java.util.LinkedHashMap<>();
         Map<Integer, Integer> dayColors = new HashMap<>();
@@ -165,14 +170,18 @@ public final class StogMap {
         int text = ContextCompat.getColor(context, R.color.map_label), halo = ContextCompat.getColor(context, R.color.map_marker_stroke);
         Map<String, String> placeByMarker = new HashMap<>();
         for (MapPlace place : places) {
+            // Where markers overlap, the earlier day (then the earlier stop) sits on top and keeps its number and name; basket places sit
+            // under every schedule place. A circle with the higher sort key is drawn above; a symbol with the lower one is placed first,
+            // and a later number or name that would collide with it is hidden instead of printed over it.
+            double rank = place.day() == null ? 1_000_000 : place.day() * 1000.0 + (place.order() == null ? 0 : place.order());
             CircleAnnotation marker = markers.create(new CircleAnnotationOptions().withPoint(place.point()).withCircleRadius(place.order() == null ? 9.0 : 11.0)
-                .withCircleColor(place.color() == null ? fill : place.color()).withCircleStrokeColor(stroke).withCircleStrokeWidth(2.0));
+                .withCircleColor(place.color() == null ? fill : place.color()).withCircleStrokeColor(stroke).withCircleStrokeWidth(2.0).withCircleSortKey(-rank));
             if (place.order() != null) numbers.create(new PointAnnotationOptions().withPoint(place.point()).withTextField(String.valueOf(place.order()))
-                .withTextSize(12.0).withTextAnchor(TextAnchor.CENTER).withTextColor(stroke));
+                .withTextSize(12.0).withTextAnchor(TextAnchor.CENTER).withTextColor(stroke).withSymbolSortKey(rank));
             placeByMarker.put(marker.getId(), place.placeId());
             if (place.name() != null) labels.create(new PointAnnotationOptions().withPoint(place.point()).withTextField(place.name())
                 .withTextSize(13.0).withTextAnchor(TextAnchor.TOP).withTextOffset(List.of(0.0, 1.0)).withTextColor(text)
-                .withTextHaloColor(halo).withTextHaloWidth(3.0));
+                .withTextHaloColor(halo).withTextHaloWidth(3.0).withSymbolSortKey(rank));
         }
         if (tap != null) markers.addClickListener(marker -> {
             String placeId = placeByMarker.get(marker.getId());

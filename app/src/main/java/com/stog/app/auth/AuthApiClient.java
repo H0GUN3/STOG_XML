@@ -41,6 +41,8 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     /** Image downloads run here so a screen of pictures never queues API calls; token refresh stays on {@link #executor}. */
     private final ExecutorService imageExecutor = Executors.newFixedThreadPool(4);
+    private final ExecutorService recommendExecutor = Executors.newSingleThreadExecutor();
+    private static final int RECOMMEND_TIMEOUT_MILLIS = 60_000;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final List<AuthStateMachine.CompletionCallback> restoreCallbacks = new ArrayList<>();
     private volatile HttpURLConnection activeConnection;
@@ -684,16 +686,65 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         if (token == null) return new ProtectedResponse(true, null);
         Response response = authenticatedRequest(method, path, body, token, responseCap);
         if (response.statusCode() != HttpURLConnection.HTTP_UNAUTHORIZED) return new ProtectedResponse(false, response);
-        String refresh = store.read();
-        if (refresh == null) { clearLocal(generation); return new ProtectedResponse(true, null); }
-        try {
-            Tokens tokens = tokenRequest("/api/auth/refresh", new JSONObject().put("refresh_token", refresh));
-            if (!accept(tokens, generation)) return new ProtectedResponse(true, null);
-            response = authenticatedRequest(method, path, body, tokens.accessToken(), responseCap);
+        if (!refreshAccess(generation)) return new ProtectedResponse(true, null);
+        String renewed = currentAccess(generation);
+        if (renewed != null) {
+            response = authenticatedRequest(method, path, body, renewed, responseCap);
             if (response.statusCode() != HttpURLConnection.HTTP_UNAUTHORIZED) return new ProtectedResponse(false, response);
-        } catch (RefreshRejected | JSONException | GeneralSecurityException rejected) { }
+        }
         clearLocal(generation);
         return new ProtectedResponse(true, null);
+    }
+
+    /**
+     * Rotates the access token with the stored refresh token. False when the session is over (it is cleared when the server refused
+     * the refresh token); a transient failure throws instead and keeps the session. Runs only on the API thread, so two refreshes
+     * never race with the same rotating refresh token.
+     */
+    private boolean refreshAccess(long generation) throws IOException {
+        String refresh = store.read();
+        if (refresh == null) { clearLocal(generation); return false; }
+        try {
+            return accept(tokenRequest("/api/auth/refresh", new JSONObject().put("refresh_token", refresh)), generation);
+        } catch (RefreshRejected | JSONException | GeneralSecurityException rejected) {
+            clearLocal(generation);
+            return false;
+        }
+    }
+
+    /**
+     * AI place recommendations take tens of seconds, so they run on their own thread with a long read timeout instead of holding up
+     * every other call on the API thread. A 401 hands the token refresh to the API thread and then retries once here.
+     */
+    public void recommendPlaces(String tripId, JSONObject body, JsonCallback callback) {
+        if (!tripId.matches("[0-9a-f-]{36}")) throw new IllegalArgumentException("Unsupported trip id");
+        String path = "/api/trips/" + tripId + "/recommendations";
+        final long generation; synchronized (this) { generation = authGeneration; }
+        recommendExecutor.execute(() -> recommendAttempt(path, body, generation, true, callback));
+    }
+
+    private void recommendAttempt(String path, JSONObject body, long generation, boolean mayRefresh, JsonCallback callback) {
+        JsonResult result;
+        try {
+            String token = currentAccess(generation);
+            if (token == null) result = JsonResult.of(JsonOutcome.AUTH_ENDED);
+            else {
+                Response response = openAuthenticated("POST", path, body, token, MAX_RESPONSE_BYTES, RECOMMEND_TIMEOUT_MILLIS, false);
+                if (response.statusCode() == HttpURLConnection.HTTP_UNAUTHORIZED && mayRefresh) {
+                    executor.execute(() -> {
+                        JsonResult ended;
+                        try {
+                            if (refreshAccess(generation)) { recommendExecutor.execute(() -> recommendAttempt(path, body, generation, false, callback)); return; }
+                            ended = JsonResult.of(JsonOutcome.AUTH_ENDED);
+                        } catch (IOException transientFailure) { ended = JsonResult.of(JsonOutcome.RETRYABLE_ERROR); }
+                        JsonResult delivered = ended; main.post(() -> callback.completed(delivered));
+                    });
+                    return;
+                }
+                result = response.statusCode() == HttpURLConnection.HTTP_UNAUTHORIZED ? JsonResult.of(JsonOutcome.AUTH_ENDED) : jsonResult(response);
+            }
+        } catch (IOException | JSONException exception) { result = JsonResult.of(JsonOutcome.RETRYABLE_ERROR); }
+        JsonResult delivered = result; main.post(() -> callback.completed(delivered));
     }
 
     private Tokens tokenRequest(String path, JSONObject body) throws IOException, JSONException {
@@ -1096,11 +1147,15 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         return authenticatedRequest(method, path, body, bearer, MAX_RESPONSE_BYTES);
     }
     private Response authenticatedRequest(String method, String path, JSONObject body, String bearer, int responseCap) throws IOException {
+        return openAuthenticated(method, path, body, bearer, responseCap, TIMEOUT_MILLIS, true);
+    }
+    /** {@code tracked} requests are the API thread's own and can be cut by a cancel; other threads leave that slot alone. */
+    private Response openAuthenticated(String method, String path, JSONObject body, String bearer, int responseCap, int readTimeout, boolean tracked) throws IOException {
         HttpURLConnection connection = (HttpURLConnection) URI.create(baseUri + path).toURL().openConnection();
-        activeConnection = connection;
+        if (tracked) activeConnection = connection;
         try {
             connection.setConnectTimeout(TIMEOUT_MILLIS);
-            connection.setReadTimeout(TIMEOUT_MILLIS);
+            connection.setReadTimeout(readTimeout);
             connection.setInstanceFollowRedirects(false);
             connection.setRequestMethod(method);
             connection.setRequestProperty("Accept", "application/json");
@@ -1117,7 +1172,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
             InputStream stream = status >= 400 ? connection.getErrorStream() : connection.getInputStream();
             return new Response(status, stream == null ? "" : readLimited(stream, responseCap));
         } finally {
-            activeConnection = null;
+            if (tracked) activeConnection = null;
             connection.disconnect();
         }
     }

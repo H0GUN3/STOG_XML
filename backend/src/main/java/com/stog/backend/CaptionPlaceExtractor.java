@@ -1,21 +1,12 @@
 package com.stog.backend;
 
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
-import tools.jackson.databind.node.ArrayNode;
-import tools.jackson.databind.node.ObjectNode;
 
 /**
  * LINK-IMPORT-003: reads place names and addresses out of an Instagram caption with the school AI gateway (OpenAI-compatible,
@@ -30,39 +21,22 @@ final class CaptionPlaceExtractor {
         + "본문에 그대로 적힌 글자만 복사하고 고치거나 지어내지 마세요. 계정명(@...), 해시태그, 행사 이름은 장소 이름이 아닙니다. "
         + "주소가 없는 장소는 빼고, 장소가 없으면 {\"places\":[]}로 답하세요.";
 
-    private final String baseUrl;
-    private final String apiKey;
-    private final String model;
-    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).followRedirects(HttpClient.Redirect.NEVER).build();
+    private final AiGateway gateway;
     private final ObjectMapper json = JsonMapper.builder().build();
 
-    CaptionPlaceExtractor(@Value("${stog.ai.base-url:}") String baseUrl, @Value("${stog.ai.api-key:}") String apiKey,
-            @Value("${stog.ai.model:gpt-6.2-sol}") String model) {
-        this.baseUrl = baseUrl.strip(); this.apiKey = apiKey.strip(); this.model = model.strip();
-    }
+    CaptionPlaceExtractor(AiGateway gateway) { this.gateway = gateway; }
 
-    boolean enabled() { return baseUrl.startsWith("https://") && !apiKey.isEmpty() && !model.isEmpty(); }
+    boolean enabled() { return gateway.enabled(); }
 
     /** Null when disabled or the call fails; otherwise the verified candidates, possibly empty. */
     List<InstagramLink.Candidate> extract(String caption) {
         if (!enabled() || caption == null || caption.isBlank()) return null;
+        String text = caption.length() > MAX_CAPTION_CHARS ? caption.substring(0, MAX_CAPTION_CHARS) : caption;
+        String content = gateway.chat(INSTRUCTION, List.of(new AiGateway.Message("user", text)), 600, 0);
+        if (content == null) return null;
         try {
-            String text = caption.length() > MAX_CAPTION_CHARS ? caption.substring(0, MAX_CAPTION_CHARS) : caption;
-            ObjectNode body = json.createObjectNode().put("model", model).put("max_tokens", 600).put("temperature", 0);
-            ArrayNode messages = body.putArray("messages");
-            messages.addObject().put("role", "system").put("content", INSTRUCTION);
-            messages.addObject().put("role", "user").put("content", text);
-            HttpRequest request = HttpRequest.newBuilder(URI.create(baseUrl.replaceAll("/+$", "") + "/chat/completions/")).timeout(Duration.ofSeconds(40))
-                .header("Authorization", "Bearer " + apiKey).header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body), StandardCharsets.UTF_8)).build();
-            HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-            if (response.statusCode() != 200 || response.body().length() > 200_000) return null;
-            String content = json.readTree(response.body()).path("choices").path(0).path("message").path("content").asString("");
             return verified(content, text);
-        } catch (InterruptedException interrupted) {
-            Thread.currentThread().interrupt();
-            return null;
-        } catch (Exception failure) {
+        } catch (RuntimeException unreadable) {
             return null;
         }
     }

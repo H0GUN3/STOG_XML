@@ -103,6 +103,7 @@ public final class TripDetailFragment extends Fragment {
         schedule = new ViewModelProvider(requireParentFragment()).get(TripScheduleViewModel.class);
         mapContent = new TripMapContent(requireContext());
         binding.tripMapExpand.setOnClickListener(ignored -> open(new TripMapFragment()));
+        binding.tripRecommendOpen.setOnClickListener(ignored -> { String id = model.selectedTripId(); if (id != null) open(TripRecommendFragment.of(id)); });
         schedule.state().observe(getViewLifecycleOwner(), this::renderSchedule);
         if (model.selectedTripId() != null) schedule.load(model.selectedTripId());
         model.detail().observe(getViewLifecycleOwner(), this::render); model.collaboration().observe(getViewLifecycleOwner(), this::renderCollaboration); model.cover().observe(getViewLifecycleOwner(), this::renderCover); model.members().observe(getViewLifecycleOwner(), ignored -> renderMeta()); model.loadDetail();
@@ -481,7 +482,7 @@ public final class TripDetailFragment extends Fragment {
     private void renderTripMap() {
         if (binding == null) return;
         TripScheduleViewModel.State planned = schedule == null ? null : schedule.state().getValue();
-        List<StogMap.MapPlace> places = mapContent.places(model, planned);
+        List<StogMap.MapPlace> places = mapContent.places(model, planned, true);
         if (places.isEmpty()) { binding.tripMapFrame.setVisibility(View.GONE); return; }
         if (basketMap == null) basketMap = StogMap.attach(binding.tripBasketMap);
         if (basketMap == null) { binding.tripMapFrame.setVisibility(View.GONE); return; }

@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/recommend_place_row"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginStart="@dimen/recommend_avatar_inset"
+    android:layout_marginVertical="@dimen/aplace_text_gap"
+    android:background="@drawable/stog_raised_surface"
+    android:foreground="?attr/selectableItemBackground"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:padding="@dimen/space_medium">
+    <FrameLayout
+        android:layout_width="@dimen/import_thumbnail_size"
+        android:layout_height="@dimen/import_thumbnail_size"
+        android:layout_marginEnd="@dimen/space_medium"
+        android:background="@drawable/place_inset_surface"
+        android:clipToOutline="true"
+        android:importantForAccessibility="noHideDescendants">
+        <ImageView
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:src="@drawable/place_row_mark" />
+        <ImageView
+            android:id="@+id/recommend_place_image"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="centerCrop"
+            android:visibility="gone" />
+    </FrameLayout>
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical">
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/recommend_place_name"
+            style="@style/TextAppearance.Material3.TitleSmall"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="?attr/colorOnSurface" />
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/recommend_place_meta"
+            style="@style/TextAppearance.Material3.BodySmall"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="?attr/colorOnSurfaceVariant" />
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/recommend_place_reason"
+            style="@style/TextAppearance.Material3.BodySmall"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/aplace_text_gap"
+            android:ellipsize="end"
+            android:maxLines="2"
+            android:textColor="?attr/colorOnSurface" />
+    </LinearLayout>
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/recommend_place_save"
+        style="@style/Widget.Material3.Button"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/space_small"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
+        android:minWidth="0dp"
+        android:minHeight="@dimen/recommend_save_height"
+        android:paddingHorizontal="@dimen/space_large"
+        android:text="@string/recommend_save"
+        android:textColor="@color/recommend_save_text"
+        app:backgroundTint="@color/recommend_save_background" />
+</LinearLayout>

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/recommend_message_row"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:paddingVertical="@dimen/aplace_text_gap">
+    <FrameLayout
+        android:id="@+id/recommend_avatar"
+        android:layout_width="@dimen/recommend_avatar_size"
+        android:layout_height="@dimen/recommend_avatar_size"
+        android:layout_marginEnd="@dimen/space_small"
+        android:background="@drawable/recommend_avatar_background"
+        android:clipToOutline="true"
+        android:importantForAccessibility="noHideDescendants">
+        <ImageView
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="centerCrop"
+            android:scaleX="1.5"
+            android:scaleY="1.5"
+            android:src="@drawable/stog_logo" />
+    </FrameLayout>
+    <com.google.android.material.textview.MaterialTextView
+        android:id="@+id/recommend_message"
+        style="@style/TextAppearance.Material3.BodyMedium"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:maxWidth="@dimen/recommend_bubble_max_width"
+        android:paddingHorizontal="@dimen/space_medium"
+        android:paddingVertical="@dimen/space_small"
+        android:textIsSelectable="true" />
+</LinearLayout>

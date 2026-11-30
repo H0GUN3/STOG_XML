@@ -19,7 +19,7 @@ final class PlaceCatalogService {
     private static final String SIMILARITY_THRESHOLD = "0.30";
     private static final int MAX_QUERY_TOKENS = 3;
     /** Display region down to 시군구: "서울특별시 강남구"; the stored region_label stays the filter key. */
-    private static final String REGION_DISPLAY = "CASE WHEN p.sigungu_name IS NULL OR p.sigungu_name=p.region_label "
+    static final String REGION_DISPLAY = "CASE WHEN p.sigungu_name IS NULL OR p.sigungu_name=p.region_label "
         + "THEN p.region_label ELSE p.region_label || ' ' || p.sigungu_name END";
     private static final String CATEGORY_RANK = "CASE p.stog_category WHEN 'ATTRACTION' THEN 0 WHEN 'FOOD' THEN 1 WHEN 'CAFE' THEN 1 "
         + "WHEN 'BAR' THEN 2 WHEN 'STAY' THEN 2 WHEN 'CULTURE' THEN 2 WHEN 'ACTIVITY' THEN 2 "
@@ -32,7 +32,7 @@ final class PlaceCatalogService {
      * The place's picture for {@code id}: the catalog image, else the Instagram thumbnail kept when a user added the place, else the
      * newest public post at the place. The two server paths are served with the same access checks as any other request.
      */
-    private static String imageUrl(String id, boolean thumbnail) {
+    static String imageUrl(String id, boolean thumbnail) {
         return "COALESCE((SELECT " + (thumbnail ? "COALESCE(i.thumbnail_url,i.original_url)" : "i.original_url") + " FROM place_image i WHERE i.place_id=" + id + "),"
             + "(SELECT '/api/places/'||f.place_id||'/photo' FROM place_photo f WHERE f.place_id=" + id + "),"
             + "(SELECT '/api/posts/'||o.id||'/photos/0" + (thumbnail ? "?thumbnail=true" : "") + "' FROM post o WHERE o.place_id=" + id

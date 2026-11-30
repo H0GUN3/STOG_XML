@@ -10,6 +10,16 @@
         android:layout_height="match_parent"
         android:contentDescription="@string/trip_basket_map_description" />
 
+    <com.google.android.material.chip.Chip
+        android:id="@+id/trip_map_basket_toggle"
+        style="@style/Widget.Material3.Chip.Filter.Elevated"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|start"
+        android:layout_margin="@dimen/space_small"
+        android:checked="true"
+        android:text="@string/trip_map_basket_toggle" />
+
     <LinearLayout
         android:id="@+id/trip_map_sheet"
         android:layout_width="match_parent"

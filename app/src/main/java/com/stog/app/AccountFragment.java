@@ -36,12 +36,6 @@ public final class AccountFragment extends Fragment {
     private long gridPostCount = -1;
     private boolean privateTab;
 
-    /** The shown profile's nickname for the top bar, or null until it has loaded. */
-    @androidx.annotation.Nullable String nickname() {
-        if (social == null) return null;
-        SocialViewModel.ProfileState state = social.profile(profileKey()).getValue();
-        return state == null || state.profile() == null || state.profile().displayName().isEmpty() ? null : state.profile().displayName();
-    }
 
     static AccountFragment forUser(String userId) {
         AccountFragment fragment = new AccountFragment();
@@ -89,7 +83,6 @@ public final class AccountFragment extends Fragment {
         });
         social.profile(profileKey()).observe(getViewLifecycleOwner(), profileState -> {
             adapter.setProfile(profileState.profile());
-            if (getParentFragment() instanceof MainFragment main) main.refreshToolbar();
             Social.Profile shown = profileState.profile();
             if (shown == null) return;
             if (gridFeed == null) {
@@ -213,10 +206,14 @@ public final class AccountFragment extends Fragment {
             View view = holder.itemView;
             if (position == 0) {
                 Social.Profile shown = profile;
-                ((TextView) view.findViewById(R.id.profile_name)).setText(shown == null ? "" : shown.realName().isEmpty() ? shown.displayName() : shown.realName());
+                ((TextView) view.findViewById(R.id.profile_name)).setText(shown == null ? "" : shown.displayName());
+                TextView realName = view.findViewById(R.id.profile_real_name);
+                realName.setText(shown == null ? "" : shown.realName());
+                realName.setVisibility(shown == null || shown.realName().isEmpty() ? View.GONE : View.VISIBLE);
                 TextView bio = view.findViewById(R.id.profile_bio);
                 bio.setText(shown == null ? "" : shown.bio());
                 bio.setVisibility(shown == null || shown.bio().isEmpty() ? View.GONE : View.VISIBLE);
+                view.findViewById(R.id.profile_intro).setVisibility(realName.getVisibility() == View.VISIBLE || bio.getVisibility() == View.VISIBLE ? View.VISIBLE : View.GONE);
                 ((TextView) view.findViewById(R.id.profile_post_count)).setText(String.valueOf(shown == null ? 0 : shown.postCount()));
                 ((TextView) view.findViewById(R.id.profile_follower_count)).setText(String.valueOf(shown == null ? 0 : shown.followerCount()));
                 ((TextView) view.findViewById(R.id.profile_following_count)).setText(String.valueOf(shown == null ? 0 : shown.followingCount()));
