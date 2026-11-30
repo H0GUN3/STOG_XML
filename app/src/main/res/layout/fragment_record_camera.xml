@@ -10,18 +10,6 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
-    <ImageButton
-        android:id="@+id/camera_back"
-        android:layout_width="@dimen/control_min_height"
-        android:layout_height="@dimen/control_min_height"
-        android:layout_gravity="top|start"
-        android:layout_margin="@dimen/space_small"
-        android:background="@drawable/record_camera_back_surface"
-        android:contentDescription="@string/navigate_back"
-        android:scaleType="center"
-        android:src="@drawable/ashell_back"
-        app:tint="@color/stog_on_banner" />
-
     <LinearLayout
         android:id="@+id/camera_permission_group"
         android:layout_width="match_parent"
@@ -51,14 +39,14 @@
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
         android:gravity="center_horizontal"
-        android:orientation="vertical"
-        android:paddingHorizontal="@dimen/screen_padding_horizontal"
-        android:paddingBottom="@dimen/camera_shutter_bottom_gap">
+        android:orientation="vertical">
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/camera_status"
             style="@style/TextAppearance.Material3.BodyMedium"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginHorizontal="@dimen/screen_padding_horizontal"
+            android:layout_marginBottom="@dimen/space_extra_small"
             android:accessibilityLiveRegion="polite"
             android:background="@drawable/record_camera_status_surface"
             android:paddingHorizontal="@dimen/space_small"
@@ -67,15 +55,52 @@
             android:visibility="gone"
             android:textColor="@color/stog_on_banner" />
 
-        <ImageButton
-            android:id="@+id/camera_shutter"
-            android:layout_width="@dimen/camera_shutter_size"
-            android:layout_height="@dimen/camera_shutter_size"
-            android:layout_marginTop="@dimen/space_extra_small"
-            android:background="@drawable/ashell_camera_focus"
-            android:contentDescription="@string/record_shutter"
-            android:padding="0dp"
-            android:scaleType="fitCenter"
-            android:src="@drawable/ashell_camera_tab" />
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/camera_tab_art_height">
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom"
+                android:background="@color/stog_banner_scrim"
+                android:paddingTop="@dimen/divider_thickness">
+
+                <Space
+                    android:layout_width="match_parent"
+                    android:layout_height="@dimen/nav_min_height" />
+            </FrameLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/camera_tab_face_height"
+                android:layout_marginTop="@dimen/camera_tab_rest_y"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:weightSum="5">
+                <ImageButton
+                    android:id="@+id/camera_back"
+                    android:layout_width="0dp"
+                    android:layout_height="@dimen/control_min_height"
+                    android:layout_weight="1"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/navigate_back"
+                    android:padding="@dimen/camera_back_icon_padding"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ashell_back"
+                    app:tint="@color/stog_on_banner" />
+            </LinearLayout>
+
+            <ImageButton
+                android:id="@+id/camera_shutter"
+                android:layout_width="@dimen/camera_tab_art_width"
+                android:layout_height="@dimen/camera_tab_art_height"
+                android:layout_gravity="bottom|center_horizontal"
+                android:background="@drawable/ashell_camera_focus"
+                android:contentDescription="@string/record_shutter"
+                android:padding="0dp"
+                android:scaleType="center"
+                android:src="@drawable/ashell_camera_tab" />
+        </FrameLayout>
     </LinearLayout>
 </FrameLayout>
