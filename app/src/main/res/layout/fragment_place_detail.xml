@@ -49,6 +49,18 @@
                 android:importantForAccessibility="no"
                 android:scaleType="centerCrop"
                 android:visibility="gone" />
+            <com.google.android.material.textview.MaterialTextView
+                android:id="@+id/place_image_source"
+                style="@style/aplace_meta"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom|end"
+                android:layout_margin="@dimen/space_small"
+                android:background="@color/stog_banner_scrim"
+                android:paddingHorizontal="@dimen/space_small"
+                android:paddingVertical="2dp"
+                android:textColor="@android:color/white"
+                android:visibility="gone" />
         </FrameLayout>
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/place_detail_name"
@@ -66,22 +78,23 @@
             android:orientation="vertical"
             android:visibility="gone">
             <View style="@style/aplace_rule" />
-            <com.google.android.material.textview.MaterialTextView
-                android:id="@+id/place_detail_meta"
-                style="@style/aplace_meta"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/space_medium"
-                android:drawablePadding="@dimen/space_medium"
-                app:drawableStartCompat="@drawable/place_map_fold" />
+                android:layout_marginTop="@dimen/space_small"
+                android:orientation="vertical">
+                <include android:id="@+id/place_field_category" layout="@layout/item_place_field" />
+                <include android:id="@+id/place_field_region" layout="@layout/item_place_field" />
+                <include android:id="@+id/place_field_road" layout="@layout/item_place_field" />
+                <include android:id="@+id/place_field_address" layout="@layout/item_place_field" />
+            </LinearLayout>
             <com.google.android.material.textview.MaterialTextView
                 android:id="@+id/place_detail_description"
                 style="@style/TextAppearance.Material3.BodyMedium"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_medium"
-                android:drawablePadding="@dimen/space_medium"
-                app:drawableStartCompat="@drawable/place_note" />
+                android:textColor="@color/stog_on_surface" />
             <com.google.android.material.textview.MaterialTextView
                 android:id="@+id/place_coordinate_status"
                 style="@style/aplace_meta"

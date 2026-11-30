@@ -11,6 +11,7 @@ import java.util.UUID;
 
 import jakarta.servlet.http.HttpServletRequest;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -23,28 +24,48 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/places")
 final class PlaceCatalogController {
     private final PlaceCatalogService service;
-    PlaceCatalogController(PlaceCatalogService service) { this.service=service; }
+    private final PlaceWebImageService webImages;
+    PlaceCatalogController(PlaceCatalogService service,PlaceWebImageService webImages) { this.service=service; this.webImages=webImages; }
 
     @GetMapping
     ResponseEntity<SearchResponse> search(Authentication authentication,HttpServletRequest request) {
         UUID principal=principal(authentication);
-        Map<String,String[]> parameters=requireQueries(request,Set.of("query","region","category","limit","cursor"));
+        Map<String,String[]> parameters=requireQueries(request,Set.of("query","region","category","near","limit","cursor"));
         String query=searchKey(required(parameters,"query"),2,100);
         String region=optionalNormalized(parameters,"region");
         String category=optionalNormalized(parameters,"category");
         String cursor=optional(parameters,"cursor");
         if (cursor!=null && cursor.isEmpty()) throw invalidCursor();
         int limit=parseLimit(optional(parameters,"limit"),cursor!=null);
-        PlaceCatalogService.Page page=service.search(principal,query,region,category,limit,cursor);
-        return privateJson(new SearchResponse(page.items().stream().map(PlaceCatalogController::summary).toList(),page.nextCursor()));
+        PlaceCatalogService.Page page=service.search(principal,query,region,category,near(optional(parameters,"near")),limit,cursor);
+        return privateJson(new SearchResponse(page.items().stream().map(this::summary).toList(),page.nextCursor()));
     }
 
     @GetMapping("/{placeId}")
     ResponseEntity<DetailResponse> detail(@PathVariable String placeId,Authentication authentication,HttpServletRequest request) {
         principal(authentication); requireQueries(request,Set.of());
         PlaceCatalogService.Place place=service.detail(TripProductController.canonicalUuid(placeId));
+        String imageUrl=place.imageUrl();
+        PlaceWebImageService.Hit web=imageUrl==null?webImages.find(place.placeId(),place.name(),place.regionLabel()):null;
+        if(web!=null) imageUrl="/api/places/"+place.placeId()+"/web-photo";
         return privateJson(new DetailResponse(place.placeId(),place.name(),place.category(),place.regionLabel(),place.address(),
-            place.roadAddress(),place.description(),place.latitude(),place.longitude(),place.imageUrl()));
+            place.roadAddress(),place.description(),place.latitude(),place.longitude(),imageUrl,
+            web==null?null:web.source(),web==null?null:web.link()));
+    }
+
+    /** A web search picture relayed for a place without its own; kept in memory only (see PlaceWebImageService). */
+    @GetMapping("/{placeId}/web-photo")
+    ResponseEntity<byte[]> webPhoto(@PathVariable String placeId,Authentication authentication,HttpServletRequest request) {
+        principal(authentication); requireQueries(request,Set.of());
+        PlaceCatalogService.Place place=service.detail(TripProductController.canonicalUuid(placeId));
+        return ProfileController.jpeg(webImages.photo(place.placeId(),place.name(),place.regionLabel()));
+    }
+
+    @GetMapping("/{placeId}/web-thumb")
+    ResponseEntity<byte[]> webThumb(@PathVariable String placeId,Authentication authentication,HttpServletRequest request) {
+        principal(authentication); requireQueries(request,Set.of());
+        PlaceCatalogService.Place place=service.detail(TripProductController.canonicalUuid(placeId));
+        return ProfileController.jpeg(webImages.thumbnail(place.placeId(),place.name(),place.regionLabel()));
     }
 
     /** LINK-IMPORT-003: the Instagram thumbnail kept for a user-added place. */
@@ -84,6 +105,15 @@ final class PlaceCatalogController {
     }
     private static String required(Map<String,String[]> map,String key){String value=optional(map,key);if(value==null)throw invalid();return value;}
     private static String optional(Map<String,String[]> map,String key){String[] values=map.get(key);return values==null?null:values[0];}
+    /** "lat,lng" from the app, rounded to two decimals (about 1 km) before it reaches ranking or a cursor. */
+    private static PlaceCatalogService.Near near(String value){
+        if(value==null) return null;
+        if(!value.matches("-?[0-9]{1,3}(\\.[0-9]{1,6})?,-?[0-9]{1,3}(\\.[0-9]{1,6})?")) throw invalid();
+        String[] parts=value.split(",");
+        double latitude=Math.round(Double.parseDouble(parts[0])*100)/100.0,longitude=Math.round(Double.parseDouble(parts[1])*100)/100.0;
+        if(latitude<-90||latitude>90||longitude<-180||longitude>180) throw invalid();
+        return new PlaceCatalogService.Near(latitude,longitude);
+    }
     private static int parseLimit(String value,boolean cursor){
         if(value==null)return cursor?-1:20;if(!value.matches("[0-9]+")||value.length()>2)throw invalid();
         try{int parsed=Integer.parseInt(value);if(parsed<1||parsed>50)throw invalid();return parsed;}catch(NumberFormatException e){throw invalid();}
@@ -92,7 +122,7 @@ final class PlaceCatalogController {
         if(auth==null||!(auth.getPrincipal() instanceof AuthenticatedUser user))throw new PlaceCatalogException(401,"AUTHENTICATION_REQUIRED","Authentication is required");
         return user.userId();
     }
-    private static SummaryResponse summary(PlaceCatalogService.Place p){return new SummaryResponse(p.placeId(),p.name(),p.category(),p.regionLabel(),p.address(),p.latitude(),p.longitude(),p.imageUrl());}
+    private SummaryResponse summary(PlaceCatalogService.Place p){return new SummaryResponse(p.placeId(),p.name(),p.category(),p.regionLabel(),p.address(),p.latitude(),p.longitude(),webImages.listImageUrl(p.placeId(),p.imageUrl()),p.distanceMeters());}
     private static <T> ResponseEntity<T> privateJson(T body){return ResponseEntity.ok().header("Cache-Control","private, no-store").header("X-Content-Type-Options","nosniff").body(body);}
     private static PlaceCatalogException invalid(){return new PlaceCatalogException(400,"INVALID_REQUEST","The request is invalid");}
     private static PlaceCatalogException invalidCursor(){return new PlaceCatalogException(400,"INVALID_CURSOR","The cursor is invalid");}
@@ -100,8 +130,10 @@ final class PlaceCatalogController {
     record SearchResponse(List<SummaryResponse> items,@JsonProperty("next_cursor") String nextCursor){}
     record SummaryResponse(@JsonProperty("place_id") UUID placeId,String name,String category,
         @JsonProperty("region_label") String regionLabel,String address,BigDecimal latitude,BigDecimal longitude,
-        @JsonProperty("image_url") String imageUrl){}
+        @JsonProperty("image_url") String imageUrl,@JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("distance_m") Integer distanceMeters){}
     record DetailResponse(@JsonProperty("place_id") UUID placeId,String name,String category,
         @JsonProperty("region_label") String regionLabel,String address,@JsonProperty("road_address") String roadAddress,
-        String description,BigDecimal latitude,BigDecimal longitude,@JsonProperty("image_url") String imageUrl){}
+        String description,BigDecimal latitude,BigDecimal longitude,@JsonProperty("image_url") String imageUrl,
+        @JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("image_source") String imageSource,
+        @JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("image_link") String imageLink){}
 }

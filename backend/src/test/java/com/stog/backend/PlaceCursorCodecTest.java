@@ -32,10 +32,10 @@ class PlaceCursorCodecTest {
         PlaceCursorCodec codec=codec(NOW);
         String query="😀".repeat(100),region="😀".repeat(100),category="😀".repeat(100),last="😀".repeat(200);
         float score=Float.intBitsToFloat(0x3f2aaaab);
-        String token=codec.encode(USER,50,query,region,category,new PlaceCursorCodec.Rank(4,score,3,last,PLACE));
+        String token=codec.encode(USER,50,query,region,category,null,new PlaceCursorCodec.Rank(4,0,score,3,last,PLACE));
         assertTrue(token.length()>1024,"old cap must be proven insufficient");
         assertTrue(token.length()<=PlaceCursorCodec.MAX_TOKEN_LENGTH);
-        var decoded=codec.decode(token,USER,50,query,region,category);
+        var decoded=codec.decode(token,USER,50,query,region,category,null);
         assertEquals(50,decoded.limit());assertEquals(4,decoded.last().matchClass());assertEquals(3,decoded.last().categoryRank());
         assertEquals(Float.floatToRawIntBits(score),Float.floatToRawIntBits(decoded.last().score()));
         assertEquals(last,decoded.last().normalizedName());assertEquals(PLACE,decoded.last().placeId());
@@ -43,18 +43,19 @@ class PlaceCursorCodecTest {
 
     @Test void principalFilterLimitTamperExpiryAndOversizeAreRejected(){
         PlaceCursorCodec codec=codec(NOW);
-        String token=codec.encode(USER,20,"제주",null,"카페",new PlaceCursorCodec.Rank(1,0.5f,0,"제주 카페",PLACE));
-        assertEquals(PLACE,codec.decode(token,USER,-1,"제주",null,"카페").last().placeId());
-        invalid(()->codec.decode(token,OTHER,20,"제주",null,"카페"));
-        invalid(()->codec.decode(token,USER,10,"제주",null,"카페"));
-        invalid(()->codec.decode(token,USER,20,"서울",null,"카페"));
-        invalid(()->codec.decode(token,USER,20,"제주","제주","카페"));
-        invalid(()->codec.decode(token,USER,20,"제주",null,null));
+        String token=codec.encode(USER,20,"제주",null,"카페",null,new PlaceCursorCodec.Rank(1,0,0.5f,0,"제주 카페",PLACE));
+        assertEquals(PLACE,codec.decode(token,USER,-1,"제주",null,"카페",null).last().placeId());
+        invalid(()->codec.decode(token,OTHER,20,"제주",null,"카페",null));
+        invalid(()->codec.decode(token,USER,10,"제주",null,"카페",null));
+        invalid(()->codec.decode(token,USER,20,"서울",null,"카페",null));
+        invalid(()->codec.decode(token,USER,20,"제주","제주","카페",null));
+        invalid(()->codec.decode(token,USER,20,"제주",null,null,null));
+        invalid(()->codec.decode(token,USER,20,"제주",null,"카페","35.16,129.16"));
         int middle=token.length()/2;String changed=token.substring(0,middle)+(token.charAt(middle)=='A'?"B":"A")+token.substring(middle+1);
-        invalid(()->codec.decode(changed,USER,20,"제주",null,"카페"));
-        invalid(()->codec.decode("a".repeat(PlaceCursorCodec.MAX_TOKEN_LENGTH+1),USER,20,"제주",null,"카페"));
-        invalid(()->codec(NOW.plus(Duration.ofMinutes(15))).decode(token,USER,20,"제주",null,"카페"));
-        invalid(()->codec(NOW.minusSeconds(1)).decode(token,USER,20,"제주",null,"카페"));
+        invalid(()->codec.decode(changed,USER,20,"제주",null,"카페",null));
+        invalid(()->codec.decode("a".repeat(PlaceCursorCodec.MAX_TOKEN_LENGTH+1),USER,20,"제주",null,"카페",null));
+        invalid(()->codec(NOW.plus(Duration.ofMinutes(15))).decode(token,USER,20,"제주",null,"카페",null));
+        invalid(()->codec(NOW.minusSeconds(1)).decode(token,USER,20,"제주",null,"카페",null));
     }
 
     @Test void r3aVersionOnePrefixCursorIsRejected()throws Exception{
@@ -64,28 +65,31 @@ class PlaceCursorCodecTest {
             uuid(out,USER);out.writeInt(20);string(out,"제주");out.writeInt(-1);out.writeInt(-1);string(out,"제주 카페");uuid(out,PLACE);
         }
         String v1=seal(payload.toByteArray(),"STOG_PLACE_CURSOR_V1".getBytes(StandardCharsets.US_ASCII));
-        invalid(()->codec(NOW).decode(v1,USER,20,"제주",null,null));
+        invalid(()->codec(NOW).decode(v1,USER,20,"제주",null,null,null));
     }
 
     @Test void invalidRankKindVersionAndTrailingFieldsAreRejected(){
         PlaceCursorCodec codec=codec(NOW);
-        assertEquals(4,codec.decode(v3(3,"PLACE_SEARCH_R3C",3,4,0.5f,0,false,"제주"),USER,20,"제주",null,null).last().matchClass());
-        assertEquals(5,codec.decode(v3(3,"PLACE_SEARCH_R3C",3,5,0.5f,0,false,"제주"),USER,20,"제주",null,null).last().matchClass());
-        assertEquals(6,codec.decode(v3(3,"PLACE_SEARCH_R3C",3,6,0.5f,2,false,"제주 카페"),USER,20,"제주 카페",null,null).last().matchClass());
-        assertEquals(9,codec.decode(v3(3,"PLACE_SEARCH_R3C",3,9,0.5f,3,false,"제주 카페"),USER,20,"제주 카페",null,null).last().matchClass());
-        invalid(()->codec.decode(v3(2,"PLACE_SEARCH_R3C",3,1,0.5f,0,false,"제주"),USER,20,"제주",null,null));
-        invalid(()->codec.decode(v3(3,"PLACE_SEARCH_R3A",3,1,0.5f,0,false,"제주"),USER,20,"제주",null,null));
-        invalid(()->codec.decode(v3(3,"PLACE_SEARCH_R3C",2,1,0.5f,0,false,"제주"),USER,20,"제주",null,null));
-        invalid(()->codec.decode(v3(3,"PLACE_SEARCH_R3C",3,-1,0.5f,0,false,"제주"),USER,20,"제주",null,null));
-        invalid(()->codec.decode(v3(3,"PLACE_SEARCH_R3C",3,10,0.5f,0,false,"제주 카페"),USER,20,"제주 카페",null,null));
-        invalid(()->codec.decode(v3(3,"PLACE_SEARCH_R3C",3,6,0.5f,0,false,"제주"),USER,20,"제주",null,null));
-        invalid(()->codec.decode(v3(3,"PLACE_SEARCH_R3C",3,6,0.5f,0,false,"제주카페"),USER,20,"제주카페",null,null));
-        invalid(()->codec.decode(v3(3,"PLACE_SEARCH_R3C",3,1,0.5f,-1,false,"제주"),USER,20,"제주",null,null));
-        invalid(()->codec.decode(v3(3,"PLACE_SEARCH_R3C",3,1,0.5f,5,false,"제주"),USER,20,"제주",null,null));
-        invalid(()->codec.decode(v3(3,"PLACE_SEARCH_R3C",3,1,Float.NaN,0,false,"제주"),USER,20,"제주",null,null));
-        invalid(()->codec.decode(v3(3,"PLACE_SEARCH_R3C",3,1,Float.POSITIVE_INFINITY,0,false,"제주"),USER,20,"제주",null,null));
-        invalid(()->codec.decode(v3(3,"PLACE_SEARCH_R3C",3,1,1.5f,0,false,"제주"),USER,20,"제주",null,null));
-        invalid(()->codec.decode(v3(3,"PLACE_SEARCH_R3C",3,1,0.5f,0,true,"제주"),USER,20,"제주",null,null));
+        assertEquals(4,codec.decode(v3(3,"PLACE_SEARCH_R3C",4,4,0.5f,0,false,"제주"),USER,20,"제주",null,null,null).last().matchClass());
+        assertEquals(5,codec.decode(v3(3,"PLACE_SEARCH_R3C",4,5,0.5f,0,false,"제주"),USER,20,"제주",null,null,null).last().matchClass());
+        assertEquals(6,codec.decode(v3(3,"PLACE_SEARCH_R3C",4,6,0.5f,2,false,"제주 카페"),USER,20,"제주 카페",null,null,null).last().matchClass());
+        assertEquals(9,codec.decode(v3(3,"PLACE_SEARCH_R3C",4,9,0.5f,3,false,"제주 카페"),USER,20,"제주 카페",null,null,null).last().matchClass());
+        invalid(()->codec.decode(v3(2,"PLACE_SEARCH_R3C",4,1,0.5f,0,false,"제주"),USER,20,"제주",null,null,null));
+        invalid(()->codec.decode(v3(3,"PLACE_SEARCH_R3A",4,1,0.5f,0,false,"제주"),USER,20,"제주",null,null,null));
+        invalid(()->codec.decode(v3(3,"PLACE_SEARCH_R3C",2,1,0.5f,0,false,"제주"),USER,20,"제주",null,null,null));
+        invalid(()->codec.decode(v3(3,"PLACE_SEARCH_R3C",4,-1,0.5f,0,false,"제주"),USER,20,"제주",null,null,null));
+        invalid(()->codec.decode(v3(3,"PLACE_SEARCH_R3C",4,10,0.5f,0,false,"제주 카페"),USER,20,"제주 카페",null,null,null));
+        invalid(()->codec.decode(v3(3,"PLACE_SEARCH_R3C",4,6,0.5f,0,false,"제주"),USER,20,"제주",null,null,null));
+        invalid(()->codec.decode(v3(3,"PLACE_SEARCH_R3C",4,6,0.5f,0,false,"제주카페"),USER,20,"제주카페",null,null,null));
+        invalid(()->codec.decode(v3(3,"PLACE_SEARCH_R3C",4,1,0.5f,-1,false,"제주"),USER,20,"제주",null,null,null));
+        invalid(()->codec.decode(v3(3,"PLACE_SEARCH_R3C",4,1,0.5f,5,false,"제주"),USER,20,"제주",null,null,null));
+        invalid(()->codec.decode(v3(3,"PLACE_SEARCH_R3C",4,1,Float.NaN,0,false,"제주"),USER,20,"제주",null,null,null));
+        invalid(()->codec.decode(v3(3,"PLACE_SEARCH_R3C",4,1,Float.POSITIVE_INFINITY,0,false,"제주"),USER,20,"제주",null,null,null));
+        invalid(()->codec.decode(v3(3,"PLACE_SEARCH_R3C",4,1,1.5f,0,false,"제주"),USER,20,"제주",null,null,null));
+        invalid(()->codec.decode(v3(3,"PLACE_SEARCH_R3C",4,1,0.5f,0,true,"제주"),USER,20,"제주",null,null,null));
+        assertEquals(2,codec.decode(v3(3,"PLACE_SEARCH_R3C",4,1,2,0.5f,0,false,"제주","35.16,129.16"),USER,20,"제주",null,null,"35.16,129.16").last().distanceBucket());
+        invalid(()->codec.decode(v3(3,"PLACE_SEARCH_R3C",4,1,6,0.5f,0,false,"제주","35.16,129.16"),USER,20,"제주",null,null,"35.16,129.16"));
+        invalid(()->codec.decode(v3(3,"PLACE_SEARCH_R3C",4,1,1,0.5f,0,false,"제주",null),USER,20,"제주",null,null,null));
     }
 
     @Test void r3cVersionTwoCursorWithoutCategoryRankIsRejected()throws Exception{
@@ -96,20 +100,24 @@ class PlaceCursorCodecTest {
             out.writeInt(1);out.writeInt(1);out.writeInt(Float.floatToRawIntBits(0.5f));string(out,"제주 카페");uuid(out,PLACE);
         }
         byte[] v2=payload.toByteArray();
-        invalid(()->codec(NOW).decode(sealUnchecked(v2,"STOG_PLACE_CURSOR_V2|PLACE_SEARCH_R3C".getBytes(StandardCharsets.US_ASCII)),USER,20,"제주",null,null));
-        invalid(()->codec(NOW).decode(sealUnchecked(v2,PlaceCursorCodec.AAD),USER,20,"제주",null,null));
+        invalid(()->codec(NOW).decode(sealUnchecked(v2,"STOG_PLACE_CURSOR_V2|PLACE_SEARCH_R3C".getBytes(StandardCharsets.US_ASCII)),USER,20,"제주",null,null,null));
+        invalid(()->codec(NOW).decode(sealUnchecked(v2,PlaceCursorCodec.AAD),USER,20,"제주",null,null,null));
     }
 
     private String sealUnchecked(byte[] payload,byte[] aad){try{return seal(payload,aad);}catch(Exception e){throw new IllegalStateException(e);}}
     private String v3(int version,String kind,int ranking,int matchClass,float score,int categoryRank,boolean trailing,String query){
-        try{return rawV3(version,kind,ranking,matchClass,score,categoryRank,trailing,query);}catch(Exception e){throw new IllegalStateException(e);}
+        return v3(version,kind,ranking,matchClass,0,score,categoryRank,trailing,query,null);
     }
-    private String rawV3(int version,String kind,int ranking,int matchClass,float score,int categoryRank,boolean trailing,String query)throws Exception{
+    private String v3(int version,String kind,int ranking,int matchClass,int distanceBucket,float score,int categoryRank,boolean trailing,String query,String near){
+        try{return rawV3(version,kind,ranking,matchClass,distanceBucket,score,categoryRank,trailing,query,near);}catch(Exception e){throw new IllegalStateException(e);}
+    }
+    private String rawV3(int version,String kind,int ranking,int matchClass,int distanceBucket,float score,int categoryRank,boolean trailing,String query,String near)throws Exception{
         ByteArrayOutputStream payload=new ByteArrayOutputStream();
         try(DataOutputStream out=new DataOutputStream(payload)){
             out.writeByte(version);string(out,kind);out.writeLong(NOW.toEpochMilli());out.writeLong(NOW.plus(Duration.ofMinutes(15)).toEpochMilli());
             uuid(out,USER);out.writeInt(20);string(out,query);out.writeInt(-1);out.writeInt(-1);
-            out.writeInt(ranking);out.writeInt(matchClass);out.writeInt(Float.floatToRawIntBits(score));out.writeInt(categoryRank);
+            if(near==null)out.writeInt(-1);else string(out,near);
+            out.writeInt(ranking);out.writeInt(matchClass);out.writeInt(distanceBucket);out.writeInt(Float.floatToRawIntBits(score));out.writeInt(categoryRank);
             string(out,"제주 카페");uuid(out,PLACE);
             if(trailing)out.writeByte(0);
         }

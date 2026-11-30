@@ -41,7 +41,7 @@ public final class PlaceApiClientTest {
 
     @Test public void searchDetailAndSaveUseExactAuthenticatedWireAndNullableFields() throws Exception {
         try (Fixture fixture = new Fixture(); AuthApiClient client = signedIn(fixture)) {
-            AuthApiClient.PlacePageResult page = awaitPlacePage(callback -> client.searchPlaces("성산 일출", "제주", "관광지", null, callback));
+            AuthApiClient.PlacePageResult page = awaitPlacePage(callback -> client.searchPlaces("성산 일출", "제주", "관광지", null, null, callback));
             assertEquals(AuthApiClient.PlaceOutcome.SUCCESS, page.outcome());
             assertEquals(1, page.page().items().size());
             assertEquals("cursor_1", page.page().nextCursor());

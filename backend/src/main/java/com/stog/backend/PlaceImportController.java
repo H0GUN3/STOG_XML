@@ -20,8 +20,9 @@ import org.springframework.web.bind.annotation.RestController;
 final class PlaceImportController {
     private final PlaceImportService service;
     private final PlaceCatalogService places;
+    private final PlaceWebImageService webImages;
 
-    PlaceImportController(PlaceImportService service, PlaceCatalogService places) { this.service = service; this.places = places; }
+    PlaceImportController(PlaceImportService service, PlaceCatalogService places, PlaceWebImageService webImages) { this.service = service; this.places = places; this.webImages = webImages; }
 
     @PostMapping
     ResponseEntity<JobResponse> create(@Valid @RequestBody CreateRequest request, Authentication authentication) {
@@ -55,7 +56,7 @@ final class PlaceImportController {
     private PlaceResponse place(UUID placeId) {
         try {
             PlaceCatalogService.Place place = places.detail(placeId);
-            return new PlaceResponse(place.placeId(), place.name(), place.category(), place.regionLabel(), place.address(), place.imageUrl());
+            return new PlaceResponse(place.placeId(), place.name(), place.category(), place.regionLabel(), place.address(), webImages.listImageUrl(place.placeId(), place.imageUrl()));
         } catch (PlaceCatalogException missing) {
             return null;
         }

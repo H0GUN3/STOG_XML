@@ -100,7 +100,7 @@ No migration, reset, new dependency, redesign or broader product scope.
 
 ### 현재 단일 작업 (2026-11-21 사용자 착수 지시): PLACE-DATA-001 장소 데이터 평가와 설계 후 적재
 
-**상태: TourAPI 적재 LOCAL VERIFIED (2026-11-29).** SEMAS 1,663,282건(2026-11-21)에 V10 + TourAPI 관광지·문화시설·레포츠 19,051건(이미지 17,818)을 더했다. 검색·상세 API가 `image_url`을 돌려주고 앱이 표시한다. 설명(overview)은 후속. [TASK](tasks/PLACE-DATA-001.md) **2026-11-30 PLACE-DATA-002: TourAPI 음식점·숙박·쇼핑·축제 추가(이미지 41,936), 지역 접두 이름·관광지 우선·사진 우선 순위, 사진 대체 LOCAL VERIFIED.**
+**상태: TourAPI 적재 LOCAL VERIFIED (2026-11-29).** SEMAS 1,663,282건(2026-11-21)에 V10 + TourAPI 관광지·문화시설·레포츠 19,051건(이미지 17,818)을 더했다. 검색·상세 API가 `image_url`을 돌려주고 앱이 표시한다. 설명(overview)은 후속. [TASK](tasks/PLACE-DATA-001.md) **2026-11-30 PLACE-DATA-002: TourAPI 음식점·숙박·쇼핑·축제 추가(이미지 41,936), 지역 접두 이름·관광지 우선·사진 우선 순위, 사진 대체 LOCAL VERIFIED.** **2026-11-30 PLACE-SEARCH-UX: 카카오 이미지 검색으로 사진 없는 장소 보강(메모리 24h, DB 저장 없음), 위치 기반 검색 순서·거리, 여행 밖 바구니 담기, 장소 상세 양식·검색 필터 제거 LOCAL VERIFIED.**
 
 **지도 첫 단계 (2026-11-29): IMPLEMENTED, 에뮬레이터 VERIFIED.** Mapbox Maps SDK 11.36.0으로 장소 상세 지도와 여행 바구니 지도(marker). 길찾기·한국어 라벨은 후속. [TASK](tasks/MAP-001.md)
 

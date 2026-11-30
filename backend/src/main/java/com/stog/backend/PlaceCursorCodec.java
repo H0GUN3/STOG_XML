@@ -26,7 +26,7 @@ final class PlaceCursorCodec {
     static final int MAX_TOKEN_LENGTH = 4096;
     static final byte VERSION = 3;
     static final String KIND = "PLACE_SEARCH_R3C";
-    static final int RANKING_VERSION = 3;
+    static final int RANKING_VERSION = 4;
     static final byte[] AAD = ("STOG_PLACE_CURSOR_V3|" + KIND).getBytes(StandardCharsets.US_ASCII);
     private static final int NONCE_BYTES = 12;
     private static final int TAG_BITS = 128;
@@ -41,7 +41,7 @@ final class PlaceCursorCodec {
         this.key = key; this.random = random; this.clock = clock;
     }
 
-    String encode(UUID principal, int limit, String query, String region, String category, Rank last) {
+    String encode(UUID principal, int limit, String query, String region, String category, String near, Rank last) {
         try {
             ByteArrayOutputStream payload = new ByteArrayOutputStream();
             try (DataOutputStream out = new DataOutputStream(payload)) {
@@ -55,8 +55,10 @@ final class PlaceCursorCodec {
                 writeString(out, query);
                 writeNullable(out, region);
                 writeNullable(out, category);
+                writeNullable(out, near);
                 out.writeInt(RANKING_VERSION);
                 out.writeInt(last.matchClass());
+                out.writeInt(last.distanceBucket());
                 out.writeInt(Float.floatToRawIntBits(last.score()));
                 out.writeInt(last.categoryRank());
                 writeString(out, last.normalizedName());
@@ -80,7 +82,7 @@ final class PlaceCursorCodec {
         }
     }
 
-    Cursor decode(String token, UUID principal, int requestedLimit, String query, String region, String category) {
+    Cursor decode(String token, UUID principal, int requestedLimit, String query, String region, String category, String near) {
         if (token == null || token.isEmpty() || token.length() > MAX_TOKEN_LENGTH || !isAscii(token)
                 || !token.matches("[A-Za-z0-9_-]+")) throw invalid();
         try {
@@ -104,13 +106,16 @@ final class PlaceCursorCodec {
                 String boundQuery = readString(in, 400);
                 String boundRegion = readNullable(in, 400);
                 String boundCategory = readNullable(in, 400);
+                String boundNear = readNullable(in, 64);
                 if (!boundQuery.equals(query) || !java.util.Objects.equals(boundRegion, region)
-                        || !java.util.Objects.equals(boundCategory, category)) throw invalid();
+                        || !java.util.Objects.equals(boundCategory, category) || !java.util.Objects.equals(boundNear, near)) throw invalid();
                 if (in.readInt() != RANKING_VERSION) throw invalid();
                 int matchClass = in.readInt();
                 int maxClass = query.codePointCount(0, query.length()) >= 3 ? 4 : 2;
                 int textClass = matchClass / 2; // match_class = text class * 2 + (no image ? 1 : 0)
                 if (matchClass < 0 || textClass > maxClass || textClass == 3 && query.indexOf(' ') < 0) throw invalid();
+                int distanceBucket = in.readInt();
+                if (distanceBucket < 0 || distanceBucket > 5 || near == null && distanceBucket != 0) throw invalid();
                 float score = Float.intBitsToFloat(in.readInt());
                 if (!Float.isFinite(score) || score < 0f || score > 1f) throw invalid();
                 int categoryRank = in.readInt();
@@ -118,7 +123,7 @@ final class PlaceCursorCodec {
                 String lastName = readString(in, 800);
                 UUID lastPlace = readUuid(in);
                 requireEnd(in);
-                return new Cursor(limit, new Rank(matchClass, score, categoryRank, lastName, lastPlace));
+                return new Cursor(limit, new Rank(matchClass, distanceBucket, score, categoryRank, lastName, lastPlace));
             }
         } catch (PlaceCatalogException exception) {
             throw exception;
@@ -168,7 +173,7 @@ final class PlaceCursorCodec {
     }
     private static PlaceCatalogException invalid() { return new PlaceCatalogException(400,"INVALID_CURSOR","The cursor is invalid"); }
 
-    /** Complete continuation tuple: (match_class, match_score real, category_rank, normalized_name, place_id). */
-    record Rank(int matchClass, float score, int categoryRank, String normalizedName, UUID placeId) {}
+    /** Complete continuation tuple: (match_class, distance_bucket, match_score real, category_rank, normalized_name, place_id). */
+    record Rank(int matchClass, int distanceBucket, float score, int categoryRank, String normalizedName, UUID placeId) {}
     record Cursor(int limit, Rank last) {}
 }

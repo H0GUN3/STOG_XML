@@ -2,6 +2,8 @@ package com.stog.app.trip;
 
 import java.util.List;
 import java.util.ArrayList;
+
+import androidx.core.content.ContextCompat;
 import com.mapbox.maps.MapView;
 import com.mapbox.geojson.Point;
 import android.content.Intent;
@@ -79,7 +81,7 @@ public final class TripDetailFragment extends Fragment {
         schedule = new ViewModelProvider(requireParentFragment()).get(TripScheduleViewModel.class);
         schedule.state().observe(getViewLifecycleOwner(), this::renderSchedule);
         if (model.selectedTripId() != null) schedule.load(model.selectedTripId());
-        model.detail().observe(getViewLifecycleOwner(), this::render); model.collaboration().observe(getViewLifecycleOwner(), this::renderCollaboration); model.cover().observe(getViewLifecycleOwner(), this::renderCover); model.loadDetail();
+        model.detail().observe(getViewLifecycleOwner(), this::render); model.collaboration().observe(getViewLifecycleOwner(), this::renderCollaboration); model.cover().observe(getViewLifecycleOwner(), this::renderCover); model.members().observe(getViewLifecycleOwner(), ignored -> renderMeta()); model.loadDetail();
     }
     /** Header "more" menu: cover image, trip edit, and member management live here instead of on the page. */
     public void showMoreMenu() {
@@ -125,8 +127,14 @@ public final class TripDetailFragment extends Fragment {
         if (state.kind() == TripViewModel.DetailKind.IDLE && model.selectedTripId() == null) { requireParentFragment().getChildFragmentManager().popBackStack(null, androidx.fragment.app.FragmentManager.POP_BACK_STACK_INCLUSIVE); return; }
         boolean loading = state.kind() == TripViewModel.DetailKind.LOADING; binding.tripDetailProgress.setVisibility(loading ? View.VISIBLE : View.GONE); binding.tripDetailRetry.setVisibility(state.kind() == TripViewModel.DetailKind.ERROR ? View.VISIBLE : View.GONE);
         binding.tripAddPlace.setVisibility(state.kind() == TripViewModel.DetailKind.CONTENT && state.trip() != null ? View.VISIBLE : View.GONE);
-        if (state.trip() == null) { invalidateAndClearDisplayedCover(); binding.tripDetailName.setText(loading ? R.string.trip_detail_loading : R.string.trips_error); binding.tripDetailMeta.setText(""); notice(binding.tripBasketStatus, ""); binding.tripDetailShare.setVisibility(View.GONE); return; }
-         AuthApiClient.Trip trip = state.trip(); binding.tripDetailName.setText(trip.name() == null ? getString(R.string.trip_title_missing) : trip.name()); String region = trip.regionLabel() == null ? getString(R.string.trip_region_missing) : trip.regionLabel(); binding.tripDetailMeta.setText(getString(R.string.trip_detail_meta, region, trip.startDate(), trip.endDate(), status(trip.status()), role(trip.role()), trip.memberCount()));
+        if (state.trip() == null) { invalidateAndClearDisplayedCover(); binding.tripDetailName.setText(loading ? R.string.trip_detail_loading : R.string.trips_error); binding.tripDetailMeta.setText(""); binding.tripDetailStatus.setVisibility(View.GONE); notice(binding.tripBasketStatus, ""); binding.tripDetailShare.setVisibility(View.GONE); return; }
+         AuthApiClient.Trip trip = state.trip(); binding.tripDetailName.setText(trip.name() == null ? getString(R.string.trip_title_missing) : trip.name());
+        binding.tripDetailStatus.setVisibility(View.VISIBLE); binding.tripDetailStatus.setText(status(trip.status()));
+        binding.tripDetailStatus.setBackgroundTintList(android.content.res.ColorStateList.valueOf(ContextCompat.getColor(requireContext(), !"UPCOMING".equals(trip.status()) && !"PAST".equals(trip.status()) ? R.color.stog_accent : R.color.stog_on_surface_variant)));
+        TripViewModel.MembersState members = model.members().getValue();
+        boolean membersCurrent = members != null && members.page() != null && trip.tripId().equals(members.page().tripId()) && members.page().planVersion() == trip.planVersion();
+        if (!membersCurrent && (members == null || members.kind() != TripViewModel.MembersKind.LOADING)) model.loadMembers();
+        renderMeta();
         renderBasket(state);
         renderSchedule(schedule.state().getValue());
         renderTripMap();
@@ -134,23 +142,40 @@ public final class TripDetailFragment extends Fragment {
         loadDisplayCover(trip.cover());
     }
     private String status(String value) { return getString(switch (value) { case "UPCOMING" -> R.string.trip_status_upcoming; case "PAST" -> R.string.trip_status_past; default -> R.string.trip_status_ongoing; }); }
-    private String role(String value) { return getString("ADMIN".equals(value) ? R.string.trip_role_admin : R.string.trip_role_member); }
+    /** Region, dates, and the members' names joined by middle dots; the member count stands in until the names load. */
+    private void renderMeta() {
+        if (binding == null) return;
+        TripViewModel.DetailState state = model.detail().getValue();
+        if (state == null || state.trip() == null) return;
+        AuthApiClient.Trip trip = state.trip();
+        String region = trip.regionLabel() == null ? getString(R.string.trip_region_missing) : trip.regionLabel();
+        TripViewModel.MembersState members = model.members().getValue();
+        String people = getString(R.string.trip_member_count, trip.memberCount());
+        if (members != null && members.page() != null && trip.tripId().equals(members.page().tripId()) && !members.page().items().isEmpty()) {
+            List<String> names = new ArrayList<>();
+            for (AuthApiClient.Member member : members.page().items()) names.add(member.memberLabel() == null ? getString(R.string.trip_member_unnamed) : member.memberLabel());
+            people = String.join(" · ", names);
+            long rest = members.page().memberCount() - names.size();
+            if (rest > 0) people += getString(R.string.trip_member_more, rest);
+        }
+        binding.tripDetailMeta.setText(getString(R.string.trip_detail_meta, region, trip.startDate(), trip.endDate(), people));
+    }
     private void loadDisplayCover(AuthApiClient.Cover value) {
         final long request = ++imageGeneration; clearDisplayedCover();
-        if (value == null) { notice(binding.tripCoverStatus, getText(R.string.trip_cover_missing)); coverRemoveEnabled = false; return; }
+        if (value == null) { notice(binding.tripCoverStatus, ""); coverRemoveEnabled = false; return; }
         notice(binding.tripCoverStatus, getText(R.string.trip_cover_loading)); coverRemoveEnabled = true;
         model.loadCoverImage(value, false, result -> {
             if (binding == null || request != imageGeneration) { if (result.bitmap() != null) result.bitmap().recycle(); return; }
             clearDisplayedCover();
             if (result.outcome() == AuthApiClient.CoverImageOutcome.CONTENT) { displayedCoverBitmap = result.bitmap(); binding.tripCoverImage.setImageBitmap(displayedCoverBitmap); binding.tripCoverImage.setVisibility(View.VISIBLE); notice(binding.tripCoverStatus, ""); }
-            else notice(binding.tripCoverStatus, getText(result.outcome() == AuthApiClient.CoverImageOutcome.MISSING ? R.string.trip_cover_missing : R.string.trip_cover_error));
+            else notice(binding.tripCoverStatus, result.outcome() == AuthApiClient.CoverImageOutcome.MISSING ? "" : getText(R.string.trip_cover_error));
         });
     }
     private void renderCover(TripViewModel.CoverState state) {
         if (binding == null) return; boolean uploading = state.kind() == TripViewModel.CoverKind.UPLOADING; coverSelectEnabled = !uploading; coverUploadEnabled = state.kind() == TripViewModel.CoverKind.PREVIEW || state.kind() == TripViewModel.CoverKind.ERROR;
         if (state.preview() != null) { imageGeneration++; clearDisplayedCover(); binding.tripCoverImage.setImageBitmap(state.preview()); binding.tripCoverImage.setVisibility(View.VISIBLE); }
         else if (state.kind() == TripViewModel.CoverKind.MISSING || state.kind() == TripViewModel.CoverKind.AUTH_ENDED) invalidateAndClearDisplayedCover();
-        int message = switch (state.kind()) { case PREVIEW -> R.string.trip_cover_preview; case UPLOADING -> R.string.trip_cover_uploading; case MISSING -> R.string.trip_cover_missing; case ERROR -> R.string.trip_cover_error; case PERMISSION_DENIED -> R.string.trip_cover_permission; case VERSION_CONFLICT -> R.string.trip_cover_conflict; default -> 0; }; if (message != 0) notice(binding.tripCoverStatus, getText(message));
+        int message = switch (state.kind()) { case PREVIEW -> R.string.trip_cover_preview; case UPLOADING -> R.string.trip_cover_uploading; case ERROR -> R.string.trip_cover_error; case PERMISSION_DENIED -> R.string.trip_cover_permission; case VERSION_CONFLICT -> R.string.trip_cover_conflict; default -> 0; }; if (message != 0) notice(binding.tripCoverStatus, getText(message));
     }
     private void invalidateAndClearDisplayedCover() { imageGeneration++; clearDisplayedCover(); }
     private void clearDisplayedCover() {

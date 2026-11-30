@@ -24,6 +24,7 @@ final class PlaceCatalogService {
     private static final String CATEGORY_RANK = "CASE p.stog_category WHEN 'ATTRACTION' THEN 0 WHEN 'FOOD' THEN 1 WHEN 'CAFE' THEN 1 "
         + "WHEN 'BAR' THEN 2 WHEN 'STAY' THEN 2 WHEN 'CULTURE' THEN 2 WHEN 'ACTIVITY' THEN 2 "
         + "WHEN 'SHOPPING' THEN 3 ELSE 4 END";
+    private static final String LEAD = "(CASE WHEN match_class/2=0 THEN 0 ELSE 1 END)";
     private final JdbcTemplate jdbc;
     private final PlaceCursorCodec cursors;
 
@@ -44,9 +45,10 @@ final class PlaceCatalogService {
         this.jdbc = jdbc; this.cursors = cursors;
     }
 
-    Page search(UUID principal, String query, String region, String category, int requestedLimit, String cursorToken) {
+    Page search(UUID principal, String query, String region, String category, Near near, int requestedLimit, String cursorToken) {
+        String nearKey = near == null ? null : near.key();
         PlaceCursorCodec.Cursor cursor = cursorToken == null ? null
-            : cursors.decode(cursorToken, principal, requestedLimit, query, region, category);
+            : cursors.decode(cursorToken, principal, requestedLimit, query, region, category, nearKey);
         int limit = cursor == null ? requestedLimit : cursor.limit();
         boolean similarity = query.codePointCount(0, query.length()) >= SIMILARITY_MIN_CODE_POINTS;
         String escaped = escapeLike(query);
@@ -62,7 +64,14 @@ final class PlaceCatalogService {
             sql.append("WITH ");
         }
         TokenPlan tokens = tokenPlan(query);
-        sql.append("ranked AS (SELECT p.id,p.name,p.category," + REGION_DISPLAY + " AS region_label,p.address,p.latitude,p.longitude,p.normalized_name,(p.source_type='" + TourApiPlaceImporter.SOURCE_TYPE
+        sql.append("ranked AS (SELECT p.id,p.name,p.category," + REGION_DISPLAY + " AS region_label,p.address,p.latitude,p.longitude,p.normalized_name,");
+        if (near == null) sql.append("CAST(NULL AS double precision) AS distance_km,");
+        else {
+            // Equirectangular distance: accurate to well under 1% at Korean latitudes and cheap enough for every matched row.
+            sql.append("111.32*sqrt(power(CAST(p.latitude AS double precision)-?,2)+power((CAST(p.longitude AS double precision)-?)*cos(radians(?)),2)) AS distance_km,");
+            arguments.add(near.latitude()); arguments.add(near.longitude()); arguments.add(near.latitude());
+        }
+        sql.append("(p.source_type='" + TourApiPlaceImporter.SOURCE_TYPE
             + "' AND p.stog_category IN ('ATTRACTION','CULTURE','ACTIVITY')) AS landmark,"
             + "CASE WHEN p.normalized_name=? THEN 0 WHEN p.normalized_name LIKE ? ESCAPE '\\' THEN 1 "
             + "WHEN p.normalized_name LIKE ? ESCAPE '\\' THEN 2 ");
@@ -82,20 +91,28 @@ final class PlaceCatalogService {
         // Text class: a landmark (tourism catalog attraction/culture/leisure) whose name equals or starts with the query comes first, then
         // same-named places and landmarks containing the query, then other prefix/contains matches. A place with a photo leads its class.
         sql.append("),imaged AS (SELECT r.*," + imageUrl("r.id", true) + " AS image_url FROM ranked r)"
-            + " SELECT id,name,category,region_label,address,latitude,longitude,normalized_name,match_class,match_score,category_rank,image_url FROM "
-            + "(SELECT m.*,(CASE WHEN m.base_class>=3 THEN m.base_class WHEN m.landmark THEN CASE WHEN m.base_class<=1 THEN 0 ELSE 1 END "
+            + " SELECT id,name,category,region_label,address,latitude,longitude,normalized_name,match_class,match_score,category_rank,image_url,distance_bucket,distance_km FROM "
+            + "(SELECT m.*," + (near == null ? "0" : "CASE WHEN m.distance_km IS NULL THEN 5 WHEN m.distance_km<=1 THEN 0 WHEN m.distance_km<=3 THEN 1 WHEN m.distance_km<=10 THEN 2 "
+                + "WHEN m.distance_km<=30 THEN 3 WHEN m.distance_km<=100 THEN 4 ELSE 5 END")
+            + " AS distance_bucket,(CASE WHEN m.base_class>=3 THEN m.base_class WHEN m.landmark THEN CASE WHEN m.base_class<=1 THEN 0 ELSE 1 END "
             + "WHEN m.base_class=0 THEN 1 ELSE 2 END)*2"
             + "+CASE WHEN m.image_url IS NULL THEN 1 ELSE 0 END AS match_class FROM imaged m) scored");
         if (cursor != null) {
             PlaceCursorCodec.Rank last = cursor.last();
-            sql.append(" WHERE (match_class>? OR (match_class=? AND (match_score<CAST(? AS real) OR (match_score=CAST(? AS real) "
-                + "AND (category_rank>? OR (category_rank=? AND (normalized_name>? OR (normalized_name=? AND id>?))))))))");
+            sql.append(" WHERE (" + LEAD + ">? OR (" + LEAD + "=? AND (distance_bucket>? OR (distance_bucket=? AND "
+                + "(match_class>? OR (match_class=? AND (match_score<CAST(? AS real) OR (match_score=CAST(? AS real) "
+                + "AND (category_rank>? OR (category_rank=? AND (normalized_name>? OR (normalized_name=? AND id>?))))))))))))");
+            int lead = last.matchClass() / 2 == 0 ? 0 : 1;
+            arguments.add(lead); arguments.add(lead);
+            arguments.add(last.distanceBucket()); arguments.add(last.distanceBucket());
             arguments.add(last.matchClass()); arguments.add(last.matchClass());
             arguments.add(last.score()); arguments.add(last.score());
             arguments.add(last.categoryRank()); arguments.add(last.categoryRank());
             arguments.add(last.normalizedName()); arguments.add(last.normalizedName()); arguments.add(last.placeId());
         }
-        sql.append(" ORDER BY match_class ASC,match_score DESC,category_rank ASC,normalized_name ASC,id ASC LIMIT ?");
+        // Only a landmark named by the query (불국사) outranks distance; otherwise nearer places come first, then name match and photo,
+        // because someone searching "국밥" wants the ones around them rather than a shop literally named 국밥 300 km away.
+        sql.append(" ORDER BY " + LEAD + " ASC,distance_bucket ASC,match_class ASC,match_score DESC,category_rank ASC,normalized_name ASC,id ASC LIMIT ?");
         arguments.add(limit + 1);
         List<Row> rows = jdbc.query(sql.toString(), PlaceCatalogService::mapRow, arguments.toArray());
         boolean hasMore = rows.size() > limit;
@@ -103,7 +120,7 @@ final class PlaceCatalogService {
         String next = null;
         if (hasMore) {
             Row last = rows.get(rows.size()-1);
-            next = cursors.encode(principal, limit, query, region, category, last.rank());
+            next = cursors.encode(principal, limit, query, region, category, nearKey, last.rank());
         }
         return new Page(rows.stream().map(Row::place).toList(), next);
     }
@@ -190,18 +207,21 @@ final class PlaceCatalogService {
     }
     private static Row mapRow(ResultSet rs,int ignored)throws SQLException {
         Place place=new Place(rs.getObject(1,UUID.class),rs.getString(2),rs.getString(3),rs.getString(4),rs.getString(5),
-            null,null,rs.getBigDecimal(6),rs.getBigDecimal(7),rs.getString(12));
-        return new Row(place,new PlaceCursorCodec.Rank(rs.getInt(9),rs.getFloat(10),rs.getInt(11),rs.getString(8),place.placeId()));
+            null,null,rs.getBigDecimal(6),rs.getBigDecimal(7),rs.getString(12),distanceMeters(rs.getObject(14,Double.class)));
+        return new Row(place,new PlaceCursorCodec.Rank(rs.getInt(9),rs.getInt(13),rs.getFloat(10),rs.getInt(11),rs.getString(8),place.placeId()));
     }
+    private static Integer distanceMeters(Double km) { return km == null ? null : (int) Math.round(km * 1000); }
     private static Place mapDetail(ResultSet rs,int ignored)throws SQLException {
         return new Place(rs.getObject(1,UUID.class),rs.getString(2),rs.getString(3),rs.getString(4),rs.getString(5),
-            rs.getString(6),rs.getString(7),rs.getBigDecimal(8),rs.getBigDecimal(9),rs.getString(10));
+            rs.getString(6),rs.getString(7),rs.getBigDecimal(8),rs.getBigDecimal(9),rs.getString(10),null);
     }
 
     record Page(List<Place> items,String nextCursor) {}
     record Place(UUID placeId,String name,String category,String regionLabel,String address,String roadAddress,
-        String description,BigDecimal latitude,BigDecimal longitude,String imageUrl) {}
+        String description,BigDecimal latitude,BigDecimal longitude,String imageUrl,Integer distanceMeters) {}
     private record Row(Place place,PlaceCursorCodec.Rank rank) {}
+    /** The searcher's position, rounded by the controller to about 1 km so a cursor never carries a precise location. */
+    record Near(double latitude,double longitude) { String key() { return latitude + "," + longitude; } }
     private record Region(String sigunguCode,String sigunguName,String regionLabel) {}
     private record CategoryToken(String token,List<String> categories) {}
     private record TokenPlan(List<Set<String>> regions,List<CategoryToken> categories,List<String> names) {}

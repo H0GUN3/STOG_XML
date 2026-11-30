@@ -39,6 +39,8 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
     private final URI baseUri;
     private final SecureRefreshStore store;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    /** Image downloads run here so a screen of pictures never queues API calls; token refresh stays on {@link #executor}. */
+    private final ExecutorService imageExecutor = Executors.newFixedThreadPool(4);
     private final Handler main = new Handler(Looper.getMainLooper());
     private final List<AuthStateMachine.CompletionCallback> restoreCallbacks = new ArrayList<>();
     private volatile HttpURLConnection activeConnection;
@@ -381,12 +383,25 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
     private void image(String path, boolean thumbnail, CoverImageCallback callback) {
         final long generation; synchronized (this) { generation = authGeneration; }
         int cap = thumbnail ? MAX_THUMBNAIL_BYTES : MAX_DISPLAY_BYTES;
-        executor.execute(() -> {
+        imageExecutor.execute(() -> {
             CoverImageResult result;
-            try { ProtectedResponse response = protectedImageResponse(path, cap, generation); result = response.authEnded() ? CoverImageResult.authEnded() : parseCoverImage(response.response(), cap); }
-            catch (IOException | JSONException exception) { result = CoverImageResult.error(); }
+            try {
+                String token = currentAccess(generation);
+                if (token == null) result = CoverImageResult.authEnded();
+                else {
+                    Response response = authenticatedImageRequest(path, cap, token);
+                    if (response.statusCode() == HttpURLConnection.HTTP_UNAUTHORIZED) { executor.execute(() -> refreshedImage(path, cap, generation, callback)); return; }
+                    result = parseCoverImage(response, cap);
+                }
+            } catch (IOException exception) { result = CoverImageResult.error(); }
             CoverImageResult delivered = result; main.post(() -> callback.completed(delivered));
         });
+    }
+    private void refreshedImage(String path, int cap, long generation, CoverImageCallback callback) {
+        CoverImageResult result;
+        try { ProtectedResponse response = protectedImageResponse(path, cap, generation); result = response.authEnded() ? CoverImageResult.authEnded() : parseCoverImage(response.response(), cap); }
+        catch (IOException | JSONException exception) { result = CoverImageResult.error(); }
+        CoverImageResult delivered = result; main.post(() -> callback.completed(delivered));
     }
     private JsonResult jsonNow(String method, String path, JSONObject body, long generation) {
         if (!path.startsWith("/api/records") && !path.startsWith("/api/record-sessions") && !path.startsWith("/api/trips/") && !path.startsWith("/api/me/")
@@ -447,11 +462,13 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
     }
 
     /** R3a catalog reads and the existing basket command share the Bearer/refresh-once transport. */
-    public void searchPlaces(String query, String region, String category, String cursor, PlacePageCallback callback) {
+    /** {@code near} is "lat,lng" already rounded to about 1 km, or null to rank without the user's position. */
+    public void searchPlaces(String query, String region, String category, @Nullable String near, String cursor, PlacePageCallback callback) {
         if (cursor != null && !cursor.matches("[A-Za-z0-9_-]{1,4096}")) { main.post(() -> callback.completed(PlacePageResult.invalidCursor())); return; }
         StringBuilder path = new StringBuilder("/api/places?query=").append(android.net.Uri.encode(query));
         if (region != null) path.append("&region=").append(android.net.Uri.encode(region));
         if (category != null) path.append("&category=").append(android.net.Uri.encode(category));
+        if (near != null) path.append("&near=").append(android.net.Uri.encode(near));
         path.append("&limit=20");
         if (cursor != null) path.append("&cursor=").append(cursor);
         runPlacePageRequest(path.toString(), callback);
@@ -534,7 +551,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         if (item.has("place") && !item.isNull("place")) {
             JSONObject summary = item.getJSONObject("place");
             place = new Place(canonicalUuid(requiredString(summary, "place_id")), requiredString(summary, "name"), optionalString(summary, "category"),
-                optionalString(summary, "region_label"), optionalString(summary, "address"), null, null, null, null, optionalString(summary, "image_url"));
+                optionalString(summary, "region_label"), optionalString(summary, "address"), null, null, null, null, optionalString(summary, "image_url"), null, null, null);
         }
         return new ImportCandidate(ordinal, optionalString(item, "name"), requiredString(item, "address"), match, place);
     }
@@ -852,7 +869,8 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
 
     private static Place parsePlace(JSONObject json, boolean detail) throws JSONException {
         boolean image = json.has("image_url");
-        int fields = (detail ? 9 : 7) + (image ? 1 : 0);
+        boolean webImage = detail && json.has("image_source"), webLink = detail && json.has("image_link"), distance = !detail && json.has("distance_m");
+        int fields = (detail ? 9 : 7) + (image ? 1 : 0) + (webImage ? 1 : 0) + (webLink ? 1 : 0) + (distance ? 1 : 0);
         if (json.length() != fields || !json.has("place_id") || !json.has("name") || !json.has("category")
                 || !json.has("region_label") || !json.has("address") || !json.has("latitude") || !json.has("longitude")
                 || (detail && (!json.has("road_address") || !json.has("description")))) throw new JSONException("Unexpected place");
@@ -861,7 +879,13 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         if ((latitude == null) != (longitude == null) || (latitude != null && (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180))) throw new JSONException("Invalid coordinates");
         return new Place(canonicalUuid(requiredString(json, "place_id")), name, optionalString(json, "category"),
             optionalString(json, "region_label"), optionalString(json, "address"), detail ? optionalString(json, "road_address") : null,
-            detail ? optionalString(json, "description") : null, latitude, longitude, image ? optionalString(json, "image_url") : null);
+            detail ? optionalString(json, "description") : null, latitude, longitude, image ? optionalString(json, "image_url") : null,
+            webImage ? optionalString(json, "image_source") : null, webLink ? webLink(optionalString(json, "image_link")) : null,
+            distance && !json.isNull("distance_m") ? json.getInt("distance_m") : null);
+    }
+
+    private static String webLink(String link) {
+        return link != null && (link.startsWith("https://") || link.startsWith("http://")) ? link : null;
     }
 
     private static Double optionalDecimal(JSONObject json, String key) throws JSONException {
@@ -1254,7 +1278,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
 
     public enum PlaceOutcome { SUCCESS, NOT_FOUND, INVALID_CURSOR, RETRYABLE_ERROR, AUTH_ENDED }
     public record Place(String placeId, String name, String category, String regionLabel, String address,
-            String roadAddress, String description, Double latitude, Double longitude, String imageUrl) {}
+            String roadAddress, String description, Double latitude, Double longitude, String imageUrl, String imageSource, String imageLink, Integer distanceMeters) {}
     public record PlacePage(List<Place> items, String nextCursor) {}
     public record PlacePageResult(PlaceOutcome outcome, PlacePage page) {
         static PlacePageResult success(PlacePage page) { return new PlacePageResult(PlaceOutcome.SUCCESS, page); }

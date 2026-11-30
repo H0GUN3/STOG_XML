@@ -215,41 +215,13 @@ final class PlaceImportService {
             byte[] bytes;
             try (InputStream body = response.body()) { bytes = body.readNBytes(MAX_PHOTO_BYTES + 1); }
             if (response.statusCode() != 200 || bytes.length > MAX_PHOTO_BYTES) return null;
-            java.awt.image.BufferedImage source = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(bytes));
-            if (source == null) return null;
-            double scale = Math.min(1.0, (double) THUMBNAIL_EDGE / Math.max(source.getWidth(), source.getHeight()));
-            int width = Math.max(1, (int) Math.round(source.getWidth() * scale)), height = Math.max(1, (int) Math.round(source.getHeight() * scale));
-            java.awt.image.BufferedImage scaled = new java.awt.image.BufferedImage(width, height, java.awt.image.BufferedImage.TYPE_INT_RGB);
-            java.awt.Graphics2D graphics = scaled.createGraphics();
-            graphics.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-            graphics.drawImage(source, 0, 0, width, height, null);
-            graphics.dispose();
-            for (float quality : new float[] {0.8f, 0.6f, 0.4f}) {
-                byte[] jpeg = jpeg(scaled, quality);
-                if (jpeg.length <= MAX_THUMBNAIL_BYTES) return jpeg;
-            }
-            return null;
+            return JpegImages.scaled(bytes, THUMBNAIL_EDGE, MAX_THUMBNAIL_BYTES);
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             return null;
         } catch (Exception failure) {
             return null;
         }
-    }
-
-    private static byte[] jpeg(java.awt.image.BufferedImage image, float quality) throws IOException {
-        javax.imageio.ImageWriter writer = javax.imageio.ImageIO.getImageWritersByFormatName("jpeg").next();
-        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-        try (javax.imageio.stream.ImageOutputStream stream = javax.imageio.ImageIO.createImageOutputStream(out)) {
-            writer.setOutput(stream);
-            javax.imageio.ImageWriteParam param = writer.getDefaultWriteParam();
-            param.setCompressionMode(javax.imageio.ImageWriteParam.MODE_EXPLICIT);
-            param.setCompressionQuality(quality);
-            writer.write(null, new javax.imageio.IIOImage(image, null, null), param);
-        } finally {
-            writer.dispose();
-        }
-        return out.toByteArray();
     }
 
     private Preview fetchPreview(String code) throws ImportFailure {

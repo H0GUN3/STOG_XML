@@ -1,5 +1,8 @@
 package com.stog.app.trip;
 
+import android.Manifest;
+import android.annotation.SuppressLint;
+import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -11,6 +14,9 @@ import android.view.inputmethod.EditorInfo;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.core.content.ContextCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
@@ -19,6 +25,9 @@ import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.gms.location.FusedLocationProviderClient;
+import com.google.android.gms.location.LocationServices;
+import com.google.android.gms.location.Priority;
 import com.stog.app.R;
 import com.stog.app.auth.AuthApiClient;
 import com.stog.app.databinding.FragmentPlaceSearchBinding;
@@ -34,6 +43,7 @@ public final class PlaceSearchFragment extends Fragment {
     private TextWatcher watcher;
     private boolean anchorRestored;
     private boolean keyboardVisible;
+    private final ActivityResultLauncher<String[]> locationPermission = registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), granted -> { if (locationGranted()) loadOrigin(); });
 
     @Override public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle state) {
         binding = FragmentPlaceSearchBinding.inflate(inflater, container, false); return binding.getRoot();
@@ -41,15 +51,19 @@ public final class PlaceSearchFragment extends Fragment {
 
     @Override public void onViewCreated(@NonNull View view, @Nullable Bundle state) {
         model = new ViewModelProvider(requireParentFragment()).get(TripViewModel.class);
-        binding.placeQueryInput.setText(model.placeDraftQuery()); binding.placeRegionInput.setText(model.placeDraftRegion()); binding.placeCategoryInput.setText(model.placeDraftCategory());
+        binding.placeQueryInput.setText(model.placeDraftQuery());
         watcher = new TextWatcher() { @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { } @Override public void onTextChanged(CharSequence s, int start, int before, int count) { persistDraft(); renderMessage(); } @Override public void afterTextChanged(Editable s) { } };
-        binding.placeQueryInput.addTextChangedListener(watcher); binding.placeRegionInput.addTextChangedListener(watcher); binding.placeCategoryInput.addTextChangedListener(watcher);
+        binding.placeQueryInput.addTextChangedListener(watcher);
         adapter = new PlaceAdapter(place -> { captureAnchor(); model.selectPlace(place.placeId()); openDetail(); });
         binding.placeSearchResults.setAdapter(adapter);
         scrollListener = new RecyclerView.OnScrollListener() { @Override public void onScrolled(@NonNull RecyclerView recycler, int dx, int dy) { captureAnchor(); if (dy > 0 && !recycler.canScrollVertically(1)) model.loadNextPlaces(); } };
         binding.placeSearchResults.addOnScrollListener(scrollListener);
         binding.placeSearchSubmit.setOnClickListener(ignored -> submit());
-        binding.placeSearchClear.setOnClickListener(ignored -> { binding.placeQueryInput.setText(""); binding.placeRegionInput.setText(""); binding.placeCategoryInput.setText(""); model.clearPlaceFlow(); });
+        // The outlined field reserves room above its box for the floating label, so the button copies the box height, not the field's.
+        binding.placeQueryInput.addOnLayoutChangeListener((box, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            ViewGroup.LayoutParams params = binding.placeSearchSubmit.getLayoutParams();
+            if (params.height != bottom - top) { params.height = bottom - top; binding.placeSearchSubmit.setLayoutParams(params); }
+        });
         binding.placeSearchRetry.setOnClickListener(ignored -> model.submitPlaceSearch());
         binding.placeImportEntry.setOnClickListener(ignored -> requireParentFragment().getChildFragmentManager().beginTransaction().replace(R.id.trip_product_container, new PlaceImportFragment()).addToBackStack(null).commit());
         binding.placeQueryInput.setOnEditorActionListener((text, action, event) -> { if (action == EditorInfo.IME_ACTION_SEARCH) { submit(); return true; } return false; });
@@ -61,10 +75,29 @@ public final class PlaceSearchFragment extends Fragment {
         });
         ViewCompat.requestApplyInsets(view);
         model.restoreOrSearchPlaces();
+        if (locationGranted()) loadOrigin();
+        else if (model.askLocationForSearchOnce()) locationPermission.launch(new String[] {Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION});
+    }
+
+    private boolean locationGranted() {
+        return ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            || ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    /** A recent fix is enough to rank nearby places; only when none is cached is a low-power fix requested. Results go to the ViewModel. */
+    @SuppressLint("MissingPermission")
+    private void loadOrigin() {
+        TripViewModel target = model;
+        FusedLocationProviderClient client = LocationServices.getFusedLocationProviderClient(requireContext().getApplicationContext());
+        client.getLastLocation().addOnSuccessListener(last -> {
+            if (last != null) { target.setSearchOrigin(last.getLatitude(), last.getLongitude()); return; }
+            client.getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, null)
+                .addOnSuccessListener(current -> { if (current != null) target.setSearchOrigin(current.getLatitude(), current.getLongitude()); });
+        });
     }
 
     private void submit() { persistDraft(); model.submitPlaceSearch(); }
-    private void persistDraft() { if (binding != null) model.updatePlaceDraft(text(binding.placeQueryInput), text(binding.placeRegionInput), text(binding.placeCategoryInput)); }
+    private void persistDraft() { if (binding != null) model.updatePlaceDraft(text(binding.placeQueryInput), "", ""); }
     private static String text(android.widget.EditText input) { return input.getText() == null ? "" : input.getText().toString(); }
     private void openDetail() { requireParentFragment().getChildFragmentManager().beginTransaction().replace(R.id.trip_product_container, new PlaceDetailFragment()).addToBackStack(null).commit(); }
 
@@ -99,8 +132,8 @@ public final class PlaceSearchFragment extends Fragment {
 
     @Override public void onDestroyView() {
         ViewCompat.setOnApplyWindowInsetsListener(binding.getRoot(), null);
-        persistDraft(); captureAnchor(); binding.placeQueryInput.removeTextChangedListener(watcher); binding.placeRegionInput.removeTextChangedListener(watcher); binding.placeCategoryInput.removeTextChangedListener(watcher); binding.placeQueryInput.setOnEditorActionListener(null);
-        binding.placeSearchResults.removeOnScrollListener(scrollListener); binding.placeSearchResults.setAdapter(null); binding.placeSearchSubmit.setOnClickListener(null); binding.placeSearchClear.setOnClickListener(null); binding.placeSearchRetry.setOnClickListener(null); binding.placeImportEntry.setOnClickListener(null); binding = null; super.onDestroyView();
+        persistDraft(); captureAnchor(); binding.placeQueryInput.removeTextChangedListener(watcher); binding.placeQueryInput.setOnEditorActionListener(null);
+        binding.placeSearchResults.removeOnScrollListener(scrollListener); binding.placeSearchResults.setAdapter(null); binding.placeSearchSubmit.setOnClickListener(null); binding.placeSearchRetry.setOnClickListener(null); binding.placeImportEntry.setOnClickListener(null); binding = null; super.onDestroyView();
     }
 
     private interface Selected { void select(AuthApiClient.Place place); }
@@ -116,6 +149,9 @@ public final class PlaceSearchFragment extends Fragment {
     }
     private static final class Holder extends RecyclerView.ViewHolder {
         private final ItemPlaceBinding binding; Holder(ItemPlaceBinding binding) { super(binding.getRoot()); this.binding = binding; }
-        void bind(AuthApiClient.Place place, Selected selected) { android.content.Context context = binding.getRoot().getContext(); String category = place.category() == null ? context.getString(R.string.place_category_missing) : place.category(); String region = place.regionLabel() == null ? context.getString(R.string.place_region_missing) : place.regionLabel(); String address = place.address() == null ? context.getString(R.string.place_address_missing) : place.address(); PlaceImageLoader.bind(binding.placeRowImage, place.imageUrl(), 512); binding.placeRowName.setText(place.name()); binding.placeRowMeta.setText(context.getString(R.string.place_result_meta, category, region, address)); binding.placeRow.setOnClickListener(ignored -> selected.select(place)); }
+        private static String distance(android.content.Context context, int meters) {
+            return meters < 1000 ? context.getString(R.string.place_distance_m, meters) : context.getString(R.string.place_distance_km, meters / 1000.0);
+        }
+        void bind(AuthApiClient.Place place, Selected selected) { android.content.Context context = binding.getRoot().getContext(); String category = place.category() == null ? context.getString(R.string.place_category_missing) : place.category(); String region = place.regionLabel() == null ? context.getString(R.string.place_region_missing) : place.regionLabel(); String address = place.address() == null ? context.getString(R.string.place_address_missing) : place.address(); PlaceImageLoader.bind(binding.placeRowImage, place.imageUrl(), 512); binding.placeRowName.setText(place.name()); String meta = context.getString(R.string.place_result_meta, category, region, address); if (place.distanceMeters() != null) meta = distance(context, place.distanceMeters()) + " · " + meta; binding.placeRowMeta.setText(meta); binding.placeRow.setOnClickListener(ignored -> selected.select(place)); }
     }
 }

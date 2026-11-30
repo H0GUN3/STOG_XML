@@ -30,12 +30,22 @@
             android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/adetail_overlap"
             android:orientation="vertical">
-            <com.google.android.material.textview.MaterialTextView android:id="@+id/trip_detail_meta"
-                style="@style/TextAppearance.Material3.BodyMedium"
-                android:layout_width="match_parent" android:layout_height="wrap_content"
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:layout_marginHorizontal="@dimen/adetail_gutter" android:layout_marginTop="@dimen/aform_space_16"
-                android:layout_marginBottom="@dimen/space_medium" android:includeFontPadding="false"
-                android:textColor="?attr/colorOnSurface" />
+                android:layout_marginBottom="@dimen/space_medium" android:orientation="horizontal" android:baselineAligned="false">
+                <com.google.android.material.textview.MaterialTextView android:id="@+id/trip_detail_meta"
+                    style="@style/TextAppearance.Material3.BodyMedium"
+                    android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                    android:includeFontPadding="false" android:lineSpacingExtra="@dimen/trip_meta_line_spacing"
+                    android:textColor="?attr/colorOnSurface" />
+                <com.google.android.material.textview.MaterialTextView android:id="@+id/trip_detail_status"
+                    style="@style/TextAppearance.Material3.LabelMedium"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:layout_gravity="top" android:layout_marginStart="@dimen/space_small"
+                    android:background="@drawable/trip_status_badge"
+                    android:paddingHorizontal="@dimen/trip_status_padding_horizontal" android:paddingVertical="@dimen/trip_status_padding_vertical"
+                    android:textColor="@color/stog_on_banner" />
+            </LinearLayout>
             <com.google.android.material.textview.MaterialTextView android:id="@+id/trip_cover_status" style="@style/adetail_feedback" />
             <com.google.android.material.button.MaterialButton android:id="@+id/trip_detail_share"
                 android:layout_width="match_parent" android:layout_height="wrap_content"

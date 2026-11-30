@@ -101,10 +101,12 @@ public class TripCollaborationService {
             }
             int bucket = cursor == null ? -1 : cursor.roleBucket();
             UUID last = cursor == null ? null : cursor.memberUserId();
-            String sql = "SELECT user_id,role,member_label FROM trip_member WHERE trip_id=? "
-                + (cursor == null ? "" : "AND ((CASE role WHEN 'ADMIN' THEN 0 ELSE 1 END)>? OR "
-                    + "((CASE role WHEN 'ADMIN' THEN 0 ELSE 1 END)=? AND user_id>?)) ")
-                + "ORDER BY CASE role WHEN 'ADMIN' THEN 0 ELSE 1 END,user_id LIMIT ?";
+            // A member who never set a trip label (the creator, for one) shows their account display name instead of nothing.
+            String sql = "SELECT m.user_id,m.role,COALESCE(m.member_label,u.display_name) FROM trip_member m "
+                + "LEFT JOIN stog_user u ON u.id=m.user_id WHERE m.trip_id=? "
+                + (cursor == null ? "" : "AND ((CASE m.role WHEN 'ADMIN' THEN 0 ELSE 1 END)>? OR "
+                    + "((CASE m.role WHEN 'ADMIN' THEN 0 ELSE 1 END)=? AND m.user_id>?)) ")
+                + "ORDER BY CASE m.role WHEN 'ADMIN' THEN 0 ELSE 1 END,m.user_id LIMIT ?";
             Object[] args = cursor == null ? new Object[] {tripId, limit + 1}
                 : new Object[] {tripId, bucket, bucket, last, limit + 1};
             List<MemberView> rows = jdbc.query(sql, (rs, ignored) -> new MemberView(

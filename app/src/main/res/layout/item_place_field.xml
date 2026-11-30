@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:paddingVertical="@dimen/place_field_row_padding">
+    <com.google.android.material.textview.MaterialTextView
+        android:id="@+id/field_label"
+        style="@style/TextAppearance.Material3.BodyMedium"
+        android:layout_width="@dimen/place_field_label_width"
+        android:layout_height="wrap_content"
+        android:textColor="@color/stog_on_surface_variant" />
+    <com.google.android.material.textview.MaterialTextView
+        android:id="@+id/field_value"
+        style="@style/TextAppearance.Material3.BodyLarge"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:textColor="@color/stog_on_surface"
+        android:textIsSelectable="true" />
+</LinearLayout>

@@ -78,6 +78,7 @@ public final class TripViewModel extends ViewModel {
     private static final String PLACE_REGION = "place.region";
     private static final String PLACE_CATEGORY = "place.category";
     private static final String PLACE_SELECTED_ID = "place.selected.id";
+    private static final String PLACE_PICKS_TRIP = "place.picks.trip";
     private static final String PLACE_ANCHOR_ID = "place.anchor.id";
     private static final String PLACE_ANCHOR_OFFSET = "place.anchor.offset";
     private static final String PLACE_PAGE_DEPTH = "place.page_depth";
@@ -136,11 +137,15 @@ public final class TripViewModel extends ViewModel {
     private String submittedPlaceQuery;
     private String submittedPlaceRegion;
     private String submittedPlaceCategory;
+    private String searchOrigin;
+    private boolean locationAskedForSearch;
+    private String submittedPlaceNear;
     private String selectedPlaceId;
     private int loadedPlacePageDepth;
     private int restoredPlacePageDepth;
     private boolean placeCursorRecoveryUsed;
     private String placeSaveRequestId;
+    private String pendingSaveTripId;
     private String placeSaveIntentKey;
     private static final SecureRandom INVITATION_RANDOM = new SecureRandom();
 
@@ -280,6 +285,7 @@ public final class TripViewModel extends ViewModel {
     }
 
     public void select(String tripId) {
+        saved.set(PLACE_PICKS_TRIP, false);
         basketFreshRecoveryUsed = false;
         if (!java.util.Objects.equals(selectedTripId, tripId)) clearPlaceFlow();
         selectedTripId = tripId; saved.set(SELECTED_ID, tripId); loadDetail();
@@ -296,7 +302,7 @@ public final class TripViewModel extends ViewModel {
         if (count < 2 || count > 100 || hasIsoControl(query) || (region != null && (region.codePointCount(0, region.length()) > 100 || hasIsoControl(region))) || (category != null && (category.codePointCount(0, category.length()) > 100 || hasIsoControl(category)))) {
             placeSearch.setValue(new PlaceSearchState(PlaceSearchKind.INVALID_QUERY, List.of(), null)); return;
         }
-        submittedPlaceQuery = query; submittedPlaceRegion = region; submittedPlaceCategory = category;
+        submittedPlaceQuery = query; submittedPlaceRegion = region; submittedPlaceCategory = category; submittedPlaceNear = searchOrigin;
         selectedPlaceId = null; loadedPlacePageDepth = 0; restoredPlacePageDepth = 0; placeCursorRecoveryUsed = false;
         saved.set(PLACE_SELECTED_ID, null); saved.set(PLACE_ANCHOR_ID, null); saved.set(PLACE_ANCHOR_OFFSET, null); savePlaceSmallState();
         searchPlacesInternal(null, false);
@@ -312,7 +318,7 @@ public final class TripViewModel extends ViewModel {
         if (api == null || submittedPlaceQuery == null) { placeSearch.setValue(new PlaceSearchState(PlaceSearchKind.RETRYABLE_ERROR, List.of(), null)); return; }
         final long request = ++placeGeneration; final List<AuthApiClient.Place> prior = cursor == null ? List.of() : placeSearch.getValue().places();
         placeSearch.setValue(new PlaceSearchState(PlaceSearchKind.LOADING, prior, cursor));
-        api.searchPlaces(submittedPlaceQuery, submittedPlaceRegion, submittedPlaceCategory, cursor, result -> {
+        api.searchPlaces(submittedPlaceQuery, submittedPlaceRegion, submittedPlaceCategory, submittedPlaceNear, cursor, result -> {
             if (request != placeGeneration) return;
             if (result.outcome() == AuthApiClient.PlaceOutcome.AUTH_ENDED) { authEnded(); return; }
             if (result.outcome() == AuthApiClient.PlaceOutcome.INVALID_CURSOR && !placeCursorRecoveryUsed) { placeCursorRecoveryUsed = true; loadedPlacePageDepth = 0; searchPlacesInternal(null, restoring); return; }
@@ -431,7 +437,15 @@ public final class TripViewModel extends ViewModel {
         return matcher.find() ? matcher.group() : null;
     }
 
-    public void startPlaceSearchWithoutTrip() { clearAffectedTrip(); }
+    /** The user's position for ranking nearby places first, rounded to two decimals (about 1 km); later searches use it. */
+    public void setSearchOrigin(double latitude, double longitude) {
+        searchOrigin = String.format(java.util.Locale.ROOT, "%.2f,%.2f", latitude, longitude);
+    }
+    /** True only the first time per app run, so the search screen asks for location once instead of on every visit. */
+    public boolean askLocationForSearchOnce() { if (locationAskedForSearch) return false; locationAskedForSearch = true; return true; }
+    public void startPlaceSearchWithoutTrip() { clearAffectedTrip(); saved.set(PLACE_PICKS_TRIP, true); }
+    /** True when places were opened outside a trip, so each basket save asks which trip it goes to. */
+    public boolean placePicksTrip() { return Boolean.TRUE.equals(saved.get(PLACE_PICKS_TRIP)); }
     public void selectPlace(String placeId) { selectedPlaceId = placeId; saved.set(PLACE_SELECTED_ID, placeId); loadPlaceDetail(); }
     public void loadPlaceDetail() {
         if (api == null || selectedPlaceId == null) return;
@@ -466,6 +480,17 @@ public final class TripViewModel extends ViewModel {
                 default -> placeSave.setValue(new PlaceSaveState(PlaceSaveKind.RETRYABLE_ERROR));
             }
         });
+    }
+
+    /**
+     * Saves the place on screen into a trip picked outside a trip (home search, a link). Unlike {@link #select} this keeps the search
+     * results and the open place; the save runs once that trip's plan version has loaded.
+     */
+    public void saveSelectedPlaceTo(String tripId) {
+        DetailState shown = detail.getValue();
+        if (tripId.equals(selectedTripId) && shown != null && shown.kind() == DetailKind.CONTENT && shown.trip() != null && tripId.equals(shown.trip().tripId())) { saveSelectedPlace(); return; }
+        pendingSaveTripId = tripId; placeSave.setValue(new PlaceSaveState(PlaceSaveKind.SAVING));
+        basketFreshRecoveryUsed = false; selectedTripId = tripId; saved.set(SELECTED_ID, tripId); loadDetail();
     }
 
     public void clearPlaceFlow() {
@@ -615,7 +640,11 @@ public final class TripViewModel extends ViewModel {
         api.tripDetail(selected, result -> {
             if (request != detailGeneration || !selected.equals(selectedTripId)) return;
             if (result.outcome() == AuthApiClient.TripOutcome.AUTH_ENDED) { authEnded(); return; }
-            if (result.outcome() != AuthApiClient.TripOutcome.SUCCESS) { detail.setValue(new DetailState(DetailKind.ERROR, null, null)); return; }
+            if (result.outcome() != AuthApiClient.TripOutcome.SUCCESS) {
+                detail.setValue(new DetailState(DetailKind.ERROR, null, null));
+                if (selected.equals(pendingSaveTripId)) { pendingSaveTripId = null; placeSave.setValue(new PlaceSaveState(PlaceSaveKind.RETRYABLE_ERROR)); }
+                return;
+            }
             AuthApiClient.Trip trip = result.trip();
             api.tripBasket(trip.tripId(), basket -> {
                 if (request != detailGeneration || !selected.equals(selectedTripId)) return;
@@ -629,7 +658,11 @@ public final class TripViewModel extends ViewModel {
                 if (basket.outcome() == AuthApiClient.BasketOutcome.SUCCESS) {
                     basketFreshRecoveryUsed = false;
                     detail.setValue(new DetailState(DetailKind.CONTENT, trip, basket.page()));
-                } else detail.setValue(new DetailState(DetailKind.ERROR, trip, null));
+                    if (trip.tripId().equals(pendingSaveTripId)) { pendingSaveTripId = null; saveSelectedPlace(); }
+                } else {
+                    detail.setValue(new DetailState(DetailKind.ERROR, trip, null));
+                    if (trip.tripId().equals(pendingSaveTripId)) { pendingSaveTripId = null; placeSave.setValue(new PlaceSaveState(PlaceSaveKind.RETRYABLE_ERROR)); }
+                }
             });
         });
     }

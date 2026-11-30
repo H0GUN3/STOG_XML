@@ -5,6 +5,9 @@
     <dimen name="signup_logo_size">144dp</dimen>
     <dimen name="toolbar_logo_height">20dp</dimen>
     <dimen name="space_small">8dp</dimen>
+    <dimen name="trip_meta_line_spacing">4dp</dimen>
+    <dimen name="trip_status_padding_horizontal">10dp</dimen>
+    <dimen name="trip_status_padding_vertical">3dp</dimen>
     <dimen name="space_medium">12dp</dimen>
     <dimen name="space_large">20dp</dimen>
     <dimen name="space_extra_large">32dp</dimen>
