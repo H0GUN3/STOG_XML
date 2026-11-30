@@ -129,8 +129,7 @@ public final class MainFragment extends Fragment {
             int bottom = Math.max(bars.bottom, insets.getInsets(WindowInsetsCompat.Type.ime()).bottom);
             root.setPadding(bars.left, 0, bars.right, bottom);
             boolean editing = insets.isVisible(WindowInsetsCompat.Type.ime());
-            binding.cameraTabHost.setVisibility(editing ? View.GONE : View.VISIBLE);
-            binding.navigationDivider.setVisibility(editing ? View.GONE : View.VISIBLE);
+            updateBottomNavigation(getChildFragmentManager().findFragmentById(R.id.trip_product_container), insets);
             binding.ashellHeader.setPadding(0, bars.top, 0, 0);
             setTopMargin(binding.authScroll, bars.top);
             ViewGroup.LayoutParams hero = binding.authHero.getLayoutParams();
@@ -177,9 +176,17 @@ public final class MainFragment extends Fragment {
         auth.start();
     }
 
+    private void updateBottomNavigation(@Nullable Fragment current, @Nullable WindowInsetsCompat insets) {
+        int visibility = current instanceof RecordCameraFragment
+                || (insets != null && insets.isVisible(WindowInsetsCompat.Type.ime())) ? View.GONE : View.VISIBLE;
+        binding.cameraTabHost.setVisibility(visibility);
+        binding.navigationDivider.setVisibility(visibility);
+    }
+
     private void updateToolbar() {
         if (binding == null) return;
         Fragment current = getChildFragmentManager().findFragmentById(R.id.trip_product_container);
+        updateBottomNavigation(current, ViewCompat.getRootWindowInsets(binding.getRoot()));
         boolean nested = current != null && current.getTag() == null;
         boolean cameraAvailable = !(current instanceof RecordCameraFragment) && !(current instanceof RecordComposeFragment);
         View cameraTab = binding.productNavigation.findViewById(R.id.record_camera_fab);
