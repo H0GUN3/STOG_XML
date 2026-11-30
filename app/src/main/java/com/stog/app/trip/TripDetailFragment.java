@@ -4,6 +4,8 @@ import java.util.List;
 import java.util.ArrayList;
 import com.mapbox.maps.MapView;
 import com.mapbox.geojson.Point;
+import android.animation.Animator;
+import android.animation.AnimatorSet;
 import android.content.Intent;
 import android.content.ContentResolver;
 import android.graphics.Bitmap;
@@ -28,7 +30,9 @@ import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.transition.MaterialSharedAxis;
 import com.stog.app.AppWindowBars;
+import com.stog.app.MainFragment;
 import com.stog.app.BuildConfig;
 import com.stog.app.R;
 import com.stog.app.auth.AuthApiClient;
@@ -69,6 +73,23 @@ public final class TripDetailFragment extends Fragment {
     public static void installDebugPicker(Uri uri) { if (BuildConfig.DEBUG) debugPickerUri = uri; }
     public static void installDebugPreparationHook(DebugPreparationHook hook) { if (BuildConfig.DEBUG) debugPreparationHook = hook; }
     public static void clearDebugPicker() { debugPickerUri = null; debugPreparationHook = null; }
+
+    // The transaction carries the direction, so other callers of this same detail never inherit it.
+    public static Animator cardAnimator(Fragment fragment, boolean entering, int effect) {
+        if (effect != R.anim.trip_card_forward && effect != R.anim.trip_card_back) return null;
+        if (!MainFragment.motionEnabled(fragment.requireContext())) return new AnimatorSet();
+        ViewGroup container = fragment.requireParentFragment().requireView().findViewById(R.id.trip_product_container);
+        MaterialSharedAxis axis = new MaterialSharedAxis(MaterialSharedAxis.X, effect == R.anim.trip_card_forward);
+        Animator animator = entering ? axis.onAppear(container, fragment.requireView(), null, null)
+                : axis.onDisappear(container, fragment.requireView(), null, null);
+        animator.setInterpolator(android.view.animation.AnimationUtils.loadInterpolator(fragment.requireContext(),
+                android.R.interpolator.fast_out_slow_in));
+        return animator.setDuration(220);
+    }
+
+    @Override public Animator onCreateAnimator(int transit, boolean enter, int nextAnim) {
+        return cardAnimator(this, enter, nextAnim);
+    }
 
     @Override public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle state) { binding = FragmentTripDetailBinding.inflate(inflater, container, false); return binding.getRoot(); }
     @Override public void onViewCreated(@NonNull View view, @Nullable Bundle state) {

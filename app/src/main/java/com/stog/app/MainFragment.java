@@ -361,7 +361,7 @@ public final class MainFragment extends Fragment {
     void openPostCompose() { open(new PostComposeFragment()); }
     void openPhotoLocation(double latitude, double longitude) { open(PhotoLocationFragment.create(latitude, longitude)); }
     void openProfileEdit() { open(new ProfileEditFragment()); }
-    void openTrip(String tripId) { trips.select(tripId); openSelectedTrip(); }
+    void openTrip(String tripId) { trips.select(tripId); open(new TripDetailFragment()); }
     void openImportJob(String jobId) { trips.openImportJob(jobId); open(new PlaceImportFragment()); }
 
     /** A link import may have finished while STOG was in the background; refresh the bell badge on return. */
@@ -384,7 +384,14 @@ public final class MainFragment extends Fragment {
         return true;
     }
 
-    void openSelectedTrip() { open(new TripDetailFragment()); }
+    public void openSelectedTrip() {
+        if (!signedIn) return;
+        getChildFragmentManager().beginTransaction().setReorderingAllowed(true)
+                .setCustomAnimations(R.anim.trip_card_forward, R.anim.trip_card_forward,
+                        R.anim.trip_card_back, R.anim.trip_card_back)
+                .replace(R.id.trip_product_container, new TripDetailFragment())
+                .addToBackStack(null).commit();
+    }
 
     private void selectLogin() {
         clearPasswords();
@@ -567,7 +574,7 @@ public final class MainFragment extends Fragment {
         swap.replace(R.id.trip_product_container, fragment, tag).runOnCommit(this::updateToolbar).commit();
     }
 
-    static boolean motionEnabled(Context context) {
+    public static boolean motionEnabled(Context context) {
         boolean animators = Build.VERSION.SDK_INT >= 26 ? ValueAnimator.areAnimatorsEnabled()
                 : Settings.Global.getFloat(context.getContentResolver(), Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f;
         return animators && Settings.Global.getFloat(context.getContentResolver(), Settings.Global.TRANSITION_ANIMATION_SCALE, 1f) > 0f;

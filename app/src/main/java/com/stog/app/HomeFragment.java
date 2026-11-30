@@ -1,5 +1,6 @@
 package com.stog.app;
 
+import android.animation.Animator;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -15,6 +16,7 @@ import com.stog.app.databinding.FragmentHomeBinding;
 import com.stog.app.databinding.ItemTripBinding;
 import com.stog.app.databinding.ViewHomeStatBinding;
 import com.stog.app.trip.TripCard;
+import com.stog.app.trip.TripDetailFragment;
 import com.stog.app.trip.TripViewModel;
 import com.stog.app.record.CellMapController;
 import com.stog.app.record.RecordViewModel;
@@ -109,6 +111,10 @@ public final class HomeFragment extends Fragment {
             model.select(trip.tripId());
             ((MainFragment) requireParentFragment()).openSelectedTrip();
         });
+    }
+
+    @Override public Animator onCreateAnimator(int transit, boolean enter, int nextAnim) {
+        return TripDetailFragment.cardAnimator(this, enter, nextAnim);
     }
 
     @Override public void onDestroyView() {

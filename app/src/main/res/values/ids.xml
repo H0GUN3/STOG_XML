@@ -6,4 +6,6 @@
     <item name="map_cell_tap" type="id" />
     <item name="map_cell_badge_click" type="id" />
     <item name="avatar_user" type="id" />
+    <item name="trip_card_forward" type="anim">@android:anim/fade_in</item>
+    <item name="trip_card_back" type="anim">@android:anim/fade_out</item>
 </resources>
