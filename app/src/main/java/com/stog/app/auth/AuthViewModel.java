@@ -18,29 +18,31 @@ public final class AuthViewModel extends ViewModel {
     private static volatile DebugFixture debugFixture;
 
     private final AuthApiClient api;
+    /** The app-wide client outlives this ViewModel (a reopened Activity reuses it), so only an injected test client is closed here. */
+    private final boolean ownsApi;
     private final AuthStateMachine machine;
     private final MutableLiveData<AuthStateMachine.State> state = new MutableLiveData<>();
     private final MutableLiveData<TripItemReadState> tripItemState =
             new MutableLiveData<>(TripItemReadState.of(TripItemReadState.Kind.IDLE));
 
     private AuthViewModel() {
-        api = null;
+        api = null; ownsApi = false;
         machine = new AuthStateMachine(false, new NoSessionGateway());
         machine.setStateListener(state::setValue);
     }
 
     private AuthViewModel(Context context) {
-        api = com.stog.app.StogApplication.api(context);
+        api = com.stog.app.StogApplication.api(context); ownsApi = false;
         machine = new AuthStateMachine(true, api);
         machine.setStateListener(state::setValue);
     }
     AuthViewModel(AuthStateMachine machine) {
-        this.api = null;
+        this.api = null; this.ownsApi = false;
         this.machine = machine;
         machine.setStateListener(state::setValue);
     }
     AuthViewModel(AuthApiClient api, AuthStateMachine machine) {
-        this.api = api;
+        this.api = api; this.ownsApi = true;
         this.machine = machine;
         machine.setStateListener(state::setValue);
     }
@@ -146,7 +148,7 @@ public final class AuthViewModel extends ViewModel {
 
     @Override protected void onCleared() {
         machine.cancelPending();
-        if (api != null) api.close();
+        if (api != null && ownsApi) api.close();
     }
 
     static void installDebugFixture(DebugFixture fixture) {
