@@ -1,9 +1,13 @@
 package com.stog.app;
 
+import android.animation.ValueAnimator;
+import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Rect;
+import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.Gravity;
@@ -25,6 +29,7 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
+import androidx.fragment.app.FragmentTransaction;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.google.android.material.color.MaterialColors;
@@ -555,7 +560,17 @@ public final class MainFragment extends Fragment {
         Fragment current = getChildFragmentManager().findFragmentById(R.id.trip_product_container);
         if (current != null && tag.equals(current.getTag())) return;
         getChildFragmentManager().popBackStack(null, androidx.fragment.app.FragmentManager.POP_BACK_STACK_INCLUSIVE);
-        getChildFragmentManager().beginTransaction().replace(R.id.trip_product_container, fragment, tag).runOnCommit(this::updateToolbar).commit();
+        FragmentTransaction swap = getChildFragmentManager().beginTransaction().setReorderingAllowed(true);
+        if (current != null && motionEnabled(requireContext())) {
+            swap.setCustomAnimations(R.animator.tab_fade_in, R.animator.tab_fade_out);
+        }
+        swap.replace(R.id.trip_product_container, fragment, tag).runOnCommit(this::updateToolbar).commit();
+    }
+
+    static boolean motionEnabled(Context context) {
+        boolean animators = Build.VERSION.SDK_INT >= 26 ? ValueAnimator.areAnimatorsEnabled()
+                : Settings.Global.getFloat(context.getContentResolver(), Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f;
+        return animators && Settings.Global.getFloat(context.getContentResolver(), Settings.Global.TRANSITION_ANIMATION_SCALE, 1f) > 0f;
     }
 
     private void open(Fragment fragment) {
