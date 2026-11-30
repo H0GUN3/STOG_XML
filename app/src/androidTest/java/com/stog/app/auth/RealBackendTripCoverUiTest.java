@@ -106,20 +106,20 @@ public final class RealBackendTripCoverUiTest {
             TripViewModel model = tripModel(scenario); awaitList(model);
             onView(withText("R2b 실제 대표 이미지")).perform(click()); awaitDetail(model);
 
-            onView(withId(R.id.trip_cover_select)).perform(scrollTo(), click());
+            com.stog.app.trip.TripDetailMore.choose(R.string.trip_cover_select);
             InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
             onView(withId(R.id.trip_cover_status)).check(matches(withText(R.string.trip_cover_permission)));
 
             awaitCoverKindAfterAction(model, TripViewModel.CoverKind.PREVIEW,
                 () -> selectNativeDocument("stog-r2b-native-green.png",
-                    () -> onView(withId(R.id.trip_cover_select)).perform(scrollTo(), click())));
+                    () -> com.stog.app.trip.TripDetailMore.choose(R.string.trip_cover_select)));
             assertImageColor(scenario, 0xff1f8f55, 45);
             screenshot(scenario, "01-native-picker-preview-portrait.png");
 
             String initialCoverId;
             try (RemoteImageProbe remote = RemoteImageProbe.install(scenario, model, 0xff1f8f55, 55)) {
                 awaitCoverKindAfterAction(model, TripViewModel.CoverKind.CONTENT,
-                    () -> onView(withId(R.id.trip_cover_upload)).perform(scrollTo(), click()));
+                    () -> com.stog.app.trip.TripDetailMore.choose(R.string.trip_cover_upload));
                 initialCoverId = remote.awaitCoverId();
             }
             screenshot(scenario, "02-real-backend-sanitized-green.png");
@@ -134,17 +134,13 @@ public final class RealBackendTripCoverUiTest {
             generatedDocuments.add(generatedPng(context, "stog-r2b-native-blue.png", 0xff2456d8));
             awaitCoverKindAfterAction(model, TripViewModel.CoverKind.PREVIEW,
                 () -> selectNativeDocument("stog-r2b-native-blue.png",
-                    () -> onView(withId(R.id.trip_cover_select)).perform(scrollTo(), click())));
+                    () -> com.stog.app.trip.TripDetailMore.choose(R.string.trip_cover_select)));
             control(controlPort, "/drop-next-cover-response");
-            awaitCoverKindAfterAction(model, TripViewModel.CoverKind.ERROR, () -> scenario.onActivity(activity -> {
-                android.view.View upload = activity.findViewById(R.id.trip_cover_upload);
-                assertTrue("replacement upload control must be enabled", upload.isEnabled());
-                assertTrue("replacement upload control did not dispatch", upload.performClick());
-            }));
+            awaitCoverKindAfterAction(model, TripViewModel.CoverKind.ERROR, () -> com.stog.app.trip.TripDetailMore.choose(R.string.trip_cover_upload));
             String replacementCoverId;
             try (RemoteImageProbe remote = RemoteImageProbe.install(scenario, model, 0xff2456d8, 55)) {
                 awaitCoverKindAfterAction(model, TripViewModel.CoverKind.CONTENT,
-                    () -> onView(withId(R.id.trip_cover_upload)).perform(scrollTo(), click()));
+                    () -> com.stog.app.trip.TripDetailMore.choose(R.string.trip_cover_upload));
                 replacementCoverId = remote.awaitCoverId();
             }
             assertFalse(initialCoverId.equals(replacementCoverId));
@@ -164,12 +160,12 @@ public final class RealBackendTripCoverUiTest {
             AuthApiClient.Trip afterRemoval = detail(owner, trip.tripId());
             awaitDetailVersionAfterAction(model, afterRemoval.planVersion(), () -> model.loadDetail());
 
-            onView(withId(R.id.trip_cover_remove)).perform(scrollTo(), click());
+            com.stog.app.trip.TripDetailMore.choose(R.string.trip_cover_remove);
             onView(withText(R.string.trip_confirm_cover_remove_title)).check(matches(isDisplayed()));
             screenshot(scenario, "04-remove-confirmation-cancel.png");
             onView(withText(R.string.trip_confirm_cancel)).perform(click());
             assertEquals(replacementCoverId, detail(owner, trip.tripId()).cover().coverId());
-            onView(withId(R.id.trip_cover_remove)).perform(scrollTo(), click());
+            com.stog.app.trip.TripDetailMore.choose(R.string.trip_cover_remove);
             awaitCoverKindAfterAction(model, TripViewModel.CoverKind.MISSING,
                 () -> onView(withText(R.string.trip_confirm_continue)).perform(click()));
             awaitDetailWithoutCover(model);

@@ -167,9 +167,8 @@ public final class TripMembersRenderingUiTest {
                 reach(withText("멤버 렌더 회귀 여행"));
                 onView(withText("멤버 렌더 회귀 여행")).perform(click());
                 assertTrue("detail fixture did not render", detailReady.await(10, TimeUnit.SECONDS));
-                reach(withId(R.id.trip_detail_members));
                 CountDownLatch membersReady = observeMembers(model.get());
-                onView(withId(R.id.trip_detail_members)).perform(click());
+                com.stog.app.trip.TripDetailMore.choose(R.string.trip_members_action);
                 assertTrue("member fixture did not reach CONTENT(2)", membersReady.await(10, TimeUnit.SECONDS));
                 if (rotatedDevice) {
                     assertPortraitUnderDeviceRotation(scenario, 1);
@@ -349,10 +348,10 @@ public final class TripMembersRenderingUiTest {
                 CountDownLatch detailReady = observeDetail(model.get());
                 onView(withText("멤버 렌더 회귀 여행")).perform(click());
                 assertTrue("detail fixture did not render", detailReady.await(10, TimeUnit.SECONDS));
-                onView(withId(R.id.trip_detail_members)).perform(scrollTo()).check(matches(isDisplayed()));
+                com.stog.app.trip.TripDetailMore.assertOffered(R.string.trip_members_action);
 
                 CountDownLatch membersReady = observeMembers(model.get());
-                onView(withId(R.id.trip_detail_members)).perform(click());
+                com.stog.app.trip.TripDetailMore.choose(R.string.trip_members_action);
                 assertTrue("member fixture did not reach CONTENT(2)", membersReady.await(10, TimeUnit.SECONDS));
                 awaitMemberPreDraw(scenario);
                 assertListContract(scenario);

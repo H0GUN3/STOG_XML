@@ -34,7 +34,7 @@ public final class ConfiguredAuthUiTest {
             assertNotNull(session.restore.get());
             scenario.onActivity(activity -> session.restore.get().completed(false));
             onView(withId(R.id.auth_title)).check(matches(withText(R.string.auth_login_title)));
-            onView(withId(R.id.auth_signup_mode)).perform(click());
+            onView(withId(R.id.auth_switch_mode)).perform(click());
             onView(withId(R.id.auth_display_name)).check(matches(isDisplayed()));
             onView(withId(R.id.auth_username)).perform(replaceText("traveler01"));
             onView(withId(R.id.auth_display_name)).perform(replaceText("여행자"));
@@ -43,7 +43,7 @@ public final class ConfiguredAuthUiTest {
             onView(withId(R.id.auth_primary_action)).perform(click());
             onView(withId(R.id.auth_error)).check(matches(withText(R.string.auth_password_not_acceptable)));
 
-            onView(withId(R.id.auth_login_mode)).perform(click());
+            onView(withId(R.id.auth_switch_mode)).perform(click());
             onView(withId(R.id.auth_password)).perform(replaceText("J7!q2V#x"));
             onView(withId(R.id.auth_primary_action)).perform(click());
             assertNotNull(session.login.get());

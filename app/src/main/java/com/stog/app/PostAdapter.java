@@ -32,7 +32,6 @@ final class PostAdapter extends RecyclerView.Adapter<PostAdapter.Holder> {
     private final AuthApiClient api;
     private final Actions actions;
     private List<Social.Post> posts = List.of();
-    @Nullable private String myUserId;
 
     PostAdapter(AuthApiClient api, Actions actions) {
         this.api = api;
@@ -41,7 +40,6 @@ final class PostAdapter extends RecyclerView.Adapter<PostAdapter.Holder> {
     }
 
     void submit(List<Social.Post> next) { posts = next; notifyDataSetChanged(); }
-    void setMyUserId(@Nullable String userId) { myUserId = userId; notifyDataSetChanged(); }
     int positionOf(String postId) { for (int index = 0; index < posts.size(); index++) if (posts.get(index).postId().equals(postId)) return index; return -1; }
 
     @Override public long getItemId(int position) { return posts.get(position).postId().hashCode(); }
@@ -65,7 +63,6 @@ final class PostAdapter extends RecyclerView.Adapter<PostAdapter.Holder> {
         view.postPlace.setVisibility(post.placeName() == null ? View.GONE : View.VISIBLE);
         bindAvatar(api, view.postAvatar, post.author());
         view.postHeader.setOnClickListener(ignored -> actions.profile(post.author().userId()));
-        view.postMore.setVisibility(post.author().userId().equals(myUserId) ? View.VISIBLE : View.GONE);
         view.postMore.setOnClickListener(ignored -> actions.more(post));
         PhotoAdapter photos = new PhotoAdapter(api, post);
         view.postPhotos.setAdapter(photos);
@@ -105,9 +102,10 @@ final class PostAdapter extends RecyclerView.Adapter<PostAdapter.Holder> {
         view.postCommentCount.setText(String.valueOf(post.commentCount()));
         view.postSave.setVisibility(post.placeId() == null ? View.INVISIBLE : View.VISIBLE);
         view.postSave.setOnClickListener(ignored -> actions.place(post.placeId()));
-        view.postCaption.setText(post.caption().isEmpty() ? post.author().displayName()
-            : view.getRoot().getContext().getString(R.string.post_caption_line, post.author().displayName(), post.caption()));
-        view.postDate.setText(Social.localDate(post.createdAt()));
+        view.postCaption.setText(post.caption());
+        view.postCaption.setVisibility(post.caption().isEmpty() ? View.GONE : View.VISIBLE);
+        String date = Social.localDate(post.createdAt());
+        view.postDate.setText(post.edited() ? view.getRoot().getContext().getString(R.string.post_edited_date, date) : date);
     }
 
     private static boolean located(Social.Post post, int index) {

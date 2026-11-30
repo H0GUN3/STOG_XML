@@ -11,7 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** SOCIAL-001 profiles: name, bio, profile image and the counters shown on a profile. */
+/** SOCIAL-001 profiles: name, bio, profile image and the counters shown on a profile. SOCIAL-002 follows and blocks between users. */
 @Service
 final class ProfileService {
     static final int MAX_BIO = 150;
@@ -21,15 +21,23 @@ final class ProfileService {
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transaction;
     private final SocialImageStorage images;
+    private final NotificationService notifications;
 
     record UserRef(UUID userId, String displayName, boolean hasProfileImage) {}
     record Profile(UUID userId, String displayName, String bio, boolean hasProfileImage, long cellCount, long tripCount, long likeCount,
-        long postCount, long regionCount, boolean me) {}
+        long postCount, long regionCount, boolean me, long followerCount, long followingCount, boolean following, boolean blocked) {}
+    record FollowState(boolean following, long followerCount) {}
     /** A PATCH: null fields stay unchanged; an empty bio removes it. */
     record Change(String displayName, String bio) {}
 
-    ProfileService(JdbcTemplate jdbc, PlatformTransactionManager transactions, SocialImageStorage images) {
-        this.jdbc = jdbc; this.transaction = new TransactionTemplate(transactions); this.images = images;
+    ProfileService(JdbcTemplate jdbc, PlatformTransactionManager transactions, SocialImageStorage images, NotificationService notifications) {
+        this.jdbc = jdbc; this.transaction = new TransactionTemplate(transactions); this.images = images; this.notifications = notifications;
+    }
+
+    /** SQL condition: a block exists between users {@code a} and {@code b} in either direction. Each expression appears twice (a, b, b, a). */
+    static String blocked(String a, String b) {
+        return "EXISTS (SELECT 1 FROM user_block ub WHERE (ub.blocker_user_id=" + a + " AND ub.blocked_user_id=" + b + ") OR (ub.blocker_user_id=" + b
+            + " AND ub.blocked_user_id=" + a + "))";
     }
 
     static UserRef user(ResultSet rs, int first) throws SQLException {
@@ -42,12 +50,73 @@ final class ProfileService {
                 + "(SELECT count(*) FROM trip_member m JOIN trip t ON t.id=m.trip_id WHERE m.user_id=u.id AND t.deleted_at IS NULL),"
                 + "(SELECT count(*) FROM post_like l JOIN post p ON p.id=l.post_id WHERE p.author_user_id=u.id AND " + PostService.VISIBLE + "),"
                 + "(SELECT count(*) FROM post p WHERE p.author_user_id=u.id AND " + PostService.VISIBLE + "),"
-                + "(SELECT count(DISTINCT c.sigungu_code) FROM user_cell c WHERE c.owner_user_id=u.id AND c.sigungu_code IS NOT NULL) "
-                + "FROM stog_user u WHERE u.id=?",
+                + "(SELECT count(DISTINCT c.sigungu_code) FROM user_cell c WHERE c.owner_user_id=u.id AND c.sigungu_code IS NOT NULL),"
+                + "(SELECT count(*) FROM user_follow f WHERE f.followee_user_id=u.id),(SELECT count(*) FROM user_follow f WHERE f.follower_user_id=u.id),"
+                + "EXISTS (SELECT 1 FROM user_follow f WHERE f.follower_user_id=? AND f.followee_user_id=u.id),"
+                + "EXISTS (SELECT 1 FROM user_block b WHERE b.blocker_user_id=? AND b.blocked_user_id=u.id) "
+                // Someone who blocked the viewer looks like a missing user; a user the viewer blocked stays visible with is_blocked.
+                + "FROM stog_user u WHERE u.id=? AND NOT EXISTS (SELECT 1 FROM user_block b WHERE b.blocker_user_id=u.id AND b.blocked_user_id=?)",
             (rs, row) -> new Profile(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getBoolean(4), rs.getLong(5), rs.getLong(6),
-                rs.getLong(7), rs.getLong(8), rs.getLong(9), viewer.equals(userId)), userId);
+                rs.getLong(7), rs.getLong(8), rs.getLong(9), viewer.equals(userId), rs.getLong(10), rs.getLong(11), rs.getBoolean(12), rs.getBoolean(13)),
+            viewer, viewer, userId, viewer);
         if (rows.isEmpty()) throw SocialException.userNotFound();
         return rows.get(0);
+    }
+
+    /** Idempotent. The followee is notified once per pair, however often the follow is toggled. */
+    FollowState follow(UUID me, UUID target) {
+        return transaction.execute(status -> {
+            lockReachable(me, target);
+            if (jdbc.update("INSERT INTO user_follow(follower_user_id,followee_user_id) VALUES (?,?) ON CONFLICT DO NOTHING", me, target) == 1)
+                notifications.userFollowed(target, me);
+            return followState(me, target);
+        });
+    }
+
+    FollowState unfollow(UUID me, UUID target) {
+        return transaction.execute(status -> {
+            lockReachable(me, target);
+            jdbc.update("DELETE FROM user_follow WHERE follower_user_id=? AND followee_user_id=?", me, target);
+            return followState(me, target);
+        });
+    }
+
+    /** Idempotent. Follows in both directions end in the same transaction. */
+    void block(UUID me, UUID target) {
+        transaction.executeWithoutResult(status -> {
+            lockPair(me, target);
+            jdbc.update("INSERT INTO user_block(blocker_user_id,blocked_user_id) VALUES (?,?) ON CONFLICT DO NOTHING", me, target);
+            jdbc.update("DELETE FROM user_follow WHERE (follower_user_id=? AND followee_user_id=?) OR (follower_user_id=? AND followee_user_id=?)",
+                me, target, target, me);
+        });
+    }
+
+    void unblock(UUID me, UUID target) {
+        transaction.executeWithoutResult(status -> {
+            lockPair(me, target);
+            jdbc.update("DELETE FROM user_block WHERE blocker_user_id=? AND blocked_user_id=?", me, target);
+        });
+    }
+
+    /**
+     * Locks both users in id order so a follow and a block of the same pair cannot interleave (a follow committed after a block's cleanup).
+     * NO KEY UPDATE leaves inserts that only reference the users unblocked.
+     */
+    private void lockPair(UUID me, UUID target) {
+        if (me.equals(target)) throw SocialException.invalid();
+        if (jdbc.queryForList("SELECT id FROM stog_user WHERE id IN (?,?) ORDER BY id FOR NO KEY UPDATE", UUID.class, me, target).size() != 2)
+            throw SocialException.userNotFound();
+    }
+
+    private void lockReachable(UUID me, UUID target) {
+        lockPair(me, target);
+        if (Boolean.TRUE.equals(jdbc.queryForObject("SELECT " + blocked("?", "?"), Boolean.class, me, target, target, me)))
+            throw SocialException.userNotFound();
+    }
+
+    private FollowState followState(UUID me, UUID target) {
+        return jdbc.queryForObject("SELECT count(*),bool_or(follower_user_id=?) FROM user_follow WHERE followee_user_id=?",
+            (rs, row) -> new FollowState(rs.getBoolean(2), rs.getLong(1)), me, target);
     }
 
     Profile update(UUID me, Change change) {

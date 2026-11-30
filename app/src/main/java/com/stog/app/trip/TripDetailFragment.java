@@ -9,7 +9,11 @@ import android.content.ContentResolver;
 import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
+import android.annotation.SuppressLint;
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
+import androidx.core.view.ViewCompat;
+import com.google.android.material.color.MaterialColors;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
@@ -52,6 +56,10 @@ public final class TripDetailFragment extends Fragment {
     private long imageGeneration;
     private long selectionGeneration;
     private Bitmap displayedCoverBitmap;
+    private boolean coverSelectEnabled = true;
+    private boolean coverUploadEnabled;
+    private boolean coverRemoveEnabled;
+    private android.app.Dialog moreDialog;
     private static volatile Uri debugPickerUri;
     private static volatile DebugPreparationHook debugPreparationHook;
     private final ActivityResultLauncher<String[]> picker = registerForActivityResult(new ActivityResultContracts.OpenDocument(), this::selectedDocument);
@@ -66,14 +74,34 @@ public final class TripDetailFragment extends Fragment {
     @Override public void onViewCreated(@NonNull View view, @Nullable Bundle state) {
         model = new ViewModelProvider(requireParentFragment()).get(TripViewModel.class);
         binding.getRoot().getViewTreeObserver().addOnScrollChangedListener(basketSpacing);
-        binding.tripDetailRetry.setOnClickListener(ignored -> model.loadDetail()); binding.tripAddPlace.setOnClickListener(ignored -> open(new PlaceSearchFragment())); binding.tripDetailEdit.setOnClickListener(ignored -> open(new TripEditFragment())); binding.tripDetailMembers.setOnClickListener(ignored -> open(new TripMembersFragment())); binding.tripDetailShare.setOnClickListener(ignored -> model.shareInvitation()); binding.tripDetailStopShare.setOnClickListener(ignored -> model.stopInvitation()); binding.tripDetailLeave.setOnClickListener(ignored -> confirm(R.string.trip_confirm_leave_title, model::leaveTrip)); binding.tripDetailDelete.setOnClickListener(ignored -> confirm(R.string.trip_confirm_delete_title, model::deleteTrip));
+        binding.tripDetailRetry.setOnClickListener(ignored -> model.loadDetail()); binding.tripAddPlace.setOnClickListener(ignored -> open(new PlaceSearchFragment())); binding.tripDetailShare.setOnClickListener(ignored -> model.shareInvitation());
         bindRecordSession();
         schedule = new ViewModelProvider(requireParentFragment()).get(TripScheduleViewModel.class);
         schedule.state().observe(getViewLifecycleOwner(), this::renderSchedule);
         if (model.selectedTripId() != null) schedule.load(model.selectedTripId());
-        binding.tripCoverSelect.setOnClickListener(ignored -> { long selection = ++selectionGeneration; Uri injected = BuildConfig.DEBUG ? debugPickerUri : null; if (injected != null) selectedDocument(injected, selection); else picker.launch(new String[]{"image/jpeg", "image/png"}); }); binding.tripCoverUpload.setOnClickListener(ignored -> model.submitCover()); binding.tripCoverRemove.setOnClickListener(ignored -> confirm(R.string.trip_confirm_cover_remove_title, model::removeCover));
         model.detail().observe(getViewLifecycleOwner(), this::render); model.collaboration().observe(getViewLifecycleOwner(), this::renderCollaboration); model.cover().observe(getViewLifecycleOwner(), this::renderCover); model.loadDetail();
     }
+    /** Header "more" menu: cover image, trip edit, and member management live here instead of on the page. */
+    public void showMoreMenu() {
+        if (binding == null || model == null) return;
+        TripViewModel.DetailState state = model.detail().getValue();
+        if (state == null || state.trip() == null) return;
+        boolean admin = "ADMIN".equals(state.trip().role());
+        List<CharSequence> labels = new ArrayList<>(); List<Runnable> actions = new ArrayList<>();
+        if (coverSelectEnabled) { labels.add(getText(R.string.trip_cover_select)); actions.add(this::pickCover); }
+        if (coverUploadEnabled) { labels.add(getText(R.string.trip_cover_upload)); actions.add(model::submitCover); }
+        if (coverRemoveEnabled) { labels.add(getText(R.string.trip_cover_remove)); actions.add(() -> confirm(R.string.trip_confirm_cover_remove_title, model::removeCover)); }
+        labels.add(getText(R.string.trip_edit_action)); actions.add(() -> open(new TripEditFragment()));
+        if (admin) { labels.add(getText(R.string.trip_members_action)); actions.add(() -> open(new TripMembersFragment())); }
+        if (admin) { labels.add(getText(R.string.trip_stop_share_action)); actions.add(model::stopInvitation); }
+        if (admin) { labels.add(getText(R.string.trip_delete_action)); actions.add(() -> confirm(R.string.trip_confirm_delete_title, model::deleteTrip)); }
+        else { labels.add(getText(R.string.trip_leave_action)); actions.add(() -> confirm(R.string.trip_confirm_leave_title, model::leaveTrip)); }
+        if (moreDialog != null) moreDialog.dismiss();
+        moreDialog = new MaterialAlertDialogBuilder(requireContext())
+            .setItems(labels.toArray(new CharSequence[0]), (dialog, which) -> actions.get(which).run()).create();
+        AppWindowBars.show(moreDialog);
+    }
+    private void pickCover() { long selection = ++selectionGeneration; Uri injected = BuildConfig.DEBUG ? debugPickerUri : null; if (injected != null) selectedDocument(injected, selection); else picker.launch(new String[]{"image/jpeg", "image/png"}); }
     private void selectedDocument(Uri uri) { selectedDocument(uri, selectionGeneration); }
     private void selectedDocument(Uri uri, long selection) {
         if (uri == null || !selectionCurrent(selection, model == null ? null : model.selectedTripId())) { if (binding != null) model.coverPermissionDenied(); return; }
@@ -97,20 +125,20 @@ public final class TripDetailFragment extends Fragment {
         if (state.kind() == TripViewModel.DetailKind.IDLE && model.selectedTripId() == null) { requireParentFragment().getChildFragmentManager().popBackStack(null, androidx.fragment.app.FragmentManager.POP_BACK_STACK_INCLUSIVE); return; }
         boolean loading = state.kind() == TripViewModel.DetailKind.LOADING; binding.tripDetailProgress.setVisibility(loading ? View.VISIBLE : View.GONE); binding.tripDetailRetry.setVisibility(state.kind() == TripViewModel.DetailKind.ERROR ? View.VISIBLE : View.GONE);
         binding.tripAddPlace.setVisibility(state.kind() == TripViewModel.DetailKind.CONTENT && state.trip() != null ? View.VISIBLE : View.GONE);
-        if (state.trip() == null) { invalidateAndClearDisplayedCover(); binding.tripDetailName.setText(loading ? R.string.trip_detail_loading : R.string.trips_error); binding.tripDetailMeta.setText(""); notice(binding.tripBasketStatus, ""); binding.tripCollaborationCard.setVisibility(View.GONE); return; }
+        if (state.trip() == null) { invalidateAndClearDisplayedCover(); binding.tripDetailName.setText(loading ? R.string.trip_detail_loading : R.string.trips_error); binding.tripDetailMeta.setText(""); notice(binding.tripBasketStatus, ""); binding.tripDetailShare.setVisibility(View.GONE); return; }
          AuthApiClient.Trip trip = state.trip(); binding.tripDetailName.setText(trip.name() == null ? getString(R.string.trip_title_missing) : trip.name()); String region = trip.regionLabel() == null ? getString(R.string.trip_region_missing) : trip.regionLabel(); binding.tripDetailMeta.setText(getString(R.string.trip_detail_meta, region, trip.startDate(), trip.endDate(), status(trip.status()), role(trip.role()), trip.memberCount()));
         renderBasket(state);
         renderSchedule(schedule.state().getValue());
         renderTripMap();
-        boolean admin = "ADMIN".equals(trip.role()); binding.tripCollaborationCard.setVisibility(View.VISIBLE); binding.tripDetailEdit.setVisibility(View.VISIBLE); binding.tripDetailMembers.setVisibility(admin ? View.VISIBLE : View.GONE); binding.tripDetailShare.setVisibility(admin ? View.VISIBLE : View.GONE); binding.tripDetailStopShare.setVisibility(admin ? View.VISIBLE : View.GONE); binding.tripDetailDelete.setVisibility(admin ? View.VISIBLE : View.GONE); binding.tripDetailLeave.setVisibility(admin ? View.GONE : View.VISIBLE);
+        boolean admin = "ADMIN".equals(trip.role()); binding.tripDetailShare.setVisibility(admin ? View.VISIBLE : View.GONE);
         loadDisplayCover(trip.cover());
     }
     private String status(String value) { return getString(switch (value) { case "UPCOMING" -> R.string.trip_status_upcoming; case "PAST" -> R.string.trip_status_past; default -> R.string.trip_status_ongoing; }); }
     private String role(String value) { return getString("ADMIN".equals(value) ? R.string.trip_role_admin : R.string.trip_role_member); }
     private void loadDisplayCover(AuthApiClient.Cover value) {
         final long request = ++imageGeneration; clearDisplayedCover();
-        if (value == null) { notice(binding.tripCoverStatus, getText(R.string.trip_cover_missing)); binding.tripCoverRemove.setEnabled(false); return; }
-        notice(binding.tripCoverStatus, getText(R.string.trip_cover_loading)); binding.tripCoverRemove.setEnabled(true);
+        if (value == null) { notice(binding.tripCoverStatus, getText(R.string.trip_cover_missing)); coverRemoveEnabled = false; return; }
+        notice(binding.tripCoverStatus, getText(R.string.trip_cover_loading)); coverRemoveEnabled = true;
         model.loadCoverImage(value, false, result -> {
             if (binding == null || request != imageGeneration) { if (result.bitmap() != null) result.bitmap().recycle(); return; }
             clearDisplayedCover();
@@ -119,7 +147,7 @@ public final class TripDetailFragment extends Fragment {
         });
     }
     private void renderCover(TripViewModel.CoverState state) {
-        if (binding == null) return; boolean uploading = state.kind() == TripViewModel.CoverKind.UPLOADING; binding.tripCoverSelect.setEnabled(!uploading); binding.tripCoverUpload.setEnabled(state.kind() == TripViewModel.CoverKind.PREVIEW || state.kind() == TripViewModel.CoverKind.ERROR);
+        if (binding == null) return; boolean uploading = state.kind() == TripViewModel.CoverKind.UPLOADING; coverSelectEnabled = !uploading; coverUploadEnabled = state.kind() == TripViewModel.CoverKind.PREVIEW || state.kind() == TripViewModel.CoverKind.ERROR;
         if (state.preview() != null) { imageGeneration++; clearDisplayedCover(); binding.tripCoverImage.setImageBitmap(state.preview()); binding.tripCoverImage.setVisibility(View.VISIBLE); }
         else if (state.kind() == TripViewModel.CoverKind.MISSING || state.kind() == TripViewModel.CoverKind.AUTH_ENDED) invalidateAndClearDisplayedCover();
         int message = switch (state.kind()) { case PREVIEW -> R.string.trip_cover_preview; case UPLOADING -> R.string.trip_cover_uploading; case MISSING -> R.string.trip_cover_missing; case ERROR -> R.string.trip_cover_error; case PERMISSION_DENIED -> R.string.trip_cover_permission; case VERSION_CONFLICT -> R.string.trip_cover_conflict; default -> 0; }; if (message != 0) notice(binding.tripCoverStatus, getText(message));
@@ -130,7 +158,7 @@ public final class TripDetailFragment extends Fragment {
         if (displayedCoverBitmap != null && !displayedCoverBitmap.isRecycled()) displayedCoverBitmap.recycle();
         displayedCoverBitmap = null;
     }
-    private void renderCollaboration(TripViewModel.CollaborationState state) { binding.tripDetailCollaborationStatus.setText(switch (state.kind()) { case LOADING -> getString(R.string.trip_collaboration_loading); case RETRYABLE_ERROR -> getString(R.string.trip_collaboration_retryable); case VERSION_CONFLICT -> getString(R.string.trip_collaboration_conflict); case DATE_RANGE_CONFLICT -> getString(R.string.trip_collaboration_date_conflict); case ADMIN_REQUIRED -> getString(R.string.trip_collaboration_forbidden); case LAST_ADMIN_REQUIRED -> getString(R.string.trip_collaboration_last_admin); case INVITATION_UNUSABLE -> getString(R.string.trip_collaboration_invite_unusable); default -> ""; }); String inviteUri = model.consumePendingShareUri(); if (inviteUri != null) { shareInvitation(inviteUri); model.invitationShared(); } }
+    private void renderCollaboration(TripViewModel.CollaborationState state) { notice(binding.tripDetailCollaborationStatus, switch (state.kind()) { case LOADING -> getString(R.string.trip_collaboration_loading); case RETRYABLE_ERROR -> getString(R.string.trip_collaboration_retryable); case VERSION_CONFLICT -> getString(R.string.trip_collaboration_conflict); case DATE_RANGE_CONFLICT -> getString(R.string.trip_collaboration_date_conflict); case ADMIN_REQUIRED -> getString(R.string.trip_collaboration_forbidden); case LAST_ADMIN_REQUIRED -> getString(R.string.trip_collaboration_last_admin); case INVITATION_UNUSABLE -> getString(R.string.trip_collaboration_invite_unusable); default -> ""; }); String inviteUri = model.consumePendingShareUri(); if (inviteUri != null) { shareInvitation(inviteUri); model.invitationShared(); } }
     private void confirm(int title, Runnable action) { AppWindowBars.show(new MaterialAlertDialogBuilder(requireContext()).setTitle(title).setMessage(R.string.trip_confirm_body).setNegativeButton(R.string.trip_confirm_cancel, null).setPositiveButton(R.string.trip_confirm_continue, (dialog, which) -> action.run()).create()); }
     private void bindRecordSession() {
         records = new ViewModelProvider(requireActivity()).get(com.stog.app.record.RecordViewModel.class);
@@ -229,6 +257,8 @@ public final class TripDetailFragment extends Fragment {
             row.tripRowAction.setText(R.string.schedule_add);
             row.tripRowAction.setVisibility(editable ? View.VISIBLE : View.GONE);
             row.tripRowAction.setOnClickListener(ignored -> pickDay(item.tripItemId()));
+            row.tripRowDelete.setVisibility(editable ? View.VISIBLE : View.GONE);
+            row.tripRowDelete.setOnClickListener(ignored -> confirmDelete(item.tripItemId()));
             binding.tripBasketRows.addView(row.getRoot());
         }
         sizeBasket();
@@ -295,10 +325,15 @@ public final class TripDetailFragment extends Fragment {
                 row.adetailLineDown.setVisibility(position + 1 < items.size() ? View.VISIBLE : View.INVISIBLE);
                 row.tripRowName.setText(name);
                 row.tripRowName.setContentDescription(getString(R.string.schedule_row, target, name));
-                row.tripRowUp.setVisibility(editable && position > 0 ? View.VISIBLE : View.GONE);
-                row.tripRowDown.setVisibility(editable && position < items.size() - 1 ? View.VISIBLE : View.GONE);
-                row.tripRowUp.setOnClickListener(ignored -> schedule.place(item.tripItemId(), date, target - 1, state.planVersion(), model::loadDetail));
-                row.tripRowDown.setOnClickListener(ignored -> schedule.place(item.tripItemId(), date, target + 1, state.planVersion(), model::loadDetail));
+                boolean movable = editable && items.size() > 1;
+                row.tripRowDrag.setVisibility(movable ? View.VISIBLE : View.GONE);
+                if (movable) enableDrag(row.getRoot(), row.tripRowDrag, position, items.size(), item.tripItemId(), date, state.planVersion());
+                if (editable && position > 0) ViewCompat.addAccessibilityAction(row.getRoot(), getString(R.string.schedule_move_up),
+                    (view, arguments) -> { schedule.place(item.tripItemId(), date, target - 1, state.planVersion(), model::loadDetail); return true; });
+                if (editable && position < items.size() - 1) ViewCompat.addAccessibilityAction(row.getRoot(), getString(R.string.schedule_move_down),
+                    (view, arguments) -> { schedule.place(item.tripItemId(), date, target + 1, state.planVersion(), model::loadDetail); return true; });
+                row.tripRowDelete.setVisibility(editable ? View.VISIBLE : View.GONE);
+                row.tripRowDelete.setOnClickListener(ignored -> confirmDelete(item.tripItemId()));
                 row.tripRowAction.setText(R.string.schedule_to_basket);
                 row.tripRowAction.setMinWidth(px(R.dimen.adetail_back_width));
                 row.tripRowAction.setTextColor(header.getTextColors());
@@ -310,6 +345,44 @@ public final class TripDetailFragment extends Fragment {
             }
         }
         renderTripMap();
+    }
+
+    /** The handle lifts the row and follows the finger within its day; on release the row moves to the slot it was dropped over. */
+    @SuppressLint("ClickableViewAccessibility")
+    private void enableDrag(View row, View handle, int index, int count, String tripItemId, String date, long planVersion) {
+        float[] start = new float[1];
+        handle.setOnTouchListener((view, event) -> {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN -> {
+                    view.getParent().requestDisallowInterceptTouchEvent(true);
+                    start[0] = event.getRawY();
+                    row.setElevation(getResources().getDimension(R.dimen.surface_elevation));
+                    row.setBackgroundColor(MaterialColors.getColor(row, com.google.android.material.R.attr.colorSurfaceContainerHigh));
+                }
+                case MotionEvent.ACTION_MOVE -> {
+                    float height = row.getHeight();
+                    row.setTranslationY(Math.max(-index * height, Math.min((count - 1 - index) * height, event.getRawY() - start[0])));
+                }
+                case MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    int target = Math.max(0, Math.min(count - 1, index + Math.round(row.getTranslationY() / Math.max(1, row.getHeight()))));
+                    row.setTranslationY(0);
+                    row.setElevation(0);
+                    row.setBackground(null);
+                    view.getParent().requestDisallowInterceptTouchEvent(false);
+                    if (event.getActionMasked() == MotionEvent.ACTION_UP && target != index) schedule.place(tripItemId, date, target + 1, planVersion, model::loadDetail);
+                }
+                default -> { }
+            }
+            return true;
+        });
+    }
+
+    private void confirmDelete(String tripItemId) {
+        TripScheduleViewModel.State state = schedule.state().getValue();
+        if (state == null || state.planVersion() < 0) return;
+        AppWindowBars.show(new MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.trip_item_delete_title).setMessage(R.string.trip_item_delete_body)
+            .setNegativeButton(R.string.trip_confirm_cancel, null)
+            .setPositiveButton(R.string.post_delete, (dialog, which) -> schedule.remove(tripItemId, state.planVersion(), model::loadDetail)).create());
     }
 
     private void shareInvitation(String inviteUri) {
@@ -341,6 +414,6 @@ public final class TripDetailFragment extends Fragment {
         StogMap.showPlaces(basketMap, places, placeId -> { model.selectPlace(placeId); open(new PlaceDetailFragment()); });
     }
     private void open(Fragment fragment) { requireParentFragment().getChildFragmentManager().beginTransaction().replace(R.id.trip_product_container, fragment).addToBackStack(null).commit(); }
-    @Override public void onDestroyView() { binding.getRoot().getViewTreeObserver().removeOnScrollChangedListener(basketSpacing); binding.tripRecordPrimary.setOnClickListener(null); binding.tripRecordEnd.setOnClickListener(null); binding.tripPostPhotos.setOnClickListener(null); pendingRecordAction = null; binding.tripBasketMap.removeAllViews(); basketMap = null; invalidateAndClearDisplayedCover(); selectionGeneration++; binding.tripDetailRetry.setOnClickListener(null); binding.tripAddPlace.setOnClickListener(null); binding.tripDetailEdit.setOnClickListener(null); binding.tripDetailMembers.setOnClickListener(null); binding.tripDetailShare.setOnClickListener(null); binding.tripDetailStopShare.setOnClickListener(null); binding.tripDetailLeave.setOnClickListener(null); binding.tripDetailDelete.setOnClickListener(null); binding.tripCoverSelect.setOnClickListener(null); binding.tripCoverUpload.setOnClickListener(null); binding.tripCoverRemove.setOnClickListener(null); binding = null; super.onDestroyView(); }
+    @Override public void onDestroyView() { binding.getRoot().getViewTreeObserver().removeOnScrollChangedListener(basketSpacing); binding.tripRecordPrimary.setOnClickListener(null); binding.tripRecordEnd.setOnClickListener(null); binding.tripPostPhotos.setOnClickListener(null); pendingRecordAction = null; binding.tripBasketMap.removeAllViews(); basketMap = null; invalidateAndClearDisplayedCover(); selectionGeneration++; binding.tripDetailRetry.setOnClickListener(null); binding.tripAddPlace.setOnClickListener(null); binding.tripDetailShare.setOnClickListener(null); if (moreDialog != null) moreDialog.dismiss(); moreDialog = null; binding = null; super.onDestroyView(); }
     @Override public void onDestroy() { coverWorker.shutdownNow(); super.onDestroy(); }
 }

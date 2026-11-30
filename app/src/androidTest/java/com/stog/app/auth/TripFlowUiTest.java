@@ -151,10 +151,10 @@ public final class TripFlowUiTest {
                 assertTrue(signedIn.await(10, TimeUnit.SECONDS));
                 assertTrue(fixture.listRead.await(10, TimeUnit.SECONDS));
                 onView(withText("제주 여행")).perform(click());
-                onView(withId(R.id.trip_cover_select)).perform(scrollTo(), click());
+                com.stog.app.trip.TripDetailMore.choose(R.string.trip_cover_select);
                 InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
                 scenario.onActivity(activity -> { });
-                onView(withId(R.id.trip_cover_select)).perform(scrollTo()).check(matches(androidx.test.espresso.matcher.ViewMatchers.isDisplayed()));
+                com.stog.app.trip.TripDetailMore.assertOffered(R.string.trip_cover_select);
                 onView(withId(R.id.trip_cover_status)).check(matches(withText(R.string.trip_cover_permission)));
             }
         }
@@ -173,7 +173,7 @@ public final class TripFlowUiTest {
             try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
                 CountDownLatch signedIn = new CountDownLatch(1); scenario.onActivity(activity -> auth.get().state().observeForever(state -> { if (state.kind() == AuthStateMachine.Kind.SIGNED_IN) signedIn.countDown(); }));
                 assertTrue(signedIn.await(10, TimeUnit.SECONDS)); assertTrue(fixture.listRead.await(10, TimeUnit.SECONDS)); onView(withText("제주 여행")).perform(click());
-                TripViewModel model = tripModel(scenario); onView(withId(R.id.trip_cover_select)).perform(scrollTo(), click()); assertTrue("preparation did not enter controlled delay", entered.await(10, TimeUnit.SECONDS));
+                TripViewModel model = tripModel(scenario); com.stog.app.trip.TripDetailMore.choose(R.string.trip_cover_select); assertTrue("preparation did not enter controlled delay", entered.await(10, TimeUnit.SECONDS));
                 scenario.onActivity(activity -> model.authEnded()); release.countDown(); assertTrue("late prepared input was not disposed", discarded.await(10, TimeUnit.SECONDS));
                 assertEquals(TripViewModel.CoverKind.AUTH_ENDED, model.cover().getValue().kind()); assertNull(model.selectedTripId()); assertNoPrivateCover();
             } finally { InstrumentationRegistry.getInstrumentation().getTargetContext().getContentResolver().delete(generated, null, null); }
@@ -234,10 +234,10 @@ public final class TripFlowUiTest {
                 assertTrue(signedIn.await(10, TimeUnit.SECONDS)); assertTrue(fixture.listRead.await(10, TimeUnit.SECONDS));
                 onView(withText("제주 여행")).perform(click());
                 TripViewModel model = tripModel(scenario); CountDownLatch preview = observeCover(model, TripViewModel.CoverKind.PREVIEW);
-                onView(withId(R.id.trip_cover_select)).perform(scrollTo(), click());
+                com.stog.app.trip.TripDetailMore.choose(R.string.trip_cover_select);
                 assertTrue("selected generated URI did not produce preview", preview.await(10, TimeUnit.SECONDS));
                 screenshot(scenario, "r2b-preview-portrait-light.png");
-                onView(withId(R.id.trip_cover_upload)).perform(scrollTo(), click());
+                com.stog.app.trip.TripDetailMore.choose(R.string.trip_cover_upload);
                 assertTrue("fixture did not receive multipart upload", fixture.coverUploadRead.await(10, TimeUnit.SECONDS));
                 assertTrue("authenticated display file was not read", fixture.coverFileRead.await(10, TimeUnit.SECONDS));
                 screenshot(scenario, "r2b-content-portrait-light.png");
@@ -246,7 +246,7 @@ public final class TripFlowUiTest {
                     configuration -> (configuration.uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES);
                 screenshot(scenario, "r2b-content-portrait-dark.png");
                 assertPortraitUnderDeviceRotation(scenario, 1);
-                onView(withId(R.id.trip_cover_remove)).perform(scrollTo(), click());
+                com.stog.app.trip.TripDetailMore.choose(R.string.trip_cover_remove);
                 onView(withText(R.string.trip_confirm_cover_remove_title)).check(matches(androidx.test.espresso.matcher.ViewMatchers.isDisplayed()));
                 screenshot(scenario, "r2b-remove-dialog-portrait-rotation-dark.png");
                 onView(withText(R.string.trip_confirm_cancel)).perform(click());
@@ -420,7 +420,7 @@ public final class TripFlowUiTest {
                 @Override public void discarded() { discarded.countDown(); }
             });
             try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
-                awaitSignedInAndOpenTrip(scenario, auth, fixture); TripViewModel model = tripModel(scenario); onView(withId(R.id.trip_cover_select)).perform(scrollTo(), click()); assertTrue("preparation did not enter controlled delay", entered.await(10, TimeUnit.SECONDS));
+                awaitSignedInAndOpenTrip(scenario, auth, fixture); TripViewModel model = tripModel(scenario); com.stog.app.trip.TripDetailMore.choose(R.string.trip_cover_select); assertTrue("preparation did not enter controlled delay", entered.await(10, TimeUnit.SECONDS));
                 invalidation.invalidate(scenario, model); release.countDown(); assertTrue("late prepared input was not disposed", discarded.await(10, TimeUnit.SECONDS)); assertNoPrivateCover();
                 if (expectedTripId != null) assertEquals(expectedTripId, model.selectedTripId());
             } finally { InstrumentationRegistry.getInstrumentation().getTargetContext().getContentResolver().delete(generated, null, null); }

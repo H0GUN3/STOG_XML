@@ -62,6 +62,9 @@ public final class AccountFragment extends Fragment {
         binding.accountContent.setLayoutManager(layout);
         ProfileAdapter adapter = new ProfileAdapter(social.api(), post -> {
             if (gridFeed != null) ((MainFragment) requireParentFragment()).openPostList(gridFeed, post.postId());
+        }, shown -> {
+            if (shown.isBlocked()) setBlocked(shown, false);
+            else social.setFollowing(shown.userId(), !shown.isFollowing());
         });
         binding.accountContent.setAdapter(adapter);
         binding.accountContent.addOnScrollListener(new RecyclerView.OnScrollListener() {
@@ -81,6 +84,15 @@ public final class AccountFragment extends Fragment {
     }
 
     void showMoreSheet() {
+        if (!isMine()) {
+            SocialViewModel.ProfileState state = social.profile(profileKey()).getValue();
+            Social.Profile shown = state == null ? null : state.profile();
+            if (shown == null) return;
+            String[] items = {getString(shown.isBlocked() ? R.string.user_unblock : R.string.user_block)};
+            AppWindowBars.show(new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+                .setItems(items, (dialog, which) -> setBlocked(shown, !shown.isBlocked())).create());
+            return;
+        }
         SheetAccountMoreBinding sheet = SheetAccountMoreBinding.inflate(getLayoutInflater());
         BottomSheetDialog dialog = new BottomSheetDialog(requireContext());
         dialog.setContentView(sheet.getRoot());
@@ -104,17 +116,29 @@ public final class AccountFragment extends Fragment {
         super.onDestroyView();
     }
 
+    private void setBlocked(Social.Profile shown, boolean block) {
+        Runnable change = () -> social.setBlocked(shown.userId(), block, done -> android.widget.Toast.makeText(requireContext().getApplicationContext(),
+            done ? (block ? R.string.user_block_done : R.string.user_unblock_done) : R.string.user_block_failed, android.widget.Toast.LENGTH_SHORT).show());
+        if (!block) { change.run(); return; }
+        AppWindowBars.show(new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+            .setTitle(getString(R.string.user_block_title, shown.displayName())).setMessage(R.string.user_block_body)
+            .setNegativeButton(R.string.cancel, null).setPositiveButton(R.string.user_block, (dialog, which) -> change.run()).create());
+    }
+
     private interface GridTap { void open(Social.Post post); }
+    /** Follow or unfollow; on a blocked profile the same button lifts the block. */
+    private interface FollowTap { void tap(Social.Profile shown); }
 
     private static final class ProfileAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         private static final int HEADER = 0;
         private static final int PHOTO = 1;
         private final AuthApiClient api;
         private final GridTap tap;
+        private final FollowTap follow;
         @Nullable private Social.Profile profile;
         private List<Social.Post> posts = List.of();
 
-        ProfileAdapter(AuthApiClient api, GridTap tap) { this.api = api; this.tap = tap; }
+        ProfileAdapter(AuthApiClient api, GridTap tap, FollowTap follow) { this.api = api; this.tap = tap; this.follow = follow; }
 
         void setProfile(@Nullable Social.Profile value) { profile = value; notifyItemChanged(0); }
         void setPosts(List<Social.Post> value) { posts = value; notifyDataSetChanged(); }
@@ -138,7 +162,16 @@ public final class AccountFragment extends Fragment {
                 bio.setText(shown == null ? "" : shown.bio());
                 bio.setVisibility(shown == null || shown.bio().isEmpty() ? View.GONE : View.VISIBLE);
                 ((TextView) view.findViewById(R.id.profile_post_count)).setText(String.valueOf(shown == null ? 0 : shown.postCount()));
-                ((TextView) view.findViewById(R.id.profile_like_count)).setText(String.valueOf(shown == null ? 0 : shown.likeCount()));
+                ((TextView) view.findViewById(R.id.profile_follower_count)).setText(String.valueOf(shown == null ? 0 : shown.followerCount()));
+                ((TextView) view.findViewById(R.id.profile_following_count)).setText(String.valueOf(shown == null ? 0 : shown.followingCount()));
+                boolean other = shown != null && !shown.isMe();
+                view.findViewById(R.id.profile_blocked_notice).setVisibility(other && shown.isBlocked() ? View.VISIBLE : View.GONE);
+                TextView followButton = view.findViewById(R.id.profile_follow);
+                followButton.setVisibility(other ? View.VISIBLE : View.GONE);
+                if (other) {
+                    followButton.setText(shown.isBlocked() ? R.string.user_unblock : shown.isFollowing() ? R.string.profile_unfollow : R.string.profile_follow);
+                    followButton.setOnClickListener(ignored -> follow.tap(shown));
+                }
                 bindStat(view.findViewById(R.id.profile_stat_trips), R.drawable.ahome_trip_fill, R.string.home_stat_trips, shown == null ? 0 : shown.tripCount());
                 bindStat(view.findViewById(R.id.profile_stat_cells), R.drawable.ahome_cell_fill, R.string.home_stat_cells, shown == null ? 0 : shown.cellCount());
                 bindStat(view.findViewById(R.id.profile_stat_regions), R.drawable.ahome_pin_fill, R.string.home_stat_regions, shown == null ? 0 : shown.regionCount());

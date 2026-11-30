@@ -36,20 +36,17 @@
                 android:layout_marginHorizontal="@dimen/adetail_gutter" android:layout_marginTop="@dimen/aform_space_16"
                 android:layout_marginBottom="@dimen/space_medium" android:includeFontPadding="false"
                 android:textColor="?attr/colorOnSurface" />
-            <View style="@style/aform_rule"
-                android:layout_marginHorizontal="@dimen/adetail_gutter" />
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:baselineAligned="false" android:gravity="center_vertical" android:orientation="horizontal"
-                android:paddingStart="@dimen/space_small" android:paddingEnd="@dimen/space_small" android:paddingTop="@dimen/adetail_action_top"
-                android:paddingBottom="@dimen/adetail_action_bottom">
-                <com.google.android.material.button.MaterialButton android:id="@+id/trip_cover_select"
-                    style="@style/adetail_cover_action" android:text="@string/trip_cover_select" app:icon="@drawable/adetail_image" />
-                <com.google.android.material.button.MaterialButton android:id="@+id/trip_cover_upload"
-                    style="@style/adetail_cover_action" android:text="@string/trip_cover_upload" app:icon="@drawable/adetail_upload_simple" />
-                <com.google.android.material.button.MaterialButton android:id="@+id/trip_cover_remove"
-                    style="@style/adetail_cover_action" android:text="@string/trip_cover_remove" app:icon="@drawable/adetail_trash" />
-            </LinearLayout>
             <com.google.android.material.textview.MaterialTextView android:id="@+id/trip_cover_status" style="@style/adetail_feedback" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/trip_detail_share"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginHorizontal="@dimen/adetail_gutter" android:layout_marginBottom="@dimen/space_medium"
+                android:minHeight="@dimen/control_min_height" android:text="@string/trip_share_action"
+                android:visibility="gone" app:icon="@drawable/adetail_plus_bold" app:iconGravity="textStart" />
+            <com.google.android.material.textview.MaterialTextView android:id="@+id/trip_detail_collaboration_status"
+                style="@style/TextAppearance.Material3.BodyMedium"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginHorizontal="@dimen/adetail_gutter" android:layout_marginBottom="@dimen/space_medium"
+                android:accessibilityLiveRegion="polite" android:textColor="?attr/colorOnSurfaceVariant" />
         </LinearLayout>
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/space_medium" android:orientation="vertical" android:background="?attr/colorSurface">
@@ -140,99 +137,6 @@
                     android:layout_marginTop="@dimen/space_small"
                     android:minHeight="@dimen/control_min_height"
                     android:text="@string/post_trip_open" />
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-        <com.google.android.material.card.MaterialCardView
-            android:id="@+id/trip_collaboration_card"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_medium"
-            app:cardBackgroundColor="?attr/colorSurface"
-            app:cardCornerRadius="0dp"
-            app:cardElevation="0dp"
-            app:strokeWidth="0dp">
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="@dimen/card_padding">
-                <com.google.android.material.textview.MaterialTextView
-                    style="@style/adetail_section_title"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/trip_collaboration_title"
-                    android:textColor="?attr/colorOnSurface" />
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/space_medium"
-                    android:orientation="vertical">
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/trip_detail_edit"
-                        style="@style/Widget.STOG.Button.Text"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="start|center_vertical"
-                        android:textColor="?attr/colorOnSurface"
-                        app:icon="@drawable/ic_chevron_right_24" app:iconGravity="end" app:iconTint="?attr/colorOnSurfaceVariant"
-                        android:minHeight="@dimen/control_min_height"
-                        android:text="@string/trip_edit_action" />
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/trip_detail_members"
-                        style="@style/Widget.STOG.Button.Text"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="start|center_vertical"
-                        android:textColor="?attr/colorOnSurface"
-                        app:icon="@drawable/ic_chevron_right_24" app:iconGravity="end" app:iconTint="?attr/colorOnSurfaceVariant"
-                        android:minHeight="@dimen/control_min_height"
-                        android:text="@string/trip_members_action" />
-                </LinearLayout>
-                <View style="@style/aform_rule" />
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/space_small"
-                    android:orientation="horizontal">
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/trip_detail_share"
-                        style="@style/Widget.STOG.Button.Text"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:minHeight="@dimen/control_min_height"
-                        android:text="@string/trip_share_action" />
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/trip_detail_stop_share"
-                        style="@style/Widget.STOG.Button.Text"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:minHeight="@dimen/control_min_height"
-                        android:text="@string/trip_stop_share_action" />
-                </LinearLayout>
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/trip_detail_leave"
-                    style="@style/Widget.STOG.Button.Text"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/space_small"
-                    android:minHeight="@dimen/control_min_height"
-                    android:text="@string/trip_leave_action" />
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/trip_detail_delete"
-                    style="@style/Widget.STOG.Button.Text"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/space_small"
-                    android:minHeight="@dimen/control_min_height"
-                    android:text="@string/trip_delete_action" />
-                <com.google.android.material.textview.MaterialTextView
-                    android:id="@+id/trip_detail_collaboration_status"
-                    style="@style/TextAppearance.Material3.BodyMedium"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/space_medium"
-                    android:accessibilityLiveRegion="polite"
-                    android:textColor="?attr/colorOnSurfaceVariant" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
     </LinearLayout>

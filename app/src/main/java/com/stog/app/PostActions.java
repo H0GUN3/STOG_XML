@@ -9,6 +9,7 @@ import androidx.fragment.app.Fragment;
 
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.stog.app.databinding.DialogPostEditBinding;
 import com.stog.app.databinding.ItemCommentBinding;
 import com.stog.app.databinding.SheetCommentsBinding;
 import com.stog.app.social.Social;
@@ -38,9 +39,52 @@ final class PostActions implements PostAdapter.Actions {
     @Override public void location(double latitude, double longitude) { main().openPhotoLocation(latitude, longitude); }
     @Override public void profile(String userId) { main().openProfile(userId); }
 
+    /** My post: edit or delete. Someone else's: report the post or block its author. */
     @Override public void more(Social.Post post) {
-        new MaterialAlertDialogBuilder(owner.requireContext()).setTitle(R.string.post_delete_title).setMessage(R.string.post_delete_body)
-            .setNegativeButton(R.string.cancel, null).setPositiveButton(R.string.post_delete, (dialog, which) -> social.deletePost(post.postId())).show();
+        SocialViewModel.ProfileState me = social.profile(SocialViewModel.ME).getValue();
+        boolean mine = me != null && me.profile() != null && me.profile().userId().equals(post.author().userId());
+        String[] items = mine ? new String[] {owner.getString(R.string.post_edit), owner.getString(R.string.post_delete)}
+            : new String[] {owner.getString(R.string.post_report), owner.getString(R.string.user_block)};
+        AppWindowBars.show(new MaterialAlertDialogBuilder(owner.requireContext()).setItems(items, (dialog, which) -> {
+            if (mine) { if (which == 0) edit(post); else confirmDelete(post); }
+            else if (which == 0) report(post);
+            else block(post.author());
+        }).create());
+    }
+
+    private void edit(Social.Post post) {
+        DialogPostEditBinding view = DialogPostEditBinding.inflate(owner.getLayoutInflater());
+        view.editCaption.setText(post.caption());
+        AppWindowBars.show(new MaterialAlertDialogBuilder(owner.requireContext()).setTitle(R.string.post_edit_title).setView(view.getRoot())
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.post_edit_save, (dialog, which) -> social.editPost(post.postId(), String.valueOf(view.editCaption.getText()),
+                saved -> notify(saved ? R.string.post_edit_saved : R.string.post_edit_failed))).create());
+    }
+
+    private void confirmDelete(Social.Post post) {
+        AppWindowBars.show(new MaterialAlertDialogBuilder(owner.requireContext()).setTitle(R.string.post_delete_title).setMessage(R.string.post_delete_body)
+            .setNegativeButton(R.string.cancel, null).setPositiveButton(R.string.post_delete, (dialog, which) -> social.deletePost(post.postId())).create());
+    }
+
+    private static final String[] REPORT_REASONS = {"SPAM", "ABUSE", "INAPPROPRIATE", "OTHER"};
+
+    private void report(Social.Post post) {
+        String[] labels = owner.getResources().getStringArray(R.array.post_report_reasons);
+        AppWindowBars.show(new MaterialAlertDialogBuilder(owner.requireContext()).setTitle(R.string.post_report_title)
+            .setItems(labels, (dialog, which) -> social.reportPost(post.postId(), REPORT_REASONS[which],
+                sent -> notify(sent ? R.string.post_report_done : R.string.post_report_failed)))
+            .setNegativeButton(R.string.cancel, null).create());
+    }
+
+    private void block(Social.User user) {
+        AppWindowBars.show(new MaterialAlertDialogBuilder(owner.requireContext()).setTitle(owner.getString(R.string.user_block_title, user.displayName()))
+            .setMessage(R.string.user_block_body).setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.user_block, (dialog, which) -> social.setBlocked(user.userId(), true,
+                done -> notify(done ? R.string.user_block_done : R.string.user_block_failed))).create());
+    }
+
+    private void notify(int message) {
+        android.widget.Toast.makeText(owner.requireContext().getApplicationContext(), message, android.widget.Toast.LENGTH_SHORT).show();
     }
 
     private void renderComments(@Nullable SocialViewModel.CommentsState state) {

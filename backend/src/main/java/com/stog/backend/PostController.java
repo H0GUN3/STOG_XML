@@ -14,6 +14,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -23,7 +24,7 @@ import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-/** SOCIAL-001 discovery posts, likes and comments. */
+/** SOCIAL-001 discovery posts, likes and comments; SOCIAL-002 caption edits and reports. */
 @RestController
 final class PostController {
     static final int DEFAULT_LIMIT = 20;
@@ -66,6 +67,17 @@ final class PostController {
         return json(post(posts.post(ProfileController.principal(authentication), TripProductController.canonicalUuid(postId))));
     }
 
+    @PatchMapping(value = "/api/posts/{postId}", consumes = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<PostResponse> edit(@PathVariable String postId, @Valid @RequestBody EditRequest request, Authentication authentication) {
+        return json(post(posts.edit(ProfileController.principal(authentication), TripProductController.canonicalUuid(postId), request.caption())));
+    }
+
+    @PostMapping(value = "/api/posts/{postId}/reports", consumes = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<Void> report(@PathVariable String postId, @Valid @RequestBody ReportRequest request, Authentication authentication) {
+        posts.report(ProfileController.principal(authentication), TripProductController.canonicalUuid(postId), request.reason(), request.detail());
+        return ResponseEntity.noContent().build();
+    }
+
     @DeleteMapping("/api/posts/{postId}")
     ResponseEntity<Void> delete(@PathVariable String postId, Authentication authentication) {
         posts.delete(ProfileController.principal(authentication), TripProductController.canonicalUuid(postId));
@@ -75,8 +87,7 @@ final class PostController {
     @GetMapping("/api/posts/{postId}/photos/{index}")
     ResponseEntity<byte[]> photo(@PathVariable String postId, @PathVariable int index, @RequestParam(defaultValue = "false") boolean thumbnail,
             Authentication authentication) {
-        ProfileController.principal(authentication);
-        return ProfileController.jpeg(posts.photo(TripProductController.canonicalUuid(postId), index, thumbnail));
+        return ProfileController.jpeg(posts.photo(ProfileController.principal(authentication), TripProductController.canonicalUuid(postId), index, thumbnail));
     }
 
     @PutMapping("/api/posts/{postId}/like")
@@ -126,7 +137,7 @@ final class PostController {
         return new PostResponse(p.postId(), ProfileController.user(p.author()), p.kind(), p.caption(), p.createdAt(),
             p.place() == null ? null : new PlaceResponse(p.place().placeId(), p.place().name()),
             p.photos().stream().map(photo -> new PhotoResponse(photo.index(), photo.width(), photo.height(), photo.latitude(), photo.longitude())).toList(),
-            p.likeCount(), p.commentCount(), p.likedByMe());
+            p.likeCount(), p.commentCount(), p.likedByMe(), p.edited());
     }
 
     private static LikeResponse like(PostService.LikeState state) { return new LikeResponse(state.likeCount(), state.likedByMe()); }
@@ -139,7 +150,9 @@ final class PostController {
         @JsonProperty("record_ids") List<String> recordIds) {}
     record PostResponse(@JsonProperty("post_id") UUID postId, ProfileController.UserRefResponse author, String kind, String caption,
         @JsonProperty("created_at") Instant createdAt, PlaceResponse place, List<PhotoResponse> photos, @JsonProperty("like_count") long likeCount,
-        @JsonProperty("comment_count") long commentCount, @JsonProperty("liked_by_me") boolean likedByMe) {}
+        @JsonProperty("comment_count") long commentCount, @JsonProperty("liked_by_me") boolean likedByMe, boolean edited) {}
+    record EditRequest(@NotNull String caption) {}
+    record ReportRequest(@NotNull String reason, String detail) {}
     record PlaceResponse(@JsonProperty("place_id") UUID placeId, String name) {}
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record PhotoResponse(int index, int width, int height, BigDecimal latitude, BigDecimal longitude) {}

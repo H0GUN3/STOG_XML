@@ -63,6 +63,14 @@ public final class TripScheduleViewModel extends AndroidViewModel {
         send("PUT", "/api/trips/" + tripId + "/trip-items/" + tripItemId + "/placement", body, changed);
     }
 
+    /** Deletes the item from the trip, whether it waits in the basket or sits in the schedule. */
+    public void remove(String tripItemId, long expectedVersion, Runnable changed) {
+        JSONObject body;
+        try { body = new JSONObject().put("expected_plan_version", expectedVersion).put("request_id", UUID.randomUUID().toString()); }
+        catch (JSONException impossible) { return; }
+        send("DELETE", "/api/trips/" + tripId + "/trip-items/" + tripItemId, body, changed);
+    }
+
     public void clearNotice() {
         State current = state.getValue();
         if (current.notice() != Notice.NONE) state.setValue(new State(current.kind(), current.planVersion(), current.items(), current.busy(), Notice.NONE));

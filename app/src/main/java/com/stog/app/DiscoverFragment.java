@@ -44,7 +44,6 @@ public final class DiscoverFragment extends Fragment {
         binding.discoverCompose.setOnClickListener(ignored -> ((MainFragment) requireParentFragment()).openPostCompose());
         binding.discoverLiked.setOnClickListener(ignored -> ((MainFragment) requireParentFragment()).openPostList(SocialViewModel.LIKED, null));
         social.feed(SocialViewModel.FEED).observe(getViewLifecycleOwner(), feed -> posts.submit(feed.posts()));
-        social.profile(SocialViewModel.ME).observe(getViewLifecycleOwner(), me -> posts.setMyUserId(me.profile() == null ? null : me.profile().userId()));
         social.loadFeed(SocialViewModel.FEED, false);
         social.reloadProfile(SocialViewModel.ME);
     }
@@ -63,6 +62,7 @@ public final class DiscoverFragment extends Fragment {
             view.postLikeCount.setVisibility(View.GONE);
             view.postCommentCount.setVisibility(View.GONE);
             view.postDate.setVisibility(View.GONE);
+            view.postMore.setVisibility(View.GONE);
             return new RecyclerView.ViewHolder(view.getRoot()) { };
         }
 

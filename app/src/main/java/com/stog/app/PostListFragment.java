@@ -67,7 +67,6 @@ public final class PostListFragment extends Fragment {
             int position = start == null ? -1 : posts.positionOf(start);
             if (!scrolled && position >= 0) { scrolled = true; layout.scrollToPositionWithOffset(position, 0); }
         });
-        social.profile(SocialViewModel.ME).observe(getViewLifecycleOwner(), me -> posts.setMyUserId(me.profile() == null ? null : me.profile().userId()));
         social.loadFeed(key, false);
     }
 

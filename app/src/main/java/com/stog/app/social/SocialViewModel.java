@@ -131,6 +131,62 @@ public final class SocialViewModel extends AndroidViewModel {
         });
     }
 
+    /** Author only; the server's post replaces the one in every loaded list. */
+    public void editPost(String postId, String caption, java.util.function.Consumer<Boolean> done) {
+        JSONObject body;
+        try { body = new JSONObject().put("caption", caption.strip()); } catch (JSONException impossible) { return; }
+        api.json("PATCH", "/api/posts/" + postId, body, result -> {
+            boolean saved = result.outcome() == AuthApiClient.JsonOutcome.SUCCESS;
+            if (saved) try { replacePost(Social.post(result.body())); } catch (JSONException invalid) { saved = false; }
+            done.accept(saved);
+        });
+    }
+
+    /** A reported post disappears from the reporter's lists, as the server now hides it. */
+    public void reportPost(String postId, String reason, java.util.function.Consumer<Boolean> done) {
+        JSONObject body;
+        try { body = new JSONObject().put("reason", reason); } catch (JSONException impossible) { return; }
+        api.json("POST", "/api/posts/" + postId + "/reports", body, result -> {
+            boolean sent = result.outcome() == AuthApiClient.JsonOutcome.NO_CONTENT || result.outcome() == AuthApiClient.JsonOutcome.SUCCESS;
+            if (sent) for (String key : feeds.keySet()) dropFromFeed(key, postId);
+            done.accept(sent);
+        });
+    }
+
+    /** Blocking hides the user's posts everywhere and ends follows both ways; unblocking reloads their profile. */
+    public void setBlocked(String userId, boolean block, java.util.function.Consumer<Boolean> done) {
+        api.json(block ? "PUT" : "DELETE", "/api/users/" + userId + "/block", null, result -> {
+            boolean changed = result.outcome() == AuthApiClient.JsonOutcome.NO_CONTENT || result.outcome() == AuthApiClient.JsonOutcome.SUCCESS;
+            if (changed) {
+                if (block) dropAuthor(userId);
+                reloadProfile(userId);
+                reloadProfile(ME);
+                loadFeedIfLoaded(userFeed(userId));
+            }
+            done.accept(changed);
+        });
+    }
+
+    public void setFollowing(String userId, boolean follow) {
+        MutableLiveData<ProfileState> data = profileData(userId);
+        api.json(follow ? "PUT" : "DELETE", "/api/users/" + userId + "/follow", null, result -> {
+            if (result.outcome() != AuthApiClient.JsonOutcome.SUCCESS) return;
+            ProfileState current = data.getValue();
+            if (current != null && current.profile() != null)
+                data.setValue(new ProfileState(current.kind(), current.profile().withFollow(result.body().optBoolean("following"), result.body().optLong("follower_count"))));
+            reloadProfile(ME);
+        });
+    }
+
+    private void dropAuthor(String userId) {
+        for (MutableLiveData<FeedState> data : feeds.values()) {
+            FeedState state = data.getValue();
+            if (state == null) continue;
+            List<Social.Post> posts = new ArrayList<>(state.posts());
+            if (posts.removeIf(post -> post.author().userId().equals(userId))) data.setValue(new FeedState(state.kind(), posts, state.nextCursor()));
+        }
+    }
+
     private void replacePost(Social.Post post) {
         for (MutableLiveData<FeedState> data : feeds.values()) {
             FeedState state = data.getValue();

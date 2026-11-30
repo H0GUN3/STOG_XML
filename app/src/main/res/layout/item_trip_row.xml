@@ -21,12 +21,12 @@
         android:drawablePadding="@dimen/adetail_number_gap"
         android:ellipsize="end" android:fontFamily="@font/pretendard_medium" app:fontFamily="@font/pretendard_medium" android:includeFontPadding="false" android:letterSpacing="-0.01"
         android:maxLines="2" android:textColor="?attr/colorOnSurface" android:textSize="16sp" />
-    <com.google.android.material.button.MaterialButton android:id="@+id/trip_row_up" style="@style/adetail_move"
-        android:contentDescription="@string/schedule_move_up" app:icon="@drawable/adetail_caret_up_bold" />
-    <com.google.android.material.button.MaterialButton android:id="@+id/trip_row_down" style="@style/adetail_move"
-        android:contentDescription="@string/schedule_move_down" app:icon="@drawable/adetail_caret_down_bold" />
     <com.google.android.material.button.MaterialButton android:id="@+id/trip_row_action" style="@style/adetail_flat_button"
         android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="@dimen/adetail_link_height"
         android:gravity="end|center_vertical" android:fontFamily="@font/pretendard_semibold" app:fontFamily="@font/pretendard_semibold"
         android:textColor="?attr/colorPrimary" android:textSize="@dimen/adetail_body_size" />
+    <com.google.android.material.button.MaterialButton android:id="@+id/trip_row_delete" style="@style/adetail_move"
+        android:contentDescription="@string/trip_item_delete" app:icon="@drawable/adetail_trash" />
+    <ImageView android:id="@+id/trip_row_drag" android:layout_width="@dimen/control_min_height" android:layout_height="@dimen/control_min_height"
+        android:contentDescription="@string/schedule_drag" android:scaleType="center" android:src="@drawable/ic_drag_handle_24" android:visibility="gone" />
 </LinearLayout>

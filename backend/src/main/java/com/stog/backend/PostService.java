@@ -26,6 +26,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * SOCIAL-001 discovery posts, likes and comments. Record photos are only the author's own PUBLIC records and stay visible only
  * while they remain PUBLIC; a post without any visible photo is hidden everywhere. Nothing here touches plan_version, CELL or EXP.
+ * SOCIAL-002: a post is also hidden from a viewer who reported it and between users with a block in either direction.
  */
 @Service
 final class PostService {
@@ -33,6 +34,8 @@ final class PostService {
     static final int MAX_PHOTOS = 10;
     static final int MAX_COMMENT = 500;
     static final int PREVIEW = 100;
+    static final int MAX_REPORT_DETAIL = 500;
+    static final Set<String> REPORT_REASONS = Set.of("SPAM", "ABUSE", "INAPPROPRIATE", "OTHER");
     /** A photo row {@code ph} (with its record {@code r}, left-joined) of post {@code p} may be shown. */
     static final String PHOTO_VISIBLE = "(ph.record_id IS NULL OR (r.visibility='PUBLIC' AND r.owner_user_id=p.author_user_id))";
     /** Post {@code p} has at least one visible photo. */
@@ -40,7 +43,11 @@ final class PostService {
         + PHOTO_VISIBLE + ")";
     private static final String POST_COLUMNS = "p.id,p.kind,p.caption,p.created_at,pl.id,pl.name," + ProfileService.USER_COLUMNS + ","
         + "(SELECT count(*) FROM post_like l WHERE l.post_id=p.id),(SELECT count(*) FROM post_comment c WHERE c.post_id=p.id),"
-        + "EXISTS (SELECT 1 FROM post_like l WHERE l.post_id=p.id AND l.user_id=?)";
+        + "EXISTS (SELECT 1 FROM post_like l WHERE l.post_id=p.id AND l.user_id=?),p.edited_at IS NOT NULL";
+    /** Post {@code p} is blocked for the viewer; binds the viewer twice. */
+    private static final String NOT_BLOCKED = " AND NOT " + ProfileService.blocked("?", "p.author_user_id");
+    /** Post {@code p} is neither reported by nor blocked for the viewer; binds the viewer three times. */
+    private static final String NOT_HIDDEN = " AND NOT EXISTS (SELECT 1 FROM post_report pr WHERE pr.post_id=p.id AND pr.reporter_user_id=?)" + NOT_BLOCKED;
     private static final String POST_FROM = " FROM post p JOIN stog_user u ON u.id=p.author_user_id LEFT JOIN place pl ON pl.id=p.place_id ";
 
     private final JdbcTemplate jdbc;
@@ -55,7 +62,7 @@ final class PostService {
     record PlaceRef(UUID placeId, String name) {}
     record Photo(int index, int width, int height, BigDecimal latitude, BigDecimal longitude) {}
     record Post(UUID postId, ProfileService.UserRef author, String kind, String caption, Instant createdAt, PlaceRef place, List<Photo> photos,
-        long likeCount, long commentCount, boolean likedByMe) {}
+        long likeCount, long commentCount, boolean likedByMe, boolean edited) {}
     record Page(List<Post> posts, String nextCursor) {}
     record LikeState(long likeCount, boolean likedByMe) {}
     record Comment(UUID commentId, ProfileService.UserRef author, String body, Instant createdAt, boolean canDelete) {}
@@ -193,18 +200,19 @@ final class PostService {
             parameters.add(Timestamp.from(after.at()));
             parameters.add(after.id());
         }
+        parameters.addAll(List.of(viewer, viewer, viewer));
         parameters.add(limit);
-        List<Row> rows = jdbc.query("SELECT " + POST_COLUMNS + "," + sortAt + POST_FROM + join + "WHERE " + VISIBLE + filter + keyset
+        List<Row> rows = jdbc.query("SELECT " + POST_COLUMNS + "," + sortAt + POST_FROM + join + "WHERE " + VISIBLE + filter + keyset + NOT_HIDDEN
                 + " ORDER BY " + sortAt + " DESC,p.id DESC LIMIT ?",
             (rs, row) -> new Row(new Post(rs.getObject(1, UUID.class), ProfileService.user(rs, 7), rs.getString(2), rs.getString(3),
                 rs.getTimestamp(4).toInstant(), rs.getObject(5) == null ? null : new PlaceRef(rs.getObject(5, UUID.class), rs.getString(6)), List.of(),
-                rs.getLong(10), rs.getLong(11), rs.getBoolean(12)), rs.getTimestamp(13).toInstant()), parameters.toArray());
+                rs.getLong(10), rs.getLong(11), rs.getBoolean(12), rs.getBoolean(13)), rs.getTimestamp(14).toInstant()), parameters.toArray());
         if (rows.isEmpty()) return rows;
         Map<UUID, List<Photo>> photos = photos(rows.stream().map(row -> row.post().postId()).toList());
         return rows.stream().map(row -> {
             Post p = row.post();
             return new Row(new Post(p.postId(), p.author(), p.kind(), p.caption(), p.createdAt(), p.place(),
-                photos.getOrDefault(p.postId(), List.of()), p.likeCount(), p.commentCount(), p.likedByMe()), row.sortAt());
+                photos.getOrDefault(p.postId(), List.of()), p.likeCount(), p.commentCount(), p.likedByMe(), p.edited()), row.sortAt());
         }).toList();
     }
 
@@ -219,17 +227,41 @@ final class PostService {
         return result;
     }
 
-    byte[] photo(UUID postId, int index, boolean thumbnail) {
+    /** Hidden from a viewer who reported the post or is in a block with its author, like the post itself. */
+    byte[] photo(UUID viewer, UUID postId, int index, boolean thumbnail) {
         if (index < 0 || index >= MAX_PHOTOS) throw photoNotFound();
         List<Object[]> rows = jdbc.query("SELECT ph.storage_key,ph.byte_size,ph.thumbnail_byte_size,r.storage_key,r.byte_size,r.thumbnail_byte_size "
                 + "FROM post_photo ph JOIN post p ON p.id=ph.post_id LEFT JOIN record_entry r ON r.id=ph.record_id WHERE ph.post_id=? AND ph.photo_index=? AND "
-                + PHOTO_VISIBLE,
+                + PHOTO_VISIBLE + NOT_HIDDEN,
             (rs, row) -> new Object[] {rs.getObject(1, UUID.class), rs.getLong(2), rs.getLong(3), rs.getObject(4, UUID.class), rs.getLong(5), rs.getLong(6)},
-            postId, index);
+            postId, index, viewer, viewer, viewer);
         if (rows.isEmpty()) throw photoNotFound();
         Object[] row = rows.get(0);
         if (row[0] != null) return images.read(SocialImageStorage.Area.POSTS, (UUID) row[0], thumbnail, (Long) (thumbnail ? row[2] : row[1]));
         return recordPhotos.read((UUID) row[3], thumbnail, (Long) (thumbnail ? row[5] : row[4]));
+    }
+
+    /** Author only, caption only; an empty caption removes it. {@code edited} turns on only when the caption actually changes. */
+    Post edit(UUID viewer, UUID postId, String rawCaption) {
+        if (rawCaption == null) throw SocialException.invalid();
+        String caption = text(rawCaption, MAX_CAPTION);
+        if (jdbc.update("UPDATE post SET edited_at=CASE WHEN caption IS DISTINCT FROM ? THEN clock_timestamp() ELSE edited_at END,caption=? "
+                + "WHERE id=? AND author_user_id=?", caption, caption, postId, viewer) == 0) throw SocialException.postNotFound();
+        return post(viewer, postId);
+    }
+
+    /** Someone else's post the viewer can still see; a repeated report keeps the first one. The post disappears for the reporter. */
+    void report(UUID viewer, UUID postId, String reason, String rawDetail) {
+        if (reason == null || !REPORT_REASONS.contains(reason)) throw SocialException.invalid();
+        String detail = rawDetail == null ? null : text(rawDetail, MAX_REPORT_DETAIL);
+        transaction.executeWithoutResult(status -> {
+            List<UUID> authors = jdbc.query("SELECT p.author_user_id FROM post p WHERE p.id=? AND " + VISIBLE + NOT_BLOCKED,
+                (rs, row) -> rs.getObject(1, UUID.class), postId, viewer, viewer);
+            if (authors.isEmpty()) throw SocialException.postNotFound();
+            if (authors.get(0).equals(viewer)) throw SocialException.invalid();
+            jdbc.update("INSERT INTO post_report(id,post_id,reporter_user_id,reason,detail) VALUES (?,?,?,?,?) ON CONFLICT (post_id,reporter_user_id) DO NOTHING",
+                UUID.randomUUID(), postId, viewer, reason, detail);
+        });
     }
 
     /** Author only; anyone else sees the same 404 as for a missing post. */
@@ -246,7 +278,7 @@ final class PostService {
 
     LikeState like(UUID viewer, UUID postId) {
         return transaction.execute(status -> {
-            UUID author = visibleAuthor(postId);
+            UUID author = visibleAuthor(viewer, postId);
             if (jdbc.update("INSERT INTO post_like(post_id,user_id) VALUES (?,?) ON CONFLICT DO NOTHING", postId, viewer) == 1)
                 notifications.postLiked(author, viewer, postId);
             return likeState(viewer, postId);
@@ -255,7 +287,7 @@ final class PostService {
 
     LikeState unlike(UUID viewer, UUID postId) {
         return transaction.execute(status -> {
-            visibleAuthor(postId);
+            visibleAuthor(viewer, postId);
             jdbc.update("DELETE FROM post_like WHERE post_id=? AND user_id=?", postId, viewer);
             return likeState(viewer, postId);
         });
@@ -267,9 +299,9 @@ final class PostService {
     }
 
     CommentPage comments(UUID viewer, UUID postId, String cursor, int limit) {
-        visibleAuthor(postId);
+        visibleAuthor(viewer, postId);
         SocialCursorCodec.Position after = cursor == null ? null : cursors.decode(cursor, viewer, SocialCursorCodec.Endpoint.COMMENTS, postId);
-        List<Object> parameters = new ArrayList<>(List.of(viewer, viewer, postId));
+        List<Object> parameters = new ArrayList<>(List.of(viewer, viewer, postId, viewer, viewer));
         String keyset = "";
         if (after != null) {
             keyset = " AND (c.created_at,c.id) > (?,?)";
@@ -277,7 +309,7 @@ final class PostService {
             parameters.add(after.id());
         }
         parameters.add(limit + 1);
-        List<Comment> rows = jdbc.query(COMMENT_SELECT + "WHERE c.post_id=?" + keyset + " ORDER BY c.created_at,c.id LIMIT ?", this::comment, parameters.toArray());
+        List<Comment> rows = jdbc.query(COMMENT_SELECT + "WHERE c.post_id=? AND NOT " + ProfileService.blocked("?", "c.author_user_id") + keyset + " ORDER BY c.created_at,c.id LIMIT ?", this::comment, parameters.toArray());
         String next = null;
         if (rows.size() > limit) {
             rows = rows.subList(0, limit);
@@ -293,7 +325,7 @@ final class PostService {
             return transaction.execute(status -> {
                 CommentCreated replay = commentReplay(viewer, postId, requestId, body);
                 if (replay != null) return replay;
-                UUID author = visibleAuthor(postId);
+                UUID author = visibleAuthor(viewer, postId);
                 UUID commentId = UUID.randomUUID();
                 jdbc.update("INSERT INTO post_comment(id,post_id,author_user_id,request_id,body) VALUES (?,?,?,?,?)", commentId, postId, viewer, requestId, body);
                 notifications.postCommented(author, viewer, postId, commentId, preview(body));
@@ -331,9 +363,10 @@ final class PostService {
         return new Comment(rs.getObject(1, UUID.class), ProfileService.user(rs, 2), rs.getString(5), rs.getTimestamp(6).toInstant(), rs.getBoolean(7));
     }
 
-    private UUID visibleAuthor(UUID postId) {
-        List<UUID> rows = jdbc.query("SELECT p.author_user_id FROM post p WHERE p.id=? AND " + VISIBLE + " FOR SHARE OF p",
-            (rs, row) -> rs.getObject(1, UUID.class), postId);
+    /** Author of a post the viewer may see and act on (not reported by the viewer, no block either way). */
+    private UUID visibleAuthor(UUID viewer, UUID postId) {
+        List<UUID> rows = jdbc.query("SELECT p.author_user_id FROM post p WHERE p.id=? AND " + VISIBLE + NOT_HIDDEN + " FOR SHARE OF p",
+            (rs, row) -> rs.getObject(1, UUID.class), postId, viewer, viewer, viewer);
         if (rows.isEmpty()) throw SocialException.postNotFound();
         return rows.get(0);
     }
@@ -349,11 +382,16 @@ final class PostService {
             case "GENERAL" -> { if (!records.isEmpty() || imageCount < 1 || imageCount > MAX_PHOTOS) throw SocialException.invalid(); }
             default -> throw SocialException.invalid();
         }
-        String caption = draft.caption() == null ? null : Normalizer.normalize(draft.caption(), Normalizer.Form.NFC).strip();
-        if (caption != null && (caption.codePointCount(0, caption.length()) > MAX_CAPTION
-                || caption.codePoints().anyMatch(point -> point != '\n' && Character.isISOControl(point)))) throw SocialException.invalid();
-        return new Draft(draft.requestId(), draft.kind(), caption == null || caption.isEmpty() ? null : caption, draft.placeId(),
-            Collections.unmodifiableList(records));
+        String caption = draft.caption() == null ? null : text(draft.caption(), MAX_CAPTION);
+        return new Draft(draft.requestId(), draft.kind(), caption, draft.placeId(), Collections.unmodifiableList(records));
+    }
+
+    /** Optional free text: trimmed, at most {@code max} code points, line breaks only; empty means none. */
+    static String text(String raw, int max) {
+        String value = Normalizer.normalize(raw, Normalizer.Form.NFC).strip();
+        if (value.codePointCount(0, value.length()) > max || value.codePoints().anyMatch(point -> point != '\n' && Character.isISOControl(point)))
+            throw SocialException.invalid();
+        return value.isEmpty() ? null : value;
     }
 
     static String commentBody(String raw) {

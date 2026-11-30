@@ -108,7 +108,11 @@ No migration, reset, new dependency, redesign or broader product scope.
 
 **기록·CELL (2026-11-29): IMPLEMENTED, 로컬 API·에뮬레이터 VERIFIED.** STOG 카메라 사진과 여행 기록 세션으로 H3 res10 CELL을 채우고 홈 나의 지도에 표시. 화면 잠금 전후 유지는 실기기 NOT_RUN. [TASK](tasks/RECORD-CELL-001.md)
 
-**프로필·발견 게시물·알림·방문 지역 (2026-11-30): IMPLEMENTED, 백엔드 테스트·V15 적용 VERIFIED, 앱 흐름 NOT_RUN.** 게시물(일상·여행 사진·일반), 좋아요·댓글·좋아요한 게시물, 실제 프로필과 편집, 앱 안 알림, 방문 지역 = CELL이 속한 시군구 수. 샘플 피드는 실제 게시물 뒤에 유지. [TASK](tasks/SOCIAL-001.md)
+**프로필·발견 게시물·알림·방문 지역 (2026-11-30): IMPLEMENTED, 백엔드 테스트·V15 적용 VERIFIED, 앱 흐름 NOT_RUN.** 게시물(일상·여행 사진·일반), 좋아요·댓글·좋아요한 게시물, 실제 프로필과 편집, 앱 안 알림, 방문 지역 = CELL이 속한 시군구 수. 샘플 피드는 실제 게시물 뒤에 유지. 2026-11-30 에뮬레이터에서 알림·댓글 목록 limit 초과(50>30) 결함 수정. [TASK](tasks/SOCIAL-001.md)
+
+**디자인 병합 (2026-11-30): IMPLEMENTED, assembleDebug·에뮬레이터 VERIFIED, main 미반영.** `ui/a-design`을 로컬 `integrate/a-design`에 병합(가운데 카메라 탭, 지도는 홈 '전체 지도'), 모양=디자인·기능=main. 형 화면 확인 후 main push.
+
+**게시물 수정·신고, 차단, 팔로우, 일정 드래그·삭제 (2026-11-30): IMPLEMENTED, 백엔드 단위 테스트·V16 적용·에뮬레이터 VERIFIED, 미커밋.** 발견 카드 배치 통일, 프로필 좋아요 수 제거. Postgres 통합 테스트 NOT_RUN. [TASK](tasks/SOCIAL-002.md)
 
 **일정 동기화 (2026-11-29): IMPLEMENTED, 로컬 API·에뮬레이터 VERIFIED.** 바구니↔날짜별 일정 이동·순서 변경(plan_version·request_id·트랜잭션), 커밋 후 SSE로 구성원 화면 자동 갱신, 여행 지도에 일정 표시. 다음 슬롯: AI 일정(사용자 진행 지시 대기). [TASK](tasks/SCHEDULE-SYNC-001.md)
 

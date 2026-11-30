@@ -50,6 +50,7 @@ public final class NotificationsFragment extends Fragment {
     private void open(Social.Notice notice) {
         MainFragment main = (MainFragment) requireParentFragment();
         if ("TRIP_MEMBER_JOINED".equals(notice.type()) && notice.tripId() != null) main.openTrip(notice.tripId());
+        else if ("USER_FOLLOWED".equals(notice.type())) main.openProfile(notice.actor().userId());
         else if (notice.postId() != null) main.openPostList(SocialViewModel.singlePost(notice.postId()), null);
     }
 
@@ -58,6 +59,7 @@ public final class NotificationsFragment extends Fragment {
         return switch (notice.type()) {
             case "POST_LIKED" -> getString(R.string.notification_post_liked, actor);
             case "POST_COMMENTED" -> getString(R.string.notification_post_commented, actor, notice.commentPreview() == null ? "" : notice.commentPreview());
+            case "USER_FOLLOWED" -> getString(R.string.notification_user_followed, actor);
             case "TRIP_MEMBER_JOINED" -> getString(R.string.notification_trip_joined, actor, notice.tripName() == null ? "" : notice.tripName());
             default -> actor;
         };

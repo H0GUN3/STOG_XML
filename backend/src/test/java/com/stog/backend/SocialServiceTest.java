@@ -60,6 +60,35 @@ class SocialServiceTest {
     }
 
     @Test
+    void freeTextIsTrimmedBoundedAndEmptyMeansNone() {
+        assertNull(PostService.text("  ", PostService.MAX_CAPTION));
+        assertEquals("고침", PostService.text(" 고침 ", PostService.MAX_CAPTION));
+        assertEquals(500, PostService.text("가".repeat(500), PostService.MAX_REPORT_DETAIL).length());
+        assertThrows(SocialException.class, () -> PostService.text("가".repeat(501), PostService.MAX_REPORT_DETAIL));
+        assertThrows(SocialException.class, () -> PostService.text("a\u0000b", PostService.MAX_CAPTION));
+    }
+
+    @Test
+    void invalidEditsReportsAndSelfRelationsTouchNoDatabase() {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        PostService posts = new PostService(jdbc, mock(PlatformTransactionManager.class), mock(SocialImageStorage.class), mock(RecordPhotoStorage.class),
+            new SocialCursorCodec(), mock(NotificationService.class));
+        assertEquals("INVALID_REQUEST", assertThrows(SocialException.class, () -> posts.edit(USER, POST, null)).code());
+        assertThrows(SocialException.class, () -> posts.edit(USER, POST, "가".repeat(2001)));
+        assertThrows(SocialException.class, () -> posts.report(USER, POST, "RUDE", null));
+        assertThrows(SocialException.class, () -> posts.report(USER, POST, null, null));
+        assertThrows(SocialException.class, () -> posts.report(USER, POST, "OTHER", "x".repeat(501)));
+
+        ProfileService profiles = new ProfileService(jdbc, mock(PlatformTransactionManager.class), mock(SocialImageStorage.class),
+            mock(NotificationService.class));
+        assertEquals(400, assertThrows(SocialException.class, () -> profiles.follow(USER, USER)).status());
+        assertEquals(400, assertThrows(SocialException.class, () -> profiles.unfollow(USER, USER)).status());
+        assertEquals(400, assertThrows(SocialException.class, () -> profiles.block(USER, USER)).status());
+        assertEquals(400, assertThrows(SocialException.class, () -> profiles.unblock(USER, USER)).status());
+        verifyNoInteractions(jdbc);
+    }
+
+    @Test
     void commentBodiesAndPreviewsCountCodePoints() {
         assertEquals("좋아요", PostService.commentBody("  좋아요 "));
         assertThrows(SocialException.class, () -> PostService.commentBody("   "));
@@ -123,6 +152,7 @@ class SocialServiceTest {
         NotificationService service = new NotificationService(jdbc, new SocialCursorCodec());
         service.postLiked(USER, USER, POST);
         service.postCommented(USER, USER, POST, UUID.randomUUID(), "hi");
+        service.userFollowed(USER, USER);
         verifyNoInteractions(jdbc);
     }
 

@@ -107,11 +107,10 @@
     <string name="trip_cover_permission">선택한 이미지에 접근할 수 없습니다. 다시 선택해 주세요.</string>
     <string name="trip_cover_conflict">여행이 변경되었습니다. 최신 정보를 확인한 뒤 다시 저장해 주세요.</string>
     <string name="trip_confirm_cover_remove_title">대표 이미지를 제거할까요?</string>
-    <string name="trip_collaboration_title">함께 만드는 여행</string>
     <string name="trip_edit_action">여행 정보 편집</string>
     <string name="trip_members_action">구성원 관리</string>
-    <string name="trip_share_action">초대 공유</string>
-    <string name="trip_stop_share_action">공유 중지</string>
+    <string name="trip_share_action">함께할 사람 초대</string>
+    <string name="trip_stop_share_action">초대 링크 끄기</string>
     <string name="trip_leave_action">여행 나가기</string>
     <string name="trip_delete_action">여행 삭제</string>
     <string name="trip_collaboration_loading">변경 사항을 처리하고 있습니다.</string>
@@ -335,6 +334,10 @@
     <string name="schedule_pick_day">어느 날에 넣을까요?</string>
     <string name="schedule_move_up">위로 옮기기</string>
     <string name="schedule_move_down">아래로 옮기기</string>
+    <string name="schedule_drag">끌어서 순서 바꾸기</string>
+    <string name="trip_item_delete">장소 삭제</string>
+    <string name="trip_item_delete_title">이 장소를 여행에서 지울까요?</string>
+    <string name="trip_item_delete_body">바구니와 일정에서 모두 빠져요. 되돌릴 수 없어요.</string>
     <string name="schedule_conflict">다른 사람이 계획을 바꿨어요. 최신 내용으로 다시 불러왔어요.</string>
     <string name="schedule_failed">바꾸지 못했어요. 잠시 후 다시 시도해 주세요.</string>
     <string name="schedule_already_in_basket">같은 장소가 이미 바구니에 있어요.</string>
@@ -347,7 +350,6 @@
     <string name="post_unlike">좋아요 취소</string>
     <string name="post_comments">댓글</string>
     <string name="post_save_place">여행 바구니에 장소 저장</string>
-    <string name="post_caption_line">%1$s  %2$s</string>
     <string name="post_photo_index">%1$d/%2$d</string>
     <string name="post_compose_title">새 게시물</string>
     <string name="liked_posts_title">좋아요한 게시물</string>
@@ -371,6 +373,35 @@
     <string name="post_delete_title">게시물을 삭제할까요?</string>
     <string name="post_delete_body">삭제한 게시물은 되돌릴 수 없어요.</string>
     <string name="post_delete">삭제</string>
+    <string name="post_edit">수정</string>
+    <string name="post_edit_title">게시물 수정</string>
+    <string name="post_edit_save">저장</string>
+    <string name="post_edit_saved">게시물을 수정했어요.</string>
+    <string name="post_edit_failed">수정하지 못했어요. 잠시 후 다시 시도해 주세요.</string>
+    <string name="post_edited_date">%1$s · 수정됨</string>
+    <string name="post_report">신고</string>
+    <string name="post_report_title">신고 사유를 골라 주세요</string>
+    <string-array name="post_report_reasons">
+        <item>스팸·광고</item>
+        <item>욕설·괴롭힘</item>
+        <item>부적절한 내용</item>
+        <item>기타</item>
+    </string-array>
+    <string name="post_report_done">신고했어요. 이 게시물은 더 이상 보이지 않아요.</string>
+    <string name="post_report_failed">신고하지 못했어요. 잠시 후 다시 시도해 주세요.</string>
+    <string name="user_block">차단</string>
+    <string name="user_unblock">차단 해제</string>
+    <string name="user_block_title">%1$s님을 차단할까요?</string>
+    <string name="user_block_body">서로의 게시물과 댓글이 보이지 않고, 서로의 팔로우도 풀려요.</string>
+    <string name="user_block_done">차단했어요.</string>
+    <string name="user_unblock_done">차단을 해제했어요.</string>
+    <string name="user_block_failed">처리하지 못했어요. 잠시 후 다시 시도해 주세요.</string>
+    <string name="user_blocked_notice">차단한 사용자예요. 차단을 해제하면 게시물을 볼 수 있어요.</string>
+    <string name="profile_follow">팔로우</string>
+    <string name="profile_unfollow">팔로잉</string>
+    <string name="profile_followers">팔로워</string>
+    <string name="profile_following">팔로잉</string>
+    <string name="notification_user_followed">%1$s님이 회원님을 팔로우해요.</string>
     <string name="cancel">취소</string>
     <string name="comments_loading">댓글을 불러오는 중이에요</string>
     <string name="comments_error">댓글을 불러오지 못했어요.</string>
@@ -398,7 +429,6 @@
     <string name="profile_saving">저장 중이에요</string>
     <string name="profile_saved">저장했어요.</string>
     <string name="profile_save_failed">저장하지 못했어요. 잠시 후 다시 시도해 주세요.</string>
-    <string name="profile_likes">좋아요</string>
     <string name="profile_edit_title">프로필 편집</string>
     <string name="profile_title">프로필</string>
     <string name="posts_title">게시물</string>

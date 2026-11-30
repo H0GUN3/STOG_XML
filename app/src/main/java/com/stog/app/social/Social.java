@@ -16,13 +16,17 @@ public final class Social {
     public record User(String userId, String displayName, boolean hasProfileImage) {}
     public record Photo(int index, int width, int height, @Nullable Double latitude, @Nullable Double longitude) {}
     public record Post(String postId, User author, String kind, String caption, String createdAt, @Nullable String placeId, @Nullable String placeName,
-                       List<Photo> photos, long likeCount, long commentCount, boolean likedByMe) {
-        Post withLike(long count, boolean liked) { return new Post(postId, author, kind, caption, createdAt, placeId, placeName, photos, count, commentCount, liked); }
-        Post withComments(long count) { return new Post(postId, author, kind, caption, createdAt, placeId, placeName, photos, likeCount, count, likedByMe); }
+                       List<Photo> photos, long likeCount, long commentCount, boolean likedByMe, boolean edited) {
+        Post withLike(long count, boolean liked) { return new Post(postId, author, kind, caption, createdAt, placeId, placeName, photos, count, commentCount, liked, edited); }
+        Post withComments(long count) { return new Post(postId, author, kind, caption, createdAt, placeId, placeName, photos, likeCount, count, likedByMe, edited); }
     }
     public record Comment(String commentId, User author, String body, String createdAt, boolean canDelete) {}
     public record Profile(String userId, String displayName, String bio, boolean hasProfileImage, long cellCount, long tripCount, long likeCount,
-                          long postCount, long regionCount, boolean isMe) {}
+                          long postCount, long regionCount, boolean isMe, long followerCount, long followingCount, boolean isFollowing, boolean isBlocked) {
+        Profile withFollow(boolean following, long followers) {
+            return new Profile(userId, displayName, bio, hasProfileImage, cellCount, tripCount, likeCount, postCount, regionCount, isMe, followers, followingCount, following, isBlocked);
+        }
+    }
     public record Notice(String noticeId, String type, User actor, @Nullable String postId, @Nullable String tripId, @Nullable String tripName,
                          @Nullable String commentPreview, String createdAt, boolean read) {}
 
@@ -42,7 +46,7 @@ public final class Social {
         }
         return new Post(json.getString("post_id"), user(json.getJSONObject("author")), json.getString("kind"), text(json, "caption"),
             json.getString("created_at"), place == null ? null : place.getString("place_id"), place == null ? null : place.optString("name", null),
-            photos, json.optLong("like_count"), json.optLong("comment_count"), json.optBoolean("liked_by_me"));
+            photos, json.optLong("like_count"), json.optLong("comment_count"), json.optBoolean("liked_by_me"), json.optBoolean("edited"));
     }
 
     static Comment comment(JSONObject json) throws JSONException {
@@ -52,7 +56,8 @@ public final class Social {
     static Profile profile(JSONObject json) throws JSONException {
         return new Profile(json.getString("user_id"), json.optString("display_name", ""), text(json, "bio"), json.optBoolean("has_profile_image"),
             json.optLong("cell_count"), json.optLong("trip_count"), json.optLong("like_count"), json.optLong("post_count"), json.optLong("region_count"),
-            json.optBoolean("is_me"));
+            json.optBoolean("is_me"), json.optLong("follower_count"), json.optLong("following_count"), json.optBoolean("is_following"),
+            json.optBoolean("is_blocked"));
     }
 
     static Notice notice(JSONObject json) throws JSONException {

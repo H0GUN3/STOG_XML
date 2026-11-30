@@ -163,11 +163,11 @@ public final class RealBackendTripCollaborationUiTest {
             onView(withId(R.id.auth_primary_action)).perform(scrollTo(), click());
             awaitDisplayedText("R2a 구성원 편집");
             onView(withText("R2a 구성원 편집")).perform(click());
-            onView(withId(R.id.trip_detail_edit)).perform(scrollTo()).check(matches(isDisplayed()));
+            com.stog.app.trip.TripDetailMore.assertOffered(R.string.trip_edit_action);
             screenshot(scenario, "01-admin-detail-portrait-light.png");
             TripViewModel model = tripModel(scenario);
             CountDownLatch membersReady = observeMembers(model);
-            onView(withId(R.id.trip_detail_members)).perform(scrollTo(), click());
+            com.stog.app.trip.TripDetailMore.choose(R.string.trip_members_action);
             assertTrue("member content event timed out", membersReady.await(20, TimeUnit.SECONDS));
             screenshot(scenario, "02-two-member-management-largefont.png");
             scenario.onActivity(activity -> {
@@ -181,15 +181,15 @@ public final class RealBackendTripCollaborationUiTest {
             screenshot(scenario, "02b-two-member-management-largefont-portrait-recreated.png");
             onView(withId(R.id.trip_members_list)).check(matches(isDisplayed()));
             androidx.test.espresso.Espresso.pressBack();
-            onView(withId(R.id.trip_detail_delete)).perform(scrollTo(), click());
+            com.stog.app.trip.TripDetailMore.choose(R.string.trip_delete_action);
             awaitDisplayedText(context.getString(R.string.trip_confirm_delete_title));
             screenshot(scenario, "03-delete-confirmation-no-capability.png");
             onView(withText(R.string.trip_confirm_cancel)).perform(click());
             scenario.recreate();
-            onView(withId(R.id.trip_detail_edit)).perform(scrollTo()).check(matches(isDisplayed()));
+            com.stog.app.trip.TripDetailMore.assertOffered(R.string.trip_edit_action);
             screenshot(scenario, "04-admin-detail-portrait-recreated.png");
             scenario.onActivity(activity -> ((UiModeManager) activity.getSystemService(Context.UI_MODE_SERVICE)).setApplicationNightMode(UiModeManager.MODE_NIGHT_YES));
-            onView(withId(R.id.trip_detail_edit)).perform(scrollTo()).check(matches(isDisplayed()));
+            com.stog.app.trip.TripDetailMore.assertOffered(R.string.trip_edit_action);
             screenshot(scenario, "05-admin-detail-dark.png");
         }
     }
@@ -205,9 +205,9 @@ public final class RealBackendTripCollaborationUiTest {
             onView(withId(R.id.auth_primary_action)).perform(scrollTo(), click());
             awaitDisplayedText("R2a 구성원 편집");
             onView(withText("R2a 구성원 편집")).perform(click());
-            onView(withId(R.id.trip_detail_leave)).perform(scrollTo()).check(matches(isDisplayed()));
+            com.stog.app.trip.TripDetailMore.assertOffered(R.string.trip_leave_action);
+            com.stog.app.trip.TripDetailMore.assertNotOffered(R.string.trip_delete_action);
             scenario.onActivity(activity -> {
-                assertEquals(View.GONE, activity.findViewById(R.id.trip_detail_delete).getVisibility());
                 MainFragment main = (MainFragment) activity.getSupportFragmentManager().findFragmentById(R.id.fragment_container);
                 main.receiveInvitation("stog://trip-invitations/" + token);
             });

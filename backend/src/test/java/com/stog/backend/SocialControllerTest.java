@@ -63,7 +63,7 @@ class SocialControllerTest {
     void dailyPostIsCreatedThenReplayedAndMapsTheContractShape() throws Exception {
         PostService.Draft expected = new PostService.Draft(REQUEST, "DAILY", "  바다  ", PLACE, List.of(RECORD));
         PostService.Post post = new PostService.Post(POST, AUTHOR, "DAILY", "바다", AT, new PostService.PlaceRef(PLACE, "해변"),
-            List.of(new PostService.Photo(0, 1024, 768, new BigDecimal("33.450001"), new BigDecimal("126.570001"))), 3, 1, true);
+            List.of(new PostService.Photo(0, 1024, 768, new BigDecimal("33.450001"), new BigDecimal("126.570001"))), 3, 1, true, false);
         when(posts.create(eq(USER), eq(expected), eq(List.of()))).thenReturn(new PostService.Created(post, true), new PostService.Created(post, false));
 
         String body = "{\"request_id\":\"" + REQUEST + "\",\"kind\":\"DAILY\",\"caption\":\"  바다  \",\"place_id\":\"" + PLACE + "\",\"record_ids\":[\"" + RECORD + "\"]}";
@@ -80,7 +80,7 @@ class SocialControllerTest {
             .andExpect(jsonPath("$.photos[0].width").value(1024))
             .andExpect(jsonPath("$.photos[0].latitude").value(33.450001))
             .andExpect(jsonPath("$.like_count").value(3)).andExpect(jsonPath("$.comment_count").value(1))
-            .andExpect(jsonPath("$.liked_by_me").value(true));
+            .andExpect(jsonPath("$.liked_by_me").value(true)).andExpect(jsonPath("$.edited").value(false));
         mvc.perform(multipart("/api/posts").part(json("post", body)).with(auth())).andExpect(status().isOk());
     }
 
@@ -107,7 +107,7 @@ class SocialControllerTest {
 
     @Test
     void feedUsesDefaultLimitRejectsOutOfRangeLimitsAndSerializesNullPlaceAndCursor() throws Exception {
-        PostService.Post post = new PostService.Post(POST, AUTHOR, "GENERAL", null, AT, null, List.of(new PostService.Photo(0, 640, 480, null, null)), 0, 0, false);
+        PostService.Post post = new PostService.Post(POST, AUTHOR, "GENERAL", null, AT, null, List.of(new PostService.Photo(0, 640, 480, null, null)), 0, 0, false, false);
         when(posts.feed(USER, null, 20)).thenReturn(new PostService.Page(List.of(post), "next-token"));
         mvc.perform(get("/api/posts").with(auth()))
             .andExpect(status().isOk())
@@ -153,7 +153,7 @@ class SocialControllerTest {
 
     @Test
     void photoAndProfileImagesArePrivateJpegResponses() throws Exception {
-        when(posts.photo(POST, 2, true)).thenReturn(new byte[] {1, 2, 3});
+        when(posts.photo(USER, POST, 2, true)).thenReturn(new byte[] {1, 2, 3});
         mvc.perform(get("/api/posts/{id}/photos/{i}", POST, 2).param("thumbnail", "true").with(auth()))
             .andExpect(status().isOk()).andExpect(header().string("Content-Type", "image/jpeg"))
             .andExpect(header().string("Cache-Control", "private, no-store"));
@@ -164,7 +164,7 @@ class SocialControllerTest {
 
     @Test
     void profilesMapCountersAndPatchPassesOnlyGivenFields() throws Exception {
-        ProfileService.Profile mine = new ProfileService.Profile(USER, "나", null, false, 12, 3, 7, 2, 4, true);
+        ProfileService.Profile mine = new ProfileService.Profile(USER, "나", null, false, 12, 3, 7, 2, 4, true, 0, 0, false, false);
         when(profiles.profile(USER, USER)).thenReturn(mine);
         mvc.perform(get("/api/me/profile").with(auth()))
             .andExpect(status().isOk()).andExpect(jsonPath("$.user_id").value(USER.toString()))
@@ -184,6 +184,46 @@ class SocialControllerTest {
         when(profiles.setImage(eq(USER), argThat(image -> "image/png".equals(image.mediaType()) && image.size() == 3))).thenReturn(mine);
         mvc.perform(multipart("/api/me/profile-image").part(image("image", "image/png")).with(auth()).with(request -> { request.setMethod("PUT"); return request; }))
             .andExpect(status().isOk()).andExpect(jsonPath("$.is_me").value(true));
+    }
+
+    @Test
+    void captionEditReturnsTheEditedPostAndReportsAreNoContent() throws Exception {
+        PostService.Post edited = new PostService.Post(POST, AUTHOR, "GENERAL", null, AT, null, List.of(), 0, 0, false, true);
+        when(posts.edit(USER, POST, "")).thenReturn(edited);
+        mvc.perform(patch("/api/posts/{id}", POST).with(auth()).contentType(MediaType.APPLICATION_JSON).content("{\"caption\":\"\"}"))
+            .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "private, no-store"))
+            .andExpect(jsonPath("$.edited").value(true)).andExpect(jsonPath("$.caption").value(nullValue()));
+        mvc.perform(patch("/api/posts/{id}", POST).with(auth()).contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isBadRequest());
+        when(posts.edit(USER, OTHER, "x")).thenThrow(SocialException.postNotFound());
+        mvc.perform(patch("/api/posts/{id}", OTHER).with(auth()).contentType(MediaType.APPLICATION_JSON).content("{\"caption\":\"x\"}"))
+            .andExpect(status().isNotFound()).andExpect(jsonPath("$.error.code").value("POST_NOT_FOUND"));
+
+        mvc.perform(post("/api/posts/{id}/reports", POST).with(auth()).contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"SPAM\",\"detail\":\"광고\"}"))
+            .andExpect(status().isNoContent());
+        verify(posts).report(USER, POST, "SPAM", "광고");
+        mvc.perform(post("/api/posts/{id}/reports", POST).with(auth()).contentType(MediaType.APPLICATION_JSON).content("{\"detail\":\"x\"}"))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.code").value("INVALID_REQUEST"));
+    }
+
+    @Test
+    void followAndBlockRoutesMapStateAndProfileRelationFields() throws Exception {
+        when(profiles.follow(USER, OTHER)).thenReturn(new ProfileService.FollowState(true, 8));
+        mvc.perform(put("/api/users/{id}/follow", OTHER).with(auth()))
+            .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "private, no-store"))
+            .andExpect(jsonPath("$.following").value(true)).andExpect(jsonPath("$.follower_count").value(8));
+        when(profiles.unfollow(USER, OTHER)).thenThrow(SocialException.userNotFound());
+        mvc.perform(delete("/api/users/{id}/follow", OTHER).with(auth()))
+            .andExpect(status().isNotFound()).andExpect(jsonPath("$.error.code").value("USER_NOT_FOUND"));
+
+        mvc.perform(put("/api/users/{id}/block", OTHER).with(auth())).andExpect(status().isNoContent());
+        verify(profiles).block(USER, OTHER);
+        mvc.perform(delete("/api/users/{id}/block", OTHER).with(auth())).andExpect(status().isNoContent());
+        verify(profiles).unblock(USER, OTHER);
+
+        when(profiles.profile(USER, OTHER)).thenReturn(new ProfileService.Profile(OTHER, "여행자", null, true, 0, 0, 0, 0, 0, false, 5, 6, false, true));
+        mvc.perform(get("/api/users/{id}/profile", OTHER).with(auth()))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.follower_count").value(5)).andExpect(jsonPath("$.following_count").value(6))
+            .andExpect(jsonPath("$.is_following").value(false)).andExpect(jsonPath("$.is_blocked").value(true));
     }
 
     @Test
@@ -217,6 +257,10 @@ class SocialControllerTest {
         mvc.perform(multipart("/api/posts").part(json("post", "{}"))).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/notifications")).andExpect(status().isUnauthorized());
         mvc.perform(post("/api/notifications/read")).andExpect(status().isUnauthorized());
+        mvc.perform(put("/api/users/{id}/follow", OTHER)).andExpect(status().isUnauthorized());
+        mvc.perform(put("/api/users/{id}/block", OTHER)).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/posts/{id}/reports", POST).contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"SPAM\"}"))
+            .andExpect(status().isUnauthorized());
         verifyNoInteractions(profiles, posts, notifications);
     }
 

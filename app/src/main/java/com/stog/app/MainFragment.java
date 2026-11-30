@@ -148,6 +148,7 @@ public final class MainFragment extends Fragment {
             if (item.getItemId() == R.id.action_more) {
                 Fragment current = getChildFragmentManager().findFragmentById(R.id.trip_product_container);
                 if (current instanceof AccountFragment) ((AccountFragment) current).showMoreSheet();
+                else if (current instanceof TripDetailFragment) ((TripDetailFragment) current).showMoreMenu();
                 return true;
             }
             if (item.getItemId() == R.id.action_notifications) {
@@ -191,7 +192,7 @@ public final class MainFragment extends Fragment {
         binding.productToolbar.setVisibility(current instanceof DiscoverFragment ? View.GONE : View.VISIBLE);
         updateContentInset();
         binding.productToolbar.getMenu().findItem(R.id.action_notifications).setVisible(!account);
-        binding.productToolbar.getMenu().findItem(R.id.action_more).setVisible(account);
+        binding.productToolbar.getMenu().findItem(R.id.action_more).setVisible(current instanceof AccountFragment || current instanceof TripDetailFragment);
         androidx.appcompat.widget.Toolbar.LayoutParams logoParams =
                 (androidx.appcompat.widget.Toolbar.LayoutParams) binding.productToolbarLogo.getLayoutParams();
         logoParams.gravity = account ? android.view.Gravity.CENTER : android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL;

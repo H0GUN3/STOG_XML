@@ -45,6 +45,28 @@ final class ProfileController {
         return json(profiles.profile(principal(authentication), TripProductController.canonicalUuid(userId)));
     }
 
+    @PutMapping("/api/users/{userId}/follow")
+    ResponseEntity<FollowResponse> follow(@PathVariable String userId, Authentication authentication) {
+        return PostController.json(follow(profiles.follow(principal(authentication), TripProductController.canonicalUuid(userId))));
+    }
+
+    @DeleteMapping("/api/users/{userId}/follow")
+    ResponseEntity<FollowResponse> unfollow(@PathVariable String userId, Authentication authentication) {
+        return PostController.json(follow(profiles.unfollow(principal(authentication), TripProductController.canonicalUuid(userId))));
+    }
+
+    @PutMapping("/api/users/{userId}/block")
+    ResponseEntity<Void> block(@PathVariable String userId, Authentication authentication) {
+        profiles.block(principal(authentication), TripProductController.canonicalUuid(userId));
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/api/users/{userId}/block")
+    ResponseEntity<Void> unblock(@PathVariable String userId, Authentication authentication) {
+        profiles.unblock(principal(authentication), TripProductController.canonicalUuid(userId));
+        return ResponseEntity.noContent().build();
+    }
+
     @PatchMapping(value = "/api/me/profile", consumes = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<UserProfileResponse> update(@RequestBody ProfileChange change, Authentication authentication) {
         return json(profiles.update(principal(authentication), new ProfileService.Change(change.displayName(), change.bio())));
@@ -86,8 +108,11 @@ final class ProfileController {
 
     private static ResponseEntity<UserProfileResponse> json(ProfileService.Profile p) {
         return ResponseEntity.ok().header("Cache-Control", "private, no-store").body(new UserProfileResponse(p.userId(), p.displayName(), p.bio(),
-            p.hasProfileImage(), p.cellCount(), p.tripCount(), p.likeCount(), p.postCount(), p.regionCount(), p.me()));
+            p.hasProfileImage(), p.cellCount(), p.tripCount(), p.likeCount(), p.postCount(), p.regionCount(), p.me(), p.followerCount(), p.followingCount(),
+            p.following(), p.blocked()));
     }
+
+    private static FollowResponse follow(ProfileService.FollowState state) { return new FollowResponse(state.following(), state.followerCount()); }
 
     record ProfileResponse(@JsonProperty("display_name") String displayName) {}
     record ProfileChange(@JsonProperty("display_name") String displayName, String bio) {}
@@ -96,5 +121,7 @@ final class ProfileController {
     record UserProfileResponse(@JsonProperty("user_id") UUID userId, @JsonProperty("display_name") String displayName, String bio,
         @JsonProperty("has_profile_image") boolean hasProfileImage, @JsonProperty("cell_count") long cellCount, @JsonProperty("trip_count") long tripCount,
         @JsonProperty("like_count") long likeCount, @JsonProperty("post_count") long postCount, @JsonProperty("region_count") long regionCount,
-        @JsonProperty("is_me") boolean isMe) {}
+        @JsonProperty("is_me") boolean isMe, @JsonProperty("follower_count") long followerCount, @JsonProperty("following_count") long followingCount,
+        @JsonProperty("is_following") boolean isFollowing, @JsonProperty("is_blocked") boolean isBlocked) {}
+    record FollowResponse(boolean following, @JsonProperty("follower_count") long followerCount) {}
 }

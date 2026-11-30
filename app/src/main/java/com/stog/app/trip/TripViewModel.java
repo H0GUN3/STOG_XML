@@ -565,7 +565,9 @@ public final class TripViewModel extends ViewModel {
         if (selectedTripId == null || api == null) return;
         final String selected = selectedTripId;
         final long request = ++detailGeneration;
-        detail.setValue(new DetailState(DetailKind.LOADING, null, null));
+        // Reloading the trip already on screen keeps it shown, so an edit does not collapse the page and lose the scroll position.
+        DetailState shown = detail.getValue();
+        if (shown == null || shown.trip() == null || !selected.equals(shown.trip().tripId())) detail.setValue(new DetailState(DetailKind.LOADING, null, null));
         api.tripDetail(selected, result -> {
             if (request != detailGeneration || !selected.equals(selectedTripId)) return;
             if (result.outcome() == AuthApiClient.TripOutcome.AUTH_ENDED) { authEnded(); return; }

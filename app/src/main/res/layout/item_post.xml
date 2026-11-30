@@ -4,6 +4,76 @@
     android:layout_height="wrap_content"
     android:background="?attr/colorSurface"
     android:orientation="vertical">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="@dimen/screen_padding_horizontal"
+        android:paddingEnd="@dimen/space_small"
+        android:paddingVertical="@dimen/space_small">
+        <LinearLayout
+            android:id="@+id/post_header"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:background="?attr/selectableItemBackground"
+            android:gravity="center_vertical"
+            android:minHeight="@dimen/control_min_height"
+            android:orientation="horizontal">
+            <ImageView
+                android:id="@+id/post_avatar"
+                android:layout_width="@dimen/avatar_size_small"
+                android:layout_height="@dimen/avatar_size_small"
+                android:background="@drawable/bg_avatar"
+                android:importantForAccessibility="no"
+                android:padding="@dimen/avatar_padding"
+                android:src="@drawable/ic_person_24" />
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/space_small"
+                android:layout_weight="1"
+                android:orientation="vertical">
+                <com.google.android.material.textview.MaterialTextView
+                    android:id="@+id/post_author"
+                    style="@style/TextAppearance.Material3.TitleSmall"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textColor="?attr/colorOnSurface" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+                    <com.google.android.material.textview.MaterialTextView
+                        android:id="@+id/post_place"
+                        style="@style/TextAppearance.Material3.BodySmall"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="@dimen/space_small"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:textColor="?attr/colorOnSurfaceVariant" />
+                    <com.google.android.material.textview.MaterialTextView
+                        android:id="@+id/post_date"
+                        style="@style/TextAppearance.Material3.BodySmall"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:maxLines="1"
+                        android:textColor="?attr/colorOnSurfaceVariant" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+        <ImageButton
+            android:id="@+id/post_more"
+            android:layout_width="@dimen/control_min_height"
+            android:layout_height="@dimen/control_min_height"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/post_more"
+            android:src="@drawable/ic_more_vert_24" />
+    </LinearLayout>
     <FrameLayout
         android:id="@+id/post_media"
         android:layout_width="match_parent"
@@ -11,25 +81,13 @@
         <ImageView
             android:id="@+id/post_image"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:adjustViewBounds="true"
+            android:layout_height="match_parent"
             android:scaleType="centerCrop" />
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/post_photos"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:visibility="gone" />
-        <com.google.android.material.textview.MaterialTextView
-            android:id="@+id/post_place"
-            style="@style/TextAppearance.Material3.HeadlineSmall"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_gravity="bottom"
-            android:background="@drawable/discover_photo_fade"
-            android:paddingHorizontal="@dimen/screen_padding_horizontal"
-            android:paddingTop="@dimen/space_extra_large"
-            android:paddingBottom="@dimen/asocial_space_16"
-            android:textColor="@color/stog_on_banner" />
         <View
             android:id="@+id/post_photo_overlay"
             android:layout_width="match_parent"
@@ -58,43 +116,21 @@
             android:textColor="@color/map_marker_stroke"
             android:visibility="gone" />
     </FrameLayout>
+    <com.google.android.material.textview.MaterialTextView
+        android:id="@+id/post_caption"
+        style="@style/TextAppearance.Material3.BodyMedium"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingHorizontal="@dimen/screen_padding_horizontal"
+        android:paddingTop="@dimen/space_medium"
+        android:textColor="?attr/colorOnSurface" />
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="@dimen/screen_padding_horizontal"
-        android:paddingEnd="@dimen/space_small"
-        android:paddingTop="@dimen/space_small">
-        <LinearLayout
-            android:id="@+id/post_header"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:background="?attr/selectableItemBackground"
-            android:gravity="center_vertical"
-            android:minHeight="@dimen/control_min_height"
-            android:orientation="horizontal">
-            <ImageView
-                android:id="@+id/post_avatar"
-                android:layout_width="@dimen/avatar_size_small"
-                android:layout_height="@dimen/avatar_size_small"
-                android:background="@drawable/bg_avatar"
-                android:importantForAccessibility="no"
-                android:padding="@dimen/avatar_padding"
-                android:src="@drawable/ic_person_24" />
-            <com.google.android.material.textview.MaterialTextView
-                android:id="@+id/post_author"
-                style="@style/TextAppearance.Material3.TitleMedium"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="@dimen/space_small"
-                android:layout_weight="1"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:paddingEnd="@dimen/space_small"
-                android:textColor="?attr/colorOnSurface" />
-        </LinearLayout>
+        android:paddingHorizontal="@dimen/space_small"
+        android:paddingVertical="@dimen/space_extra_small">
         <ImageButton
             android:id="@+id/post_like"
             android:layout_width="@dimen/control_min_height"
@@ -107,11 +143,13 @@
             style="@style/TextAppearance.Material3.LabelLarge"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:minWidth="@dimen/space_large"
             android:textColor="?attr/colorOnSurface" />
         <ImageButton
             android:id="@+id/post_comment"
             android:layout_width="@dimen/control_min_height"
             android:layout_height="@dimen/control_min_height"
+            android:layout_marginStart="@dimen/space_small"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/post_comments"
             android:src="@drawable/ic_chat_outline_24" />
@@ -120,7 +158,12 @@
             style="@style/TextAppearance.Material3.LabelLarge"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:minWidth="@dimen/space_large"
             android:textColor="?attr/colorOnSurface" />
+        <View
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
         <ImageButton
             android:id="@+id/post_save"
             android:layout_width="@dimen/control_min_height"
@@ -128,31 +171,6 @@
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/post_save_place"
             android:src="@drawable/ic_bookmark_border_24" />
-        <ImageButton
-            android:id="@+id/post_more"
-            android:layout_width="@dimen/control_min_height"
-            android:layout_height="@dimen/control_min_height"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/post_more"
-            android:src="@drawable/ic_more_vert_24"
-            android:visibility="gone" />
     </LinearLayout>
-    <com.google.android.material.textview.MaterialTextView
-        android:id="@+id/post_caption"
-        style="@style/TextAppearance.Material3.BodyMedium"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:paddingHorizontal="@dimen/screen_padding_horizontal"
-        android:paddingTop="@dimen/ahome_space_4"
-        android:textColor="?attr/colorOnSurfaceVariant" />
-    <com.google.android.material.textview.MaterialTextView
-        android:id="@+id/post_date"
-        style="@style/TextAppearance.Material3.BodySmall"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:paddingHorizontal="@dimen/screen_padding_horizontal"
-        android:paddingTop="@dimen/space_extra_small"
-        android:paddingBottom="@dimen/space_large"
-        android:textColor="?attr/colorOnSurfaceVariant" />
     <View style="@style/asocial_separator" />
 </LinearLayout>

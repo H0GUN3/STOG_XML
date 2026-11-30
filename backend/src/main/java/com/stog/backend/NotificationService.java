@@ -12,9 +12,15 @@ import org.springframework.stereotype.Service;
 /**
  * SOCIAL-001 in-app notifications. Writers run inside the caller's transaction, so a notification exists exactly when its
  * action committed. Nobody is notified about their own action, and one like notification exists per (recipient, actor, post).
+ * SOCIAL-002: no notification is created between users with a block in either direction, and existing ones are hidden while it lasts.
  */
 @Service
 final class NotificationService {
+    /** Notification {@code n} is between users without a block; binds nothing. */
+    private static final String NOT_BLOCKED = " AND NOT " + ProfileService.blocked("n.recipient_user_id", "n.actor_user_id");
+    /** Guard for an INSERT ... SELECT of one recipient and actor; binds recipient, actor, actor, recipient. */
+    private static final String UNLESS_BLOCKED = " WHERE NOT " + ProfileService.blocked("?", "?");
+
     private final JdbcTemplate jdbc;
     private final SocialCursorCodec cursors;
 
@@ -26,20 +32,30 @@ final class NotificationService {
 
     void postLiked(UUID recipient, UUID actor, UUID postId) {
         if (recipient.equals(actor)) return;
-        jdbc.update("INSERT INTO notification(id,recipient_user_id,actor_user_id,type,post_id) VALUES (?,?,?,'POST_LIKED',?) "
-            + "ON CONFLICT (recipient_user_id,actor_user_id,post_id) WHERE type='POST_LIKED' DO NOTHING", UUID.randomUUID(), recipient, actor, postId);
+        jdbc.update("INSERT INTO notification(id,recipient_user_id,actor_user_id,type,post_id) SELECT ?,?,?,'POST_LIKED',?" + UNLESS_BLOCKED
+            + " ON CONFLICT (recipient_user_id,actor_user_id,post_id) WHERE type='POST_LIKED' DO NOTHING", UUID.randomUUID(), recipient, actor, postId,
+            recipient, actor, actor, recipient);
     }
 
     void postCommented(UUID recipient, UUID actor, UUID postId, UUID commentId, String preview) {
         if (recipient.equals(actor)) return;
-        jdbc.update("INSERT INTO notification(id,recipient_user_id,actor_user_id,type,post_id,comment_id,comment_preview) VALUES (?,?,?,'POST_COMMENTED',?,?,?)",
-            UUID.randomUUID(), recipient, actor, postId, commentId, preview);
+        jdbc.update("INSERT INTO notification(id,recipient_user_id,actor_user_id,type,post_id,comment_id,comment_preview) SELECT ?,?,?,'POST_COMMENTED',?,?,?"
+            + UNLESS_BLOCKED, UUID.randomUUID(), recipient, actor, postId, commentId, preview, recipient, actor, actor, recipient);
+    }
+
+    /** One per (recipient, actor) pair: unfollowing and following again does not notify twice. */
+    void userFollowed(UUID recipient, UUID actor) {
+        if (recipient.equals(actor)) return;
+        jdbc.update("INSERT INTO notification(id,recipient_user_id,actor_user_id,type) SELECT ?,?,?,'USER_FOLLOWED'" + UNLESS_BLOCKED
+            + " ON CONFLICT (recipient_user_id,actor_user_id) WHERE type='USER_FOLLOWED' DO NOTHING", UUID.randomUUID(), recipient, actor,
+            recipient, actor, actor, recipient);
     }
 
     /** Every other member of the trip learns that {@code joined} became a member. */
     void tripMemberJoined(UUID tripId, UUID joined) {
         jdbc.update("INSERT INTO notification(id,recipient_user_id,actor_user_id,type,trip_id) "
-            + "SELECT gen_random_uuid(),m.user_id,?,'TRIP_MEMBER_JOINED',? FROM trip_member m WHERE m.trip_id=? AND m.user_id<>?", joined, tripId, tripId, joined);
+            + "SELECT gen_random_uuid(),m.user_id,?,'TRIP_MEMBER_JOINED',? FROM trip_member m WHERE m.trip_id=? AND m.user_id<>? AND NOT "
+            + ProfileService.blocked("m.user_id", "?"), joined, tripId, tripId, joined, joined, joined);
     }
 
     Page list(UUID me, String cursor, int limit) {
@@ -56,7 +72,7 @@ final class NotificationService {
         List<Item> rows = jdbc.query("SELECT n.id,n.type," + ProfileService.USER_COLUMNS + ",n.post_id,n.trip_id,CASE WHEN t.deleted_at IS NULL AND EXISTS "
                 + "(SELECT 1 FROM trip_member m WHERE m.trip_id=n.trip_id AND m.user_id=n.recipient_user_id) THEN t.name END,n.comment_preview,n.created_at,"
                 + "n.read_at IS NOT NULL FROM notification n JOIN stog_user u ON u.id=n.actor_user_id LEFT JOIN trip t ON t.id=n.trip_id "
-                + "WHERE n.recipient_user_id=?" + keyset + " ORDER BY n.created_at DESC,n.id DESC LIMIT ?",
+                + "WHERE n.recipient_user_id=?" + NOT_BLOCKED + keyset + " ORDER BY n.created_at DESC,n.id DESC LIMIT ?",
             (rs, row) -> new Item(rs.getObject(1, UUID.class), rs.getString(2), ProfileService.user(rs, 3), rs.getObject(6, UUID.class),
                 rs.getObject(7, UUID.class), rs.getString(8), rs.getString(9), rs.getTimestamp(10).toInstant(), rs.getBoolean(11)), parameters.toArray());
         String next = null;
@@ -70,7 +86,7 @@ final class NotificationService {
     }
 
     long unreadCount(UUID me) {
-        Long count = jdbc.queryForObject("SELECT count(*) FROM notification WHERE recipient_user_id=? AND read_at IS NULL", Long.class, me);
+        Long count = jdbc.queryForObject("SELECT count(*) FROM notification n WHERE n.recipient_user_id=? AND n.read_at IS NULL" + NOT_BLOCKED, Long.class, me);
         return count == null ? 0 : count;
     }
 
