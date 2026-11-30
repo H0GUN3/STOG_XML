@@ -65,8 +65,8 @@
     <dimen name="map_bounds_padding">48dp</dimen>
     <dimen name="place_map_height">200dp</dimen>
     <dimen name="import_thumbnail_size">56dp</dimen>
-    <!-- Keep the 28dp arrow inside the 48dp touch target. -->
-    <dimen name="camera_back_icon_padding">10dp</dimen>
+    <dimen name="camera_back_touch_size">64dp</dimen>
+    <dimen name="camera_back_icon_padding">14dp</dimen>
     <dimen name="camera_status_bottom">112dp</dimen>
     <dimen name="record_photo_height">280dp</dimen>
     <dimen name="my_map_height">240dp</dimen>

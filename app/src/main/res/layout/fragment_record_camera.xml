@@ -76,19 +76,30 @@
                 android:layout_height="@dimen/camera_tab_face_height"
                 android:layout_marginTop="@dimen/camera_tab_rest_y"
                 android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:weightSum="5">
-                <ImageButton
-                    android:id="@+id/camera_back"
+                android:orientation="horizontal">
+                <FrameLayout
                     android:layout_width="0dp"
-                    android:layout_height="@dimen/control_min_height"
-                    android:layout_weight="1"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="@string/navigate_back"
-                    android:padding="@dimen/camera_back_icon_padding"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/ashell_back"
-                    app:tint="@color/stog_on_banner" />
+                    android:layout_height="match_parent"
+                    android:layout_weight="1">
+                    <ImageButton
+                        android:id="@+id/camera_back"
+                        android:layout_width="@dimen/camera_back_touch_size"
+                        android:layout_height="@dimen/camera_back_touch_size"
+                        android:layout_gravity="center"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="@string/navigate_back"
+                        android:padding="@dimen/camera_back_icon_padding"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ashell_back"
+                        app:tint="@color/stog_on_banner" />
+                </FrameLayout>
+                <Space
+                    android:layout_width="@dimen/camera_tab_face_width"
+                    android:layout_height="0dp" />
+                <Space
+                    android:layout_width="0dp"
+                    android:layout_height="0dp"
+                    android:layout_weight="1" />
             </LinearLayout>
 
             <ImageButton
