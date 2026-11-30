@@ -183,6 +183,9 @@ public final class MainFragment extends Fragment {
         binding.navigationDivider.setVisibility(visibility);
     }
 
+    /** For a child page whose title arrives later, such as a profile showing its nickname once loaded. */
+    void refreshToolbar() { updateToolbar(); }
+
     private void updateToolbar() {
         if (binding == null) return;
         Fragment current = getChildFragmentManager().findFragmentById(R.id.trip_product_container);
@@ -234,6 +237,8 @@ public final class MainFragment extends Fragment {
         else if (current instanceof RecordComposeFragment) title = R.string.record_compose_title;
         else if (current instanceof TripEditFragment) title = R.string.trip_edit_toolbar;
         else if (current instanceof TripMembersFragment) title = R.string.trip_members_toolbar;
+        else if (current instanceof com.stog.app.trip.TripPhotosFragment) title = R.string.trip_photos_title;
+        else if (current instanceof com.stog.app.trip.TripMapFragment) title = R.string.trip_map_title;
         else if (current instanceof NotificationsFragment) title = R.string.notifications_title;
         else if (current instanceof PostComposeFragment compose) title = compose.forTrip() ? R.string.post_trip_title : R.string.post_compose_title;
         else if (current instanceof PhotoLocationFragment) title = R.string.photo_location_title;
@@ -241,9 +246,11 @@ public final class MainFragment extends Fragment {
         else if (current instanceof ProfileEditFragment) title = R.string.profile_edit_title;
         else if (current instanceof AccountFragment && nested) title = R.string.profile_title;
         else if (current instanceof PostListFragment list) title = SocialViewModel.LIKED.equals(list.feedKey()) ? R.string.liked_posts_title : R.string.posts_title;
-        boolean showLogo = title == R.string.app_name;
+        String nickname = current instanceof AccountFragment profile ? profile.nickname() : null;
+        boolean showLogo = nickname == null && title == R.string.app_name;
         binding.productToolbarLogo.setVisibility(showLogo ? View.VISIBLE : View.GONE);
         if (showLogo) binding.productToolbar.setTitle(null);
+        else if (nickname != null) binding.productToolbar.setTitle(nickname);
         else binding.productToolbar.setTitle(title);
         photoChrome = null;
         syncPhotoChrome();
@@ -421,7 +428,7 @@ public final class MainFragment extends Fragment {
                 valid &= validateSignupField(index);
             }
             if (!valid) return;
-            auth.signup(value(binding.authUsername), value(binding.authDisplayName), value(binding.authPassword),
+            auth.signup(value(binding.authUsername), value(binding.authDisplayName), value(binding.authRealName), value(binding.authPassword),
                     value(binding.authPasswordConfirm));
         } else {
             auth.login(value(binding.authUsername), value(binding.authPassword));
@@ -512,6 +519,7 @@ public final class MainFragment extends Fragment {
         getChildFragmentManager().popBackStack(null, androidx.fragment.app.FragmentManager.POP_BACK_STACK_INCLUSIVE);
         boolean signup = signupMode(state);
         binding.authDisplayNameLayout.setVisibility(signup ? View.VISIBLE : View.GONE);
+        binding.authRealNameLayout.setVisibility(signup ? View.VISIBLE : View.GONE);
         binding.authPasswordConfirmLayout.setVisibility(signup ? View.VISIBLE : View.GONE);
         LinearLayout.LayoutParams usernameParams = (LinearLayout.LayoutParams) binding.authUsernameLayout.getLayoutParams();
         usernameParams.topMargin = getResources().getDimensionPixelSize(

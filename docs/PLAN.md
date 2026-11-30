@@ -110,11 +110,17 @@ No migration, reset, new dependency, redesign or broader product scope.
 
 **프로필·발견 게시물·알림·방문 지역 (2026-11-30): IMPLEMENTED, 백엔드 테스트·V15 적용 VERIFIED, 앱 흐름 NOT_RUN.** 게시물(일상·여행 사진·일반), 좋아요·댓글·좋아요한 게시물, 실제 프로필과 편집, 앱 안 알림, 방문 지역 = CELL이 속한 시군구 수. 샘플 피드는 실제 게시물 뒤에 유지. 2026-11-30 에뮬레이터에서 알림·댓글 목록 limit 초과(50>30) 결함 수정. [TASK](tasks/SOCIAL-001.md)
 
-**디자인 병합 (2026-11-30): IMPLEMENTED, assembleDebug·에뮬레이터 VERIFIED, main 미반영.** `ui/a-design`을 로컬 `integrate/a-design`에 병합(가운데 카메라 탭, 지도는 홈 '전체 지도'), 모양=디자인·기능=main. 형 화면 확인 후 main push.
+**디자인 병합 (2026-11-30): IMPLEMENTED, assembleDebug·에뮬레이터 VERIFIED, main 반영.** `ui/a-design`을 병합(가운데 카메라 탭, 지도는 홈 '전체 지도'), 모양=디자인·기능=main. 이어서 재철님 ui/motion도 병합.
 
-**게시물 수정·신고, 차단, 팔로우, 일정 드래그·삭제 (2026-11-30): IMPLEMENTED, 백엔드 단위 테스트·V16 적용·에뮬레이터 VERIFIED, 미커밋.** 발견 카드 배치 통일, 프로필 좋아요 수 제거. Postgres 통합 테스트 NOT_RUN. [TASK](tasks/SOCIAL-002.md)
+**게시물 수정·신고, 차단, 팔로우, 일정 드래그·삭제 (2026-11-30): IMPLEMENTED, 백엔드 단위 테스트·V16 적용·에뮬레이터 VERIFIED, main 반영.** 발견 카드 배치 통일, 프로필 좋아요 수 제거. Postgres 통합 테스트 NOT_RUN. [TASK](tasks/SOCIAL-002.md)
+
+**실명·닉네임 분리 (2026-11-30): IMPLEMENTED, V22 적용, 화면 일부 확인.** 프로필 헤더·여행 구성원은 실명(없으면 닉네임), 나머지는 닉네임, 프로필 위쪽 바에 닉네임. 다른 계정 시점 NOT_RUN. [TASK](tasks/PROFILE-NAME-001.md)
+
+**여행 공유 사진첩 (2026-11-30): IMPLEMENTED, V20 적용·API VERIFIED, 화면 NOT_RUN.** 구성원 전용 올리기·보기·저장·본인 삭제, 여행당 500장. `PostComposeFragment.forTrip` 삭제 여부는 사용자 결정 대기. [TASK](tasks/TRIP-ALBUM-001.md)
 
 **일정 동기화 (2026-11-29): IMPLEMENTED, 로컬 API·에뮬레이터 VERIFIED.** 바구니↔날짜별 일정 이동·순서 변경(plan_version·request_id·트랜잭션), 커밋 후 SSE로 구성원 화면 자동 갱신, 여행 지도에 일정 표시. 다음 슬롯: AI 일정(사용자 진행 지시 대기). [TASK](tasks/SCHEDULE-SYNC-001.md)
+
+**동선 정리·경로 선 (2026-11-30): IMPLEMENTED, V21 적용·API VERIFIED, 화면 NOT_RUN.** Matrix+Held-Karp로 하루 순서 제안 후 한 트랜잭션으로 적용(409 `SCHEDULE_DAY_CHANGED`), 날짜별 색·Directions 경로 선(1.5km 기준 도보/차), 전체 화면 지도와 여행 상세 정리. [TASK](tasks/ROUTE-ORDER-001.md)
 
 **초대 흐름 보완 (2026-11-29): IMPLEMENTED, 에뮬레이터 VERIFIED.** 초대 안내 문구, 공유창 STOG 제외, 공유받은 초대 문구·통째 붙여넣기 참여, 참여 화면 즉시 닫힘 수정, 참여 후 여행 상세 이동, https 초대 링크(Cloudflare Pages `stog-invite.pages.dev`, 앱 링크 verified, 시험용 APK는 GitHub Releases). 백엔드 공개는 아래 PUBLIC-SERVER-001. [TASK](tasks/INVITE-FLOW-001.md)
 

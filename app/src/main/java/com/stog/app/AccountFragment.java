@@ -36,6 +36,13 @@ public final class AccountFragment extends Fragment {
     private long gridPostCount = -1;
     private boolean privateTab;
 
+    /** The shown profile's nickname for the top bar, or null until it has loaded. */
+    @androidx.annotation.Nullable String nickname() {
+        if (social == null) return null;
+        SocialViewModel.ProfileState state = social.profile(profileKey()).getValue();
+        return state == null || state.profile() == null || state.profile().displayName().isEmpty() ? null : state.profile().displayName();
+    }
+
     static AccountFragment forUser(String userId) {
         AccountFragment fragment = new AccountFragment();
         Bundle arguments = new Bundle();
@@ -82,6 +89,7 @@ public final class AccountFragment extends Fragment {
         });
         social.profile(profileKey()).observe(getViewLifecycleOwner(), profileState -> {
             adapter.setProfile(profileState.profile());
+            if (getParentFragment() instanceof MainFragment main) main.refreshToolbar();
             Social.Profile shown = profileState.profile();
             if (shown == null) return;
             if (gridFeed == null) {
@@ -205,7 +213,7 @@ public final class AccountFragment extends Fragment {
             View view = holder.itemView;
             if (position == 0) {
                 Social.Profile shown = profile;
-                ((TextView) view.findViewById(R.id.profile_name)).setText(shown == null ? "" : shown.displayName());
+                ((TextView) view.findViewById(R.id.profile_name)).setText(shown == null ? "" : shown.realName().isEmpty() ? shown.displayName() : shown.realName());
                 TextView bio = view.findViewById(R.id.profile_bio);
                 bio.setText(shown == null ? "" : shown.bio());
                 bio.setVisibility(shown == null || shown.bio().isEmpty() ? View.GONE : View.VISIBLE);

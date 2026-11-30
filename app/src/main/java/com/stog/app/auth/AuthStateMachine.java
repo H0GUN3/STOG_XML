@@ -41,7 +41,7 @@ public final class AuthStateMachine {
     public interface SessionGateway {
         void restore(CompletionCallback callback);
         default void login(String username, String password, AuthCallback callback) { callback.completed(false, "INVALID_REQUEST"); }
-        default void signup(String username, String password, String displayName, AuthCallback callback) { callback.completed(false, "INVALID_REQUEST"); }
+        default void signup(String username, String password, String displayName, String realName, AuthCallback callback) { callback.completed(false, "INVALID_REQUEST"); }
         default void exchange(String providerAccessToken, CompletionCallback callback) { callback.completed(false); }
         void logout(CompletionCallback callback);
     }
@@ -142,14 +142,14 @@ public final class AuthStateMachine {
         });
     }
 
-    public void signup(String username, String password, String displayName) {
+    public void signup(String username, String password, String displayName, String realName) {
         final long current;
         synchronized (this) {
             if (!configured || !(state.kind() == Kind.SIGNED_OUT_SIGNUP || state.kind() == Kind.ERROR)) return;
             current = ++attempt;
             update(Kind.SUBMITTING_SIGNUP, null);
         }
-        session.signup(username, password, displayName,
+        session.signup(username, password, displayName, realName,
                 (succeeded, errorCode) -> completeNative(current, Kind.SIGNED_OUT_SIGNUP, succeeded, errorCode));
     }
 

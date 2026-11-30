@@ -45,6 +45,17 @@ final class TripScheduleController {
         return ResponseEntity.ok().header("Cache-Control", "private, no-store").body(new VersionResponse(version));
     }
 
+    @PutMapping(value = "/schedule/days/{date}/order", consumes = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<VersionResponse> orderDay(@PathVariable String tripId, @PathVariable String date, @Valid @RequestBody OrderRequest request,
+            Authentication authentication) {
+        if (request.tripItemIds() == null || request.tripItemIds().isEmpty() || request.tripItemIds().size() > 500) throw invalid();
+        List<UUID> order = request.tripItemIds().stream().map(TripProductController::canonicalUuid).toList();
+        if (new java.util.HashSet<>(order).size() != order.size()) throw invalid();
+        long version = schedule.orderDay(principal(authentication), TripProductController.canonicalUuid(tripId), date(date), order,
+            nonNegative(request.expectedPlanVersion()), TripProductController.canonicalUuid(request.requestId()));
+        return ResponseEntity.ok().header("Cache-Control", "private, no-store").body(new VersionResponse(version));
+    }
+
     @DeleteMapping(value = "/trip-items/{itemId}", consumes = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<VersionResponse> remove(@PathVariable String tripId, @PathVariable String itemId, @Valid @RequestBody CommandRequest request,
             Authentication authentication) {
@@ -75,6 +86,8 @@ final class TripScheduleController {
     }
 
     record PlacementRequest(@JsonProperty("schedule_date") String scheduleDate, Integer position,
+        @JsonProperty("expected_plan_version") @NotNull Long expectedPlanVersion, @JsonProperty("request_id") @NotNull String requestId) {}
+    record OrderRequest(@JsonProperty("trip_item_ids") List<String> tripItemIds,
         @JsonProperty("expected_plan_version") @NotNull Long expectedPlanVersion, @JsonProperty("request_id") @NotNull String requestId) {}
     record CommandRequest(@JsonProperty("expected_plan_version") @NotNull Long expectedPlanVersion, @JsonProperty("request_id") @NotNull String requestId) {}
     record VersionResponse(@JsonProperty("plan_version") long planVersion) {}

@@ -24,11 +24,11 @@ final class ProfileService {
     private final NotificationService notifications;
 
     record UserRef(UUID userId, String displayName, boolean hasProfileImage) {}
-    record Profile(UUID userId, String displayName, String bio, boolean hasProfileImage, long cellCount, long tripCount, long likeCount,
+    record Profile(UUID userId, String displayName, String realName, String bio, boolean hasProfileImage, long cellCount, long tripCount, long likeCount,
         long postCount, long regionCount, boolean me, long followerCount, long followingCount, boolean following, boolean blocked) {}
     record FollowState(boolean following, long followerCount) {}
-    /** A PATCH: null fields stay unchanged; an empty bio removes it. */
-    record Change(String displayName, String bio) {}
+    /** A PATCH: null fields stay unchanged; an empty bio or real name removes it. */
+    record Change(String displayName, String realName, String bio) {}
 
     ProfileService(JdbcTemplate jdbc, PlatformTransactionManager transactions, SocialImageStorage images, NotificationService notifications) {
         this.jdbc = jdbc; this.transaction = new TransactionTemplate(transactions); this.images = images; this.notifications = notifications;
@@ -45,7 +45,7 @@ final class ProfileService {
     }
 
     Profile profile(UUID viewer, UUID userId) {
-        List<Profile> rows = jdbc.query("SELECT u.id,u.display_name,u.bio,u.profile_image_key IS NOT NULL,"
+        List<Profile> rows = jdbc.query("SELECT u.id,u.display_name,u.bio,u.profile_image_key IS NOT NULL,u.real_name,"
                 + "(SELECT count(*) FROM user_cell c WHERE c.owner_user_id=u.id),"
                 + "(SELECT count(*) FROM trip_member m JOIN trip t ON t.id=m.trip_id WHERE m.user_id=u.id AND t.deleted_at IS NULL),"
                 + "(SELECT count(*) FROM post_like l JOIN post p ON p.id=l.post_id WHERE p.author_user_id=u.id AND p.visibility='PUBLIC' AND " + PostService.VISIBLE + "),"
@@ -56,8 +56,8 @@ final class ProfileService {
                 + "EXISTS (SELECT 1 FROM user_block b WHERE b.blocker_user_id=? AND b.blocked_user_id=u.id) "
                 // Someone who blocked the viewer looks like a missing user; a user the viewer blocked stays visible with is_blocked.
                 + "FROM stog_user u WHERE u.id=? AND NOT EXISTS (SELECT 1 FROM user_block b WHERE b.blocker_user_id=u.id AND b.blocked_user_id=?)",
-            (rs, row) -> new Profile(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getBoolean(4), rs.getLong(5), rs.getLong(6),
-                rs.getLong(7), rs.getLong(8), rs.getLong(9), viewer.equals(userId), rs.getLong(10), rs.getLong(11), rs.getBoolean(12), rs.getBoolean(13)),
+            (rs, row) -> new Profile(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(5), rs.getString(3), rs.getBoolean(4), rs.getLong(6), rs.getLong(7),
+                rs.getLong(8), rs.getLong(9), rs.getLong(10), viewer.equals(userId), rs.getLong(11), rs.getLong(12), rs.getBoolean(13), rs.getBoolean(14)),
             viewer, viewer, userId, viewer);
         if (rows.isEmpty()) throw SocialException.userNotFound();
         return rows.get(0);
@@ -121,9 +121,11 @@ final class ProfileService {
 
     Profile update(UUID me, Change change) {
         String name = change.displayName() == null ? null : displayName(change.displayName());
+        String realName = change.realName() == null || change.realName().isBlank() ? null : displayName(change.realName());
         String bio = change.bio() == null ? null : bio(change.bio());
-        if (jdbc.update("UPDATE stog_user SET display_name=COALESCE(?,display_name),bio=CASE WHEN ? THEN ? ELSE bio END WHERE id=?",
-                name, change.bio() != null, bio, me) == 0) throw SocialException.userNotFound();
+        if (jdbc.update("UPDATE stog_user SET display_name=COALESCE(?,display_name),real_name=CASE WHEN ? THEN ? ELSE real_name END,"
+                + "bio=CASE WHEN ? THEN ? ELSE bio END WHERE id=?",
+                name, change.realName() != null, realName, change.bio() != null, bio, me) == 0) throw SocialException.userNotFound();
         return profile(me, me);
     }
 

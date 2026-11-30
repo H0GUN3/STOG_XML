@@ -110,12 +110,13 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         }
     }
 
-    @Override public void signup(String username, String password, String displayName, AuthStateMachine.AuthCallback callback) {
+    @Override public void signup(String username, String password, String displayName, String realName, AuthStateMachine.AuthCallback callback) {
         try {
             nativeAuth("/api/auth/signup", new JSONObject()
                 .put("username", username)
                 .put("password", password)
                 .put("display_name", displayName)
+                .putOpt("real_name", realName.isEmpty() ? null : realName)
                 .putOpt("invitation_token", invitationToken), HttpURLConnection.HTTP_CREATED, callback);
         } catch (JSONException exception) {
             callback.completed(false, "INVALID_REQUEST");
@@ -354,7 +355,8 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
      * (part "image", no JSON part).
      */
     public void upload(String method, String path, List<File> images, String imagePart, @Nullable String jsonPart, @Nullable JSONObject json, JsonCallback callback) {
-        if (!("POST".equals(method) && "/api/posts".equals(path)) && !("PUT".equals(method) && "/api/me/profile-image".equals(path))) throw new IllegalArgumentException("Unsupported upload path");
+        if (!("POST".equals(method) && "/api/posts".equals(path)) && !("PUT".equals(method) && "/api/me/profile-image".equals(path))
+                && !("POST".equals(method) && path.matches("/api/trips/[0-9a-f-]{36}/photos"))) throw new IllegalArgumentException("Unsupported upload path");
         final long generation; synchronized (this) { generation = authGeneration; }
         executor.execute(() -> {
             JsonResult result;
@@ -374,6 +376,24 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
     }
     public void profileImage(String userId, boolean thumbnail, CoverImageCallback callback) {
         image("/api/users/" + userId + "/profile-image?thumbnail=" + thumbnail, thumbnail, callback);
+    }
+    public void tripPhoto(String tripId, String photoId, boolean thumbnail, CoverImageCallback callback) {
+        image(tripPhotoPath(tripId, photoId, thumbnail), thumbnail, callback);
+    }
+    /** The full trip album JPEG as served (for saving to the device), or null on failure or ended session. */
+    public void tripPhotoBytes(String tripId, String photoId, BytesCallback callback) {
+        final long generation; synchronized (this) { generation = authGeneration; }
+        executor.execute(() -> {
+            byte[] result = null;
+            try {
+                ProtectedResponse response = protectedImageResponse(tripPhotoPath(tripId, photoId, false), MAX_DISPLAY_BYTES, generation);
+                if (!response.authEnded() && response.response().statusCode() == HttpURLConnection.HTTP_OK) result = response.response().bytes();
+            } catch (IOException | JSONException ignored) { result = null; }
+            byte[] delivered = result; main.post(() -> callback.completed(delivered));
+        });
+    }
+    private static String tripPhotoPath(String tripId, String photoId, boolean thumbnail) {
+        return "/api/trips/" + tripId + "/photos/" + photoId + "?thumbnail=" + thumbnail;
     }
     /** A place picture served by STOG itself (user-added place photo or a public post photo), fetched with the session. */
     public void placeImage(String path, CoverImageCallback callback) {
@@ -1066,7 +1086,8 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
     }
     private Response authenticatedImageRequest(String path, int cap, String bearer) throws IOException {
         if (!path.matches("/api/trips/[0-9a-f-]{36}/covers/[0-9a-f-]{36}/(file|thumbnail)") && !path.matches("/api/records/[0-9a-f-]{36}/(file|thumbnail)")
-                && !path.matches("/api/posts/[0-9a-f-]{36}/photos/[0-9]{1,2}\\?thumbnail=(true|false)") && !path.matches("/api/users/[0-9a-f-]{36}/profile-image\\?thumbnail=(true|false)")) throw new IOException("Invalid image path");
+                && !path.matches("/api/posts/[0-9a-f-]{36}/photos/[0-9]{1,2}\\?thumbnail=(true|false)") && !path.matches("/api/users/[0-9a-f-]{36}/profile-image\\?thumbnail=(true|false)")
+                && !path.matches("/api/trips/[0-9a-f-]{36}/photos/[0-9a-f-]{36}\\?thumbnail=(true|false)")) throw new IOException("Invalid image path");
         HttpURLConnection connection = (HttpURLConnection) URI.create(baseUri + path).toURL().openConnection(); activeConnection = connection;
         try { connection.setConnectTimeout(TIMEOUT_MILLIS); connection.setReadTimeout(TIMEOUT_MILLIS); connection.setInstanceFollowRedirects(false); connection.setRequestMethod("GET"); connection.setRequestProperty("Accept", "image/*"); connection.setRequestProperty("Authorization", "Bearer " + bearer); connection.setUseCaches(false); int status = connection.getResponseCode(); InputStream stream = status >= 400 ? connection.getErrorStream() : connection.getInputStream(); return status >= 400 ? new Response(status, stream == null ? "" : readLimited(stream)) : new Response(status, "", stream == null ? null : readLimitedBytes(stream, cap)); }
         finally { activeConnection = null; connection.disconnect(); }
@@ -1296,6 +1317,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
     public enum JsonOutcome { SUCCESS, NO_CONTENT, REJECTED, RETRYABLE_ERROR, AUTH_ENDED }
     public record JsonResult(JsonOutcome outcome, int status, String errorCode, JSONObject body) { static JsonResult of(JsonOutcome outcome) { return new JsonResult(outcome, 0, null, null); } }
     public interface JsonCallback { void completed(JsonResult result); }
+    public interface BytesCallback { void completed(byte[] bytes); }
     public enum ImportOutcome { SUCCESS, UNSUPPORTED_LINK, BUSY, NOT_FOUND, RETRYABLE_ERROR, AUTH_ENDED }
     public record ImportCandidate(int ordinal, String name, String address, String matchStatus, Place place) {}
     public enum AddPlaceOutcome { SUCCESS, NOT_LOCATED, RETRYABLE_ERROR, AUTH_ENDED }

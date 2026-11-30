@@ -27,6 +27,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 final class TripScheduleService {
     static final String PLACE = "PLACE_TRIP_ITEM_V1";
     static final String REMOVE = "REMOVE_TRIP_ITEM_V1";
+    static final String ORDER_DAY = "ORDER_TRIP_DAY_V1";
 
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactions;
@@ -54,7 +55,7 @@ final class TripScheduleService {
 
     /** date null moves the item to the basket; otherwise it goes to that day at the 1-based position (clamped to the end). */
     long place(UUID principal, UUID tripId, UUID itemId, LocalDate date, Integer position, long expected, UUID requestId) {
-        byte[] input = digest(PLACE, itemId, date, position, expected);
+        byte[] input = digest(PLACE, itemId, date, position, expected, "");
         return run(principal, tripId, itemId, PLACE, requestId, input, expected, (trip, item) -> {
             if (date != null && (date.isBefore(trip.start()) || date.isAfter(trip.end())))
                 throw new TripCollaborationException(400, "DATE_OUTSIDE_TRIP", "The date is outside the trip");
@@ -80,10 +81,24 @@ final class TripScheduleService {
     }
 
     long remove(UUID principal, UUID tripId, UUID itemId, long expected, UUID requestId) {
-        byte[] input = digest(REMOVE, itemId, null, null, expected);
+        byte[] input = digest(REMOVE, itemId, null, null, expected, "");
         return run(principal, tripId, itemId, REMOVE, requestId, input, expected, (trip, item) -> {
             jdbc.update("DELETE FROM trip_item WHERE id=?", itemId);
             if (item.date() != null) renumber(tripId, item.date());
+            return true;
+        });
+    }
+
+    /** Puts one day's items in exactly the given order; the list must hold every item of that day once. */
+    long orderDay(UUID principal, UUID tripId, LocalDate date, List<UUID> order, long expected, UUID requestId) {
+        byte[] input = digest(ORDER_DAY, null, date, null, expected, order.toString());
+        return run(principal, tripId, null, ORDER_DAY, requestId, input, expected, (trip, ignored) -> {
+            List<UUID> day = jdbc.queryForList("SELECT id FROM trip_item WHERE trip_id=? AND schedule_date=? ORDER BY sort_order FOR UPDATE", UUID.class, tripId, date);
+            if (day.size() != order.size() || !new java.util.HashSet<>(day).equals(new java.util.HashSet<>(order)))
+                throw new TripCollaborationException(409, "SCHEDULE_DAY_CHANGED", "The day's items do not match the requested order");
+            if (day.equals(order)) return false;
+            for (int index = 0; index < order.size(); index++)
+                jdbc.update("UPDATE trip_item SET sort_order=? WHERE id=?", index + 1L, order.get(index));
             return true;
         });
     }
@@ -103,11 +118,15 @@ final class TripScheduleService {
                     throw new TripCollaborationException(409, "TRIP_NOT_ELIGIBLE", "The trip can no longer be changed");
                 if (trip.planVersion() != expected)
                     throw new TripCollaborationException(409, "PLAN_VERSION_CONFLICT", "The trip plan has changed", trip.planVersion(), null, null);
-                List<Item> items = jdbc.query("SELECT id,place_id,schedule_date FROM trip_item WHERE trip_id=? AND id=? FOR UPDATE",
-                    (rs, row) -> new Item(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getObject(3, LocalDate.class)), tripId, itemId);
-                if (items.isEmpty()) throw new TripCollaborationException(404, "TRIP_ITEM_NOT_FOUND", "The trip item was not found");
+                Item item = null;
+                if (itemId != null) {
+                    List<Item> items = jdbc.query("SELECT id,place_id,schedule_date FROM trip_item WHERE trip_id=? AND id=? FOR UPDATE",
+                        (rs, row) -> new Item(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getObject(3, LocalDate.class)), tripId, itemId);
+                    if (items.isEmpty()) throw new TripCollaborationException(404, "TRIP_ITEM_NOT_FOUND", "The trip item was not found");
+                    item = items.get(0);
+                }
                 long version = trip.planVersion();
-                if (change.apply(trip, items.get(0))) {
+                if (change.apply(trip, item)) {
                     if (version == Long.MAX_VALUE) throw new TripCollaborationException(409, "PLAN_VERSION_LIMIT_REACHED", "The trip plan version cannot be incremented");
                     version++;
                     jdbc.update("UPDATE trip SET plan_version=? WHERE id=?", version, tripId);
@@ -154,9 +173,10 @@ final class TripScheduleService {
         for (int index = 0; index < ids.size(); index++) jdbc.update("UPDATE trip_item SET sort_order=? WHERE id=?", index + 1L, ids.get(index));
     }
 
-    private static byte[] digest(String command, UUID itemId, LocalDate date, Integer position, long expected) {
+    private static byte[] digest(String command, UUID itemId, LocalDate date, Integer position, long expected, String extra) {
         try {
-            return MessageDigest.getInstance("SHA-256").digest((command + "|" + itemId + "|" + date + "|" + position + "|" + expected).getBytes(StandardCharsets.UTF_8));
+            return MessageDigest.getInstance("SHA-256").digest((command + "|" + itemId + "|" + date + "|" + position + "|" + expected
+                + (extra.isEmpty() ? "" : "|" + extra)).getBytes(StandardCharsets.UTF_8));
         } catch (NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
     }
 }

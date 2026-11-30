@@ -102,7 +102,7 @@ public class TripCollaborationService {
             int bucket = cursor == null ? -1 : cursor.roleBucket();
             UUID last = cursor == null ? null : cursor.memberUserId();
             // A member who never set a trip label (the creator, for one) shows their account display name instead of nothing.
-            String sql = "SELECT m.user_id,m.role,COALESCE(m.member_label,u.display_name) FROM trip_member m "
+            String sql = "SELECT m.user_id,m.role,COALESCE(m.member_label,u.real_name,u.display_name) FROM trip_member m "
                 + "LEFT JOIN stog_user u ON u.id=m.user_id WHERE m.trip_id=? "
                 + (cursor == null ? "" : "AND ((CASE m.role WHEN 'ADMIN' THEN 0 ELSE 1 END)>? OR "
                     + "((CASE m.role WHEN 'ADMIN' THEN 0 ELSE 1 END)=? AND m.user_id>?)) ")

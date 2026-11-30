@@ -69,7 +69,7 @@ final class ProfileController {
 
     @PatchMapping(value = "/api/me/profile", consumes = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<UserProfileResponse> update(@RequestBody ProfileChange change, Authentication authentication) {
-        return json(profiles.update(principal(authentication), new ProfileService.Change(change.displayName(), change.bio())));
+        return json(profiles.update(principal(authentication), new ProfileService.Change(change.displayName(), change.realName(), change.bio())));
     }
 
     @PutMapping(value = "/api/me/profile-image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -107,7 +107,7 @@ final class ProfileController {
     }
 
     private static ResponseEntity<UserProfileResponse> json(ProfileService.Profile p) {
-        return ResponseEntity.ok().header("Cache-Control", "private, no-store").body(new UserProfileResponse(p.userId(), p.displayName(), p.bio(),
+        return ResponseEntity.ok().header("Cache-Control", "private, no-store").body(new UserProfileResponse(p.userId(), p.displayName(), p.realName(), p.bio(),
             p.hasProfileImage(), p.cellCount(), p.tripCount(), p.likeCount(), p.postCount(), p.regionCount(), p.me(), p.followerCount(), p.followingCount(),
             p.following(), p.blocked()));
     }
@@ -115,10 +115,11 @@ final class ProfileController {
     private static FollowResponse follow(ProfileService.FollowState state) { return new FollowResponse(state.following(), state.followerCount()); }
 
     record ProfileResponse(@JsonProperty("display_name") String displayName) {}
-    record ProfileChange(@JsonProperty("display_name") String displayName, String bio) {}
+    record ProfileChange(@JsonProperty("display_name") String displayName, @JsonProperty("real_name") String realName, String bio) {}
     record UserRefResponse(@JsonProperty("user_id") UUID userId, @JsonProperty("display_name") String displayName,
         @JsonProperty("has_profile_image") boolean hasProfileImage) {}
-    record UserProfileResponse(@JsonProperty("user_id") UUID userId, @JsonProperty("display_name") String displayName, String bio,
+    record UserProfileResponse(@JsonProperty("user_id") UUID userId, @JsonProperty("display_name") String displayName,
+        @JsonProperty("real_name") String realName, String bio,
         @JsonProperty("has_profile_image") boolean hasProfileImage, @JsonProperty("cell_count") long cellCount, @JsonProperty("trip_count") long tripCount,
         @JsonProperty("like_count") long likeCount, @JsonProperty("post_count") long postCount, @JsonProperty("region_count") long regionCount,
         @JsonProperty("is_me") boolean isMe, @JsonProperty("follower_count") long followerCount, @JsonProperty("following_count") long followingCount,

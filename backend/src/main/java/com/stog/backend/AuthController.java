@@ -27,7 +27,7 @@ final class AuthController {
     @PostMapping("/signup")
     ResponseEntity<TokenResponse> signup(@Valid @RequestBody SignupRequest request) {
         return tokenResponse(HttpStatus.CREATED, service.signup(
-            request.username(), request.password(), request.displayName(), request.invitationToken()));
+            request.username(), request.password(), request.displayName(), request.realName(), request.invitationToken()));
     }
 
     @PostMapping("/login")
@@ -61,6 +61,7 @@ final class AuthController {
         @NotBlank @Size(max = 32) String username,
         @NotNull String password,
         @JsonProperty("display_name") @NotBlank @Size(max = 80) String displayName,
+        @JsonProperty("real_name") @Size(max = 80) String realName,
         @JsonProperty("invitation_token") @Size(max = 64) @Pattern(regexp = "[A-Za-z0-9_-]+") String invitationToken) {}
 
     record LoginRequest(

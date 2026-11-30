@@ -76,4 +76,10 @@
     <dimen name="comments_list_height">320dp</dimen>
     <dimen name="draft_image_size">96dp</dimen>
     <dimen name="unread_dot_size">8dp</dimen>
+    <dimen name="trip_photo_gap">2dp</dimen>
+    <dimen name="schedule_day_stripe">4dp</dimen>
+    <dimen name="adetail_add_icon">22dp</dimen>
+    <dimen name="trip_map_sheet_peek">160dp</dimen>
+    <dimen name="trip_map_sheet_height">420dp</dimen>
+    <dimen name="trip_photo_preview_height">360dp</dimen>
 </resources>

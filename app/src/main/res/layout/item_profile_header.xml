@@ -40,7 +40,7 @@
             android:orientation="vertical">
             <com.google.android.material.textview.MaterialTextView
                 android:id="@+id/profile_name"
-                style="@style/TextAppearance.Material3.HeadlineMedium"
+                style="@style/TextAppearance.Material3.HeadlineSmall"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:textColor="?attr/colorOnSurface" />

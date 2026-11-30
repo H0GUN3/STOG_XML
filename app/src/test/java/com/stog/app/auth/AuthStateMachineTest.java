@@ -41,7 +41,7 @@ public final class AuthStateMachineTest {
         FakeSession session = new FakeSession();
         AuthStateMachine machine = signedOut(session);
         machine.showSignup();
-        machine.signup("traveler01", "correct horse battery staple", "여행자");
+        machine.signup("traveler01", "correct horse battery staple", "여행자", "");
         assertEquals(AuthStateMachine.Kind.SUBMITTING_SIGNUP, machine.state().kind());
         session.signup.completed(false, "ACCOUNT_NOT_CREATED");
         assertEquals(AuthStateMachine.Kind.ERROR, machine.state().kind());
@@ -104,7 +104,7 @@ public final class AuthStateMachineTest {
             username = value;
             login = callback;
         }
-        @Override public void signup(String username, String password, String displayName, AuthStateMachine.AuthCallback callback) {
+        @Override public void signup(String username, String password, String displayName, String realName, AuthStateMachine.AuthCallback callback) {
             signup = callback;
         }
         @Override public void logout(AuthStateMachine.CompletionCallback callback) { logout = callback; }

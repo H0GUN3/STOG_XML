@@ -1,6 +1,23 @@
-<com.google.android.material.textview.MaterialTextView xmlns:android="http://schemas.android.com/apk/res/android"
-    style="@style/adetail_label" android:layout_width="match_parent" android:layout_height="wrap_content"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
     android:layout_marginTop="@dimen/space_small"
-    android:paddingHorizontal="@dimen/space_medium"
     android:background="?attr/colorSurfaceContainer"
-    android:minHeight="@dimen/adetail_day_height" android:gravity="center_vertical" />
+    android:gravity="center_vertical"
+    android:minHeight="@dimen/adetail_day_height"
+    android:orientation="horizontal"
+    android:paddingHorizontal="@dimen/space_medium">
+    <com.google.android.material.textview.MaterialTextView
+        android:id="@+id/adetail_day_title"
+        style="@style/adetail_label" android:layout_width="0dp" android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:textColor="?attr/colorOnSurface" />
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/adetail_day_route"
+        style="@style/adetail_flat_button"
+        android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:minHeight="@dimen/adetail_day_height"
+        android:fontFamily="@font/pretendard_semibold"
+        android:text="@string/schedule_route_tidy"
+        android:textSize="@dimen/adetail_link_size"
+        android:visibility="gone" />
+</LinearLayout>

@@ -39,6 +39,20 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/space_medium"
+            android:hint="@string/profile_real_name_label"
+            app:counterEnabled="true"
+            app:counterMaxLength="40">
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/edit_real_name"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:inputType="textPersonName"
+                android:maxLength="40" />
+        </com.google.android.material.textfield.TextInputLayout>
+        <com.google.android.material.textfield.TextInputLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_small"
             android:hint="@string/profile_name_label"
             app:counterEnabled="true"
             app:counterMaxLength="40">
@@ -46,7 +60,6 @@
                 android:id="@+id/edit_name"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:inputType="textPersonName"
                 android:maxLength="40" />
         </com.google.android.material.textfield.TextInputLayout>
         <com.google.android.material.textfield.TextInputLayout

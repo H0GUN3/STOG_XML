@@ -11,28 +11,30 @@ import org.springframework.core.io.InputStreamSource;
 import org.springframework.stereotype.Component;
 
 /**
- * Profile images and gallery post images use the cover pipeline (container validation, re-encoding to JPEG with a 2048px
- * display and 512px thumbnail, private files) in their own "profiles" and "posts" areas.
+ * Profile images, gallery post images and trip album photos use the cover pipeline (container validation, re-encoding to
+ * JPEG with a 2048px display and 512px thumbnail, private files) in their own "profiles", "posts" and "trip-photos" areas.
  */
 @Component
 final class SocialImageStorage {
     static final long MAX_UPLOAD = 4L * 1024 * 1024;
 
-    enum Area { PROFILES, POSTS }
+    enum Area { PROFILES, POSTS, TRIP_PHOTOS }
 
     record Image(String mediaType, long size, InputStreamSource source) {}
     record Stored(UUID key, long byteSize, long thumbnailByteSize, int width, int height, byte[] sha256) {}
 
     private final TripCoverStorage profiles;
     private final TripCoverStorage posts;
+    private final TripCoverStorage tripPhotos;
 
     SocialImageStorage(@Value("${stog.media.root:}") String root) {
         this.profiles = new TripCoverStorage(root, "profiles");
         this.posts = new TripCoverStorage(root, "posts");
+        this.tripPhotos = new TripCoverStorage(root, "trip-photos");
     }
 
     @PostConstruct
-    void initialize() { profiles.initialize(); posts.initialize(); }
+    void initialize() { profiles.initialize(); posts.initialize(); tripPhotos.initialize(); }
 
     /** Validates, re-encodes and moves the image to its final (not yet committed) place under a new key. */
     Stored store(Area area, Image image) {
@@ -64,7 +66,9 @@ final class SocialImageStorage {
         try { return storage(area).read(key, thumbnail, expectedSize); } catch (TripCoverException exception) { throw translate(exception); }
     }
 
-    private TripCoverStorage storage(Area area) { return area == Area.PROFILES ? profiles : posts; }
+    private TripCoverStorage storage(Area area) {
+        return switch (area) { case PROFILES -> profiles; case POSTS -> posts; case TRIP_PHOTOS -> tripPhotos; };
+    }
 
     private static SocialException translate(TripCoverException exception) {
         return switch (exception.status()) {

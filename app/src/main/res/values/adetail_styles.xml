@@ -12,11 +12,8 @@
     <dimen name="adetail_basket_header_compact">52dp</dimen>
     <dimen name="adetail_basket_row">58dp</dimen>
     <dimen name="adetail_basket_row_compact">46dp</dimen>
-    <dimen name="adetail_map_height">240dp</dimen>
-    <dimen name="adetail_map_compact_gap">4dp</dimen>
-    <dimen name="adetail_add_height">40dp</dimen>
-    <dimen name="adetail_button_pad_end">16dp</dimen>
-    <dimen name="adetail_button_radius">10dp</dimen>
+    <dimen name="adetail_map_height">260dp</dimen>
+    <dimen name="adetail_map_compact_gap">4dp</dimen>
     <dimen name="adetail_small_icon">18dp</dimen>
     <dimen name="adetail_schedule_top">18dp</dimen>
     <dimen name="adetail_day_height">32dp</dimen>
@@ -27,8 +24,7 @@
     <dimen name="adetail_number_gap">14dp</dimen>
     <dimen name="adetail_connector">2dp</dimen>
     <dimen name="adetail_move_width">40dp</dimen>
-    <dimen name="adetail_link_height">44dp</dimen>
-    <dimen name="adetail_back_width">62dp</dimen>
+    <dimen name="adetail_link_height">44dp</dimen>
     <dimen name="adetail_empty_indent">38dp</dimen>
     <dimen name="adetail_body_size">14sp</dimen>
     <dimen name="adetail_link_size">13sp</dimen>

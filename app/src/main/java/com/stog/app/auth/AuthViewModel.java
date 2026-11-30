@@ -104,7 +104,7 @@ public final class AuthViewModel extends ViewModel {
         machine.login(normalized, password);
     }
 
-    public void signup(String username, String displayName, String password, String confirmation) {
+    public void signup(String username, String displayName, String realName, String password, String confirmation) {
         String normalized = canonicalUsername(username);
         if (!isValidUsername(normalized) || !isValidDisplayName(displayName)) {
             machine.localError(true, "INVALID_REQUEST");
@@ -114,7 +114,7 @@ public final class AuthViewModel extends ViewModel {
             machine.localError(true, "PASSWORD_NOT_ACCEPTABLE");
             return;
         }
-        machine.signup(normalized, password, displayName.strip());
+        machine.signup(normalized, password, displayName.strip(), realName.strip());
     }
 
     public static String canonicalUsername(String value) {
@@ -179,7 +179,7 @@ public final class AuthViewModel extends ViewModel {
     private static final class NoSessionGateway implements AuthStateMachine.SessionGateway {
         @Override public void restore(AuthStateMachine.CompletionCallback callback) { callback.completed(false); }
         @Override public void login(String username, String password, AuthStateMachine.AuthCallback callback) { callback.completed(false, "INVALID_REQUEST"); }
-        @Override public void signup(String username, String password, String displayName, AuthStateMachine.AuthCallback callback) { callback.completed(false, "INVALID_REQUEST"); }
+        @Override public void signup(String username, String password, String displayName, String realName, AuthStateMachine.AuthCallback callback) { callback.completed(false, "INVALID_REQUEST"); }
         @Override public void logout(AuthStateMachine.CompletionCallback callback) { callback.completed(false); }
     }
 }

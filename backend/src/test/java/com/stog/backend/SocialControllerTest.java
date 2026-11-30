@@ -164,7 +164,7 @@ class SocialControllerTest {
 
     @Test
     void profilesMapCountersAndPatchPassesOnlyGivenFields() throws Exception {
-        ProfileService.Profile mine = new ProfileService.Profile(USER, "나", null, false, 12, 3, 7, 2, 4, true, 0, 0, false, false);
+        ProfileService.Profile mine = new ProfileService.Profile(USER, "나", null, null, false, 12, 3, 7, 2, 4, true, 0, 0, false, false);
         when(profiles.profile(USER, USER)).thenReturn(mine);
         mvc.perform(get("/api/me/profile").with(auth()))
             .andExpect(status().isOk()).andExpect(jsonPath("$.user_id").value(USER.toString()))
@@ -173,9 +173,9 @@ class SocialControllerTest {
             .andExpect(jsonPath("$.like_count").value(7)).andExpect(jsonPath("$.post_count").value(2))
             .andExpect(jsonPath("$.region_count").value(4)).andExpect(jsonPath("$.is_me").value(true));
 
-        when(profiles.update(USER, new ProfileService.Change(null, ""))).thenReturn(mine);
+        when(profiles.update(USER, new ProfileService.Change(null, null, ""))).thenReturn(mine);
         mvc.perform(patch("/api/me/profile").with(auth()).contentType(MediaType.APPLICATION_JSON).content("{\"bio\":\"\"}")).andExpect(status().isOk());
-        verify(profiles).update(USER, new ProfileService.Change(null, ""));
+        verify(profiles).update(USER, new ProfileService.Change(null, null, ""));
 
         when(profiles.profile(USER, OTHER)).thenThrow(SocialException.userNotFound());
         mvc.perform(get("/api/users/{id}/profile", OTHER).with(auth()))
@@ -220,7 +220,7 @@ class SocialControllerTest {
         mvc.perform(delete("/api/users/{id}/block", OTHER).with(auth())).andExpect(status().isNoContent());
         verify(profiles).unblock(USER, OTHER);
 
-        when(profiles.profile(USER, OTHER)).thenReturn(new ProfileService.Profile(OTHER, "여행자", null, true, 0, 0, 0, 0, 0, false, 5, 6, false, true));
+        when(profiles.profile(USER, OTHER)).thenReturn(new ProfileService.Profile(OTHER, "여행자", null, null, true, 0, 0, 0, 0, 0, false, 5, 6, false, true));
         mvc.perform(get("/api/users/{id}/profile", OTHER).with(auth()))
             .andExpect(status().isOk()).andExpect(jsonPath("$.follower_count").value(5)).andExpect(jsonPath("$.following_count").value(6))
             .andExpect(jsonPath("$.is_following").value(false)).andExpect(jsonPath("$.is_blocked").value(true));

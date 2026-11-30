@@ -57,10 +57,11 @@ final class AuthService {
         this.restrictedOwnerUserId = restrictedOwner(restrictedOwnerEnabled, restrictedOwnerUserId);
     }
 
-    Tokens signup(String rawUsername, String rawPassword, String rawDisplayName, String invitationToken) {
+    Tokens signup(String rawUsername, String rawPassword, String rawDisplayName, String rawRealName, String invitationToken) {
         if (restrictedOwnerUserId != null && invitationToken == null) throw AuthException.registrationUnavailable();
         String username = username(rawUsername);
         String displayName = displayName(rawDisplayName);
+        String realName = rawRealName == null || rawRealName.isBlank() ? null : displayName(rawRealName);
         String password = password(rawPassword);
         if (passwordBlocklist.contains(password, username)) throw AuthException.passwordNotAcceptable();
         String passwordHash = passwordEncoder.encode(password);
@@ -70,8 +71,8 @@ final class AuthService {
                 boolean admitted = restrictedOwnerUserId != null;
                 if (admitted && !activeInvitation(invitationToken)) throw AuthException.registrationUnavailable();
                 UUID userId = UUID.randomUUID();
-                jdbc.update("INSERT INTO stog_user(id,display_name,invite_admitted_at) VALUES (?,?,?)",
-                    userId, displayName, admitted ? at(now) : null);
+                jdbc.update("INSERT INTO stog_user(id,display_name,real_name,invite_admitted_at) VALUES (?,?,?,?)",
+                    userId, displayName, realName, admitted ? at(now) : null);
                 jdbc.update("INSERT INTO auth_password_credential(user_id,username,password_hash,created_at,password_changed_at) "
                         + "VALUES (?,?,?,?,?)",
                     userId, username, passwordHash, at(now), at(now));

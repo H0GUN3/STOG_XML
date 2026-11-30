@@ -72,20 +72,26 @@
                 <com.google.android.material.textview.MaterialTextView style="@style/adetail_section_title"
                     android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/trip_basket_title" />
                 <com.google.android.material.button.MaterialButton android:id="@+id/trip_add_place"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content" android:minWidth="0dp" android:minHeight="@dimen/adetail_add_height"
-                    android:insetTop="0dp" android:insetBottom="0dp" android:paddingStart="@dimen/space_medium" android:paddingEnd="@dimen/adetail_button_pad_end"
-                    android:paddingTop="0dp" android:paddingBottom="0dp" android:fontFamily="@font/pretendard_semibold" app:fontFamily="@font/pretendard_semibold"
-                    android:letterSpacing="-0.01" android:textSize="@dimen/adetail_body_size" android:textAllCaps="false"
-                    android:stateListAnimator="@null" android:text="@string/trip_add_place_action" app:cornerRadius="@dimen/adetail_button_radius"
-                    app:icon="@drawable/adetail_plus_bold" app:iconGravity="textStart" app:iconPadding="@dimen/adetail_gap" app:iconSize="@dimen/adetail_small_icon" />
+                    style="@style/Widget.Material3.Button.IconButton"
+                    android:layout_width="@dimen/control_min_height" android:layout_height="@dimen/control_min_height"
+                    android:contentDescription="@string/trip_add_place_action" android:tooltipText="@string/trip_add_place_action"
+                    app:icon="@drawable/adetail_plus_bold" app:iconTint="?attr/colorPrimary" app:iconSize="@dimen/adetail_add_icon" />
             </LinearLayout>
             <com.google.android.material.textview.MaterialTextView android:id="@+id/trip_basket_status" style="@style/adetail_feedback" />
             <LinearLayout android:id="@+id/trip_basket_rows" android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:layout_marginStart="@dimen/adetail_gutter" android:layout_marginEnd="@dimen/adetail_gutter" android:divider="@drawable/adetail_divider" android:showDividers="middle" android:orientation="vertical" />
-            <FrameLayout android:id="@+id/trip_basket_map" android:layout_width="match_parent" android:layout_height="@dimen/adetail_map_height"
+            <FrameLayout android:id="@+id/trip_map_frame" android:layout_width="match_parent" android:layout_height="@dimen/adetail_map_height"
                 android:layout_marginHorizontal="@dimen/adetail_gutter" android:layout_marginTop="@dimen/adetail_gap"
-                android:background="@drawable/stog_raised_surface" android:clipToOutline="true"
-                android:contentDescription="@string/trip_basket_map_description" android:visibility="gone" />
+                android:background="@drawable/stog_raised_surface" android:clipToOutline="true" android:visibility="gone">
+                <FrameLayout android:id="@+id/trip_basket_map" android:layout_width="match_parent" android:layout_height="match_parent"
+                    android:contentDescription="@string/trip_basket_map_description" />
+                <com.google.android.material.button.MaterialButton android:id="@+id/trip_map_expand"
+                    style="@style/Widget.Material3.Button.IconButton.Filled"
+                    android:layout_width="@dimen/control_min_height" android:layout_height="@dimen/control_min_height"
+                    android:layout_gravity="bottom|end" android:layout_margin="@dimen/space_small"
+                    android:contentDescription="@string/trip_map_expand" android:tooltipText="@string/trip_map_expand"
+                    app:backgroundTint="?attr/colorSurface" app:icon="@drawable/trip_map_fullscreen" app:iconTint="?attr/colorOnSurface" />
+            </FrameLayout>
             <com.google.android.material.textview.MaterialTextView style="@style/adetail_section_title"
                 android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="@dimen/adetail_gutter" android:paddingEnd="@dimen/adetail_gutter"
                 android:paddingTop="@dimen/adetail_schedule_top" android:paddingBottom="@dimen/adetail_gap" android:text="@string/schedule_title" />
@@ -94,7 +100,7 @@
                 android:paddingStart="@dimen/adetail_gutter" android:paddingEnd="@dimen/adetail_gutter" android:paddingBottom="@dimen/aform_space_16" android:orientation="vertical" />
         </LinearLayout>
         <com.google.android.material.card.MaterialCardView
-            app:cardBackgroundColor="?attr/colorSurface"
+            style="@style/Widget.STOG.Card.Raised"
             app:cardCornerRadius="0dp" app:cardElevation="@dimen/section_elevation" app:strokeWidth="@dimen/card_stroke" app:strokeColor="@color/stog_hairline"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -146,7 +152,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/space_small"
                     android:minHeight="@dimen/control_min_height"
-                    android:text="@string/post_trip_open" />
+                    android:text="@string/trip_photos_open" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
     </LinearLayout>

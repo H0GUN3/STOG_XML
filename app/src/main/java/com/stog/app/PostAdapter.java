@@ -102,7 +102,9 @@ final class PostAdapter extends RecyclerView.Adapter<PostAdapter.Holder> {
         view.postCommentCount.setText(String.valueOf(post.commentCount()));
         view.postSave.setVisibility(post.placeId() == null ? View.INVISIBLE : View.VISIBLE);
         view.postSave.setOnClickListener(ignored -> actions.place(post.placeId()));
-        view.postCaption.setText(post.caption());
+        android.text.SpannableStringBuilder caption = new android.text.SpannableStringBuilder(post.author().displayName());
+        caption.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, caption.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        view.postCaption.setText(caption.append(' ').append(post.caption()));
         view.postCaption.setVisibility(post.caption().isEmpty() ? View.GONE : View.VISIBLE);
         view.postDate.setText(Social.localDate(view.getRoot().getContext(), post.createdAt()));
     }

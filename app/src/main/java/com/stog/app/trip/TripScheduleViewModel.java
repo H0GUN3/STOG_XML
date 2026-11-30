@@ -63,6 +63,16 @@ public final class TripScheduleViewModel extends AndroidViewModel {
         send("PUT", "/api/trips/" + tripId + "/trip-items/" + tripItemId + "/placement", body, changed);
     }
 
+    /** Puts one day's items in exactly this order in a single plan change. */
+    public void orderDay(String date, List<String> tripItemIds, long expectedVersion, Runnable changed) {
+        JSONObject body;
+        try {
+            body = new JSONObject().put("trip_item_ids", new JSONArray(tripItemIds)).put("expected_plan_version", expectedVersion)
+                .put("request_id", UUID.randomUUID().toString());
+        } catch (JSONException impossible) { return; }
+        send("PUT", "/api/trips/" + tripId + "/schedule/days/" + date + "/order", body, changed);
+    }
+
     /** Deletes the item from the trip, whether it waits in the basket or sits in the schedule. */
     public void remove(String tripItemId, long expectedVersion, Runnable changed) {
         JSONObject body;
@@ -84,7 +94,7 @@ public final class TripScheduleViewModel extends AndroidViewModel {
             State now = state.getValue();
             Notice notice = switch (result.outcome()) {
                 case SUCCESS -> Notice.NONE;
-                case REJECTED -> "PLAN_VERSION_CONFLICT".equals(result.errorCode()) ? Notice.CONFLICT
+                case REJECTED -> "PLAN_VERSION_CONFLICT".equals(result.errorCode()) || "SCHEDULE_DAY_CHANGED".equals(result.errorCode()) ? Notice.CONFLICT
                     : "ALREADY_IN_BASKET".equals(result.errorCode()) ? Notice.ALREADY_IN_BASKET : Notice.FAILED;
                 default -> Notice.FAILED;
             };

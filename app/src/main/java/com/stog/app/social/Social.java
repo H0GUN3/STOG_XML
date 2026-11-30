@@ -21,10 +21,10 @@ public final class Social {
         Post withComments(long count) { return new Post(postId, author, kind, caption, createdAt, placeId, placeName, photos, likeCount, count, likedByMe, edited); }
     }
     public record Comment(String commentId, User author, String body, String createdAt, boolean canDelete) {}
-    public record Profile(String userId, String displayName, String bio, boolean hasProfileImage, long cellCount, long tripCount, long likeCount,
+    public record Profile(String userId, String displayName, String realName, String bio, boolean hasProfileImage, long cellCount, long tripCount, long likeCount,
                           long postCount, long regionCount, boolean isMe, long followerCount, long followingCount, boolean isFollowing, boolean isBlocked) {
         Profile withFollow(boolean following, long followers) {
-            return new Profile(userId, displayName, bio, hasProfileImage, cellCount, tripCount, likeCount, postCount, regionCount, isMe, followers, followingCount, following, isBlocked);
+            return new Profile(userId, displayName, realName, bio, hasProfileImage, cellCount, tripCount, likeCount, postCount, regionCount, isMe, followers, followingCount, following, isBlocked);
         }
     }
     public record Notice(String noticeId, String type, User actor, @Nullable String postId, @Nullable String tripId, @Nullable String tripName,
@@ -55,7 +55,7 @@ public final class Social {
     }
 
     static Profile profile(JSONObject json) throws JSONException {
-        return new Profile(json.getString("user_id"), json.optString("display_name", ""), text(json, "bio"), json.optBoolean("has_profile_image"),
+        return new Profile(json.getString("user_id"), json.optString("display_name", ""), text(json, "real_name"), text(json, "bio"), json.optBoolean("has_profile_image"),
             json.optLong("cell_count"), json.optLong("trip_count"), json.optLong("like_count"), json.optLong("post_count"), json.optLong("region_count"),
             json.optBoolean("is_me"), json.optLong("follower_count"), json.optLong("following_count"), json.optBoolean("is_following"),
             json.optBoolean("is_blocked"));

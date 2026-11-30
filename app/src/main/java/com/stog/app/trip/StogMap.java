@@ -78,13 +78,19 @@ public final class StogMap {
     private static final long CELL_CLUSTER_RADIUS = 36L, CELL_CLUSTER_MAX_ZOOM = 13L;
     private static final int CELL_PHOTO_WIDTH_PX = 256;
 
-    record MapPlace(String placeId, String name, Point point) {}
+    /** A schedule place carries its day and that day's color; places of one day are joined by a line in visiting order. */
+    record MapPlace(String placeId, String name, Point point, @Nullable Integer color, @Nullable Integer day, @Nullable Integer order) {
+        MapPlace(String placeId, String name, Point point) { this(placeId, name, point, null, null, null); }
+    }
     interface PlaceTap { void open(String placeId); }
     public record CellShape(String cellId, List<Point> ring) {}
     public interface CellTap { void open(String cellId); }
     public interface BlankTap { boolean open(); }
     private record CellTaps(Map<String, String> cells, CellTap cell, @Nullable BlankTap blank) {}
-    private record Managers(CircleAnnotationManager markers, PointAnnotationManager labels) {}
+    private record Managers(PolylineAnnotationManager lines, PolylineAnnotationManager walkLines, CircleAnnotationManager markers,
+        PointAnnotationManager numbers, PointAnnotationManager labels) {}
+    /** A drawn route piece in one day's color; walked pieces are dashed. */
+    record RouteLine(List<Point> points, int color, boolean walking) {}
 
     private StogMap() {}
 
@@ -115,6 +121,17 @@ public final class StogMap {
         mapboxMap(map).getStyle(style -> drawPlaces(map, places, tap));
     }
 
+    /** Replaces the straight day lines drawn by {@link #showPlaces} with route lines; ignored until the places are drawn. */
+    static void showRoutes(MapView map, List<RouteLine> routes) {
+        mapboxMap(map).getStyle(style -> {
+            if (!(map.getTag() instanceof Managers managers)) return;
+            managers.lines().deleteAll(); managers.walkLines().deleteAll();
+            for (RouteLine route : routes) if (route.points().size() > 1)
+                (route.walking() ? managers.walkLines() : managers.lines()).create(new PolylineAnnotationOptions().withPoints(route.points())
+                    .withLineColor(route.color()).withLineWidth(4.0).withLineOpacity(0.85));
+        });
+    }
+
     /** One unnamed, untappable marker at street zoom, such as where a post photo was taken. */
     public static void showPoint(MapView map, double latitude, double longitude) {
         showPlaces(map, List.of(new MapPlace(null, null, Point.fromLngLat(longitude, latitude))), null);
@@ -122,18 +139,36 @@ public final class StogMap {
 
     private static void drawPlaces(MapView map, List<MapPlace> places, @Nullable PlaceTap tap) {
         AnnotationPlugin annotations = AnnotationsUtils.getAnnotations(map);
-        if (map.getTag() instanceof Managers previous) { annotations.removeAnnotationManager(previous.markers()); annotations.removeAnnotationManager(previous.labels()); }
+        if (map.getTag() instanceof Managers previous) {
+            annotations.removeAnnotationManager(previous.lines()); annotations.removeAnnotationManager(previous.walkLines());
+            annotations.removeAnnotationManager(previous.markers()); annotations.removeAnnotationManager(previous.numbers()); annotations.removeAnnotationManager(previous.labels());
+        }
+        PolylineAnnotationManager lines = PolylineAnnotationManagerKt.createPolylineAnnotationManager(annotations, new AnnotationConfig());
+        PolylineAnnotationManager walkLines = PolylineAnnotationManagerKt.createPolylineAnnotationManager(annotations, new AnnotationConfig());
+        walkLines.setLineDasharray(List.of(1.5, 1.5));
         CircleAnnotationManager markers = CircleAnnotationManagerKt.createCircleAnnotationManager(annotations, new AnnotationConfig());
+        PointAnnotationManager numbers = PointAnnotationManagerKt.createPointAnnotationManager(annotations, new AnnotationConfig());
+        numbers.setTextAllowOverlap(true); numbers.setTextIgnorePlacement(true);
         PointAnnotationManager labels = PointAnnotationManagerKt.createPointAnnotationManager(annotations, new AnnotationConfig());
-        map.setTag(new Managers(markers, labels));
+        map.setTag(new Managers(lines, walkLines, markers, numbers, labels));
+        Map<Integer, List<Point>> dayPoints = new java.util.LinkedHashMap<>();
+        Map<Integer, Integer> dayColors = new HashMap<>();
+        for (MapPlace place : places) if (place.day() != null && place.color() != null) {
+            dayPoints.computeIfAbsent(place.day(), day -> new ArrayList<>()).add(place.point());
+            dayColors.put(place.day(), place.color());
+        }
+        for (Map.Entry<Integer, List<Point>> day : dayPoints.entrySet()) if (day.getValue().size() > 1)
+            lines.create(new PolylineAnnotationOptions().withPoints(day.getValue()).withLineColor(dayColors.get(day.getKey())).withLineWidth(3.0).withLineOpacity(0.8));
         labels.setTextAllowOverlap(false); labels.setTextIgnorePlacement(false);
         Context context = map.getContext();
         int fill = ContextCompat.getColor(context, R.color.map_marker), stroke = ContextCompat.getColor(context, R.color.map_marker_stroke);
         int text = ContextCompat.getColor(context, R.color.map_label), halo = ContextCompat.getColor(context, R.color.map_marker_stroke);
         Map<String, String> placeByMarker = new HashMap<>();
         for (MapPlace place : places) {
-            CircleAnnotation marker = markers.create(new CircleAnnotationOptions().withPoint(place.point()).withCircleRadius(9.0)
-                .withCircleColor(fill).withCircleStrokeColor(stroke).withCircleStrokeWidth(2.0));
+            CircleAnnotation marker = markers.create(new CircleAnnotationOptions().withPoint(place.point()).withCircleRadius(place.order() == null ? 9.0 : 11.0)
+                .withCircleColor(place.color() == null ? fill : place.color()).withCircleStrokeColor(stroke).withCircleStrokeWidth(2.0));
+            if (place.order() != null) numbers.create(new PointAnnotationOptions().withPoint(place.point()).withTextField(String.valueOf(place.order()))
+                .withTextSize(12.0).withTextAnchor(TextAnchor.CENTER).withTextColor(stroke));
             placeByMarker.put(marker.getId(), place.placeId());
             if (place.name() != null) labels.create(new PointAnnotationOptions().withPoint(place.point()).withTextField(place.name())
                 .withTextSize(13.0).withTextAnchor(TextAnchor.TOP).withTextOffset(List.of(0.0, 1.0)).withTextColor(text)
@@ -422,6 +457,11 @@ public final class StogMap {
     /** One point centres at street zoom; several are fitted once the view has a size. */
     public static void fit(MapView map, List<Point> points) {
         fit(map, points, false);
+    }
+
+    /** Centers one place at street zoom, as when a stop is picked from the schedule list. */
+    static void focus(MapView map, Point point) {
+        mapboxMap(map).setCamera(new CameraOptions.Builder().center(point).zoom(PLACE_ZOOM + 2).build());
     }
 
     public static void fit(MapView map, List<Point> points, boolean home) {

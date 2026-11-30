@@ -237,10 +237,11 @@ public final class SocialViewModel extends AndroidViewModel {
     public LiveData<SaveKind> profileSave() { return profileSave; }
     public void resetProfileSave() { profileSave.setValue(SaveKind.IDLE); }
 
-    public void updateProfile(String displayName, String bio) {
+    /** An empty real name or bio removes it. */
+    public void updateProfile(String displayName, String realName, String bio) {
         if (profileSave.getValue() == SaveKind.SAVING) return;
         JSONObject body;
-        try { body = new JSONObject().put("display_name", displayName).put("bio", bio); } catch (JSONException invalid) { profileSave.setValue(SaveKind.FAILED); return; }
+        try { body = new JSONObject().put("display_name", displayName).put("real_name", realName).put("bio", bio); } catch (JSONException invalid) { profileSave.setValue(SaveKind.FAILED); return; }
         profileSave.setValue(SaveKind.SAVING);
         api.json("PATCH", "/api/me/profile", body, this::profileSaved);
     }

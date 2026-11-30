@@ -53,7 +53,7 @@ public final class NativeAuthFailureTest {
                     machine.setStateListener(state -> {
                         if (state.kind() == AuthStateMachine.Kind.ERROR) failed.countDown();
                     });
-                    if (signup) machine.signup("fixture-user", "fixture-password", "Fixture");
+                    if (signup) machine.signup("fixture-user", "fixture-password", "Fixture", "");
                     else machine.login("fixture-user", "fixture-password");
                     assertTrue(failed.await(10, TimeUnit.SECONDS));
                     disconnected.get(10, TimeUnit.SECONDS);

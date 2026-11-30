@@ -42,12 +42,12 @@ public final class ProfileEditFragment extends Fragment {
         binding.editSave.setOnClickListener(ignored -> {
             String name = String.valueOf(binding.editName.getText()).strip();
             if (name.isEmpty()) { binding.editStatus.setText(R.string.profile_name_required); return; }
-            social.updateProfile(name, String.valueOf(binding.editBio.getText()).strip());
+            social.updateProfile(name, String.valueOf(binding.editRealName.getText()).strip(), String.valueOf(binding.editBio.getText()).strip());
         });
         social.profile(SocialViewModel.ME).observe(getViewLifecycleOwner(), profileState -> {
             Social.Profile profile = profileState.profile();
             if (profile == null) return;
-            if (!filled) { filled = true; binding.editName.setText(profile.displayName()); binding.editBio.setText(profile.bio()); }
+            if (!filled) { filled = true; binding.editName.setText(profile.displayName()); binding.editRealName.setText(profile.realName()); binding.editBio.setText(profile.bio()); }
             binding.editRemoveImage.setVisibility(profile.hasProfileImage() ? View.VISIBLE : View.GONE);
             PostAdapter.bindAvatar(social.api(), binding.editAvatar, new Social.User(profile.userId(), profile.displayName(), profile.hasProfileImage()));
         });
