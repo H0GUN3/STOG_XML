@@ -46,7 +46,8 @@ public final class HomeFragment extends Fragment {
         records.cellCount().observe(getViewLifecycleOwner(), count -> binding.homeStatCells.homeStatValue.setText(getString(R.string.home_stat_count, count == null ? 0 : count.intValue())));
         records.regionCount().observe(getViewLifecycleOwner(), count -> binding.homeStatRegions.homeStatValue.setText(getString(R.string.home_stat_count, count == null ? 0 : count.intValue())));
         records.loadSummary();
-        myMap = new CellMapController(this, records, binding.homeMyMap, binding.homeMyMapEmpty, 0);
+        myMap = new CellMapController(this, records, binding.homeMyMap, binding.homeMyMapEmpty, 0,
+                () -> ((MainFragment) requireParentFragment()).openMyMap());
         binding.homeCreateAction.setOnClickListener(ignored -> ((MainFragment) requireParentFragment()).openTripCreate());
         binding.homeRetryAction.setOnClickListener(ignored -> model.loadTrips());
         model.list().observe(getViewLifecycleOwner(), this::render);

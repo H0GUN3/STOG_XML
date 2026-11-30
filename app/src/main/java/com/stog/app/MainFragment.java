@@ -360,6 +360,13 @@ public final class MainFragment extends Fragment {
 
     void openTripCreate() { open(new TripCreateFragment()); }
 
+    boolean openMyMap() {
+        if (!signedIn || getChildFragmentManager().isStateSaved()
+                || !(getChildFragmentManager().findFragmentById(R.id.trip_product_container) instanceof HomeFragment)) return false;
+        open(new MyMapFragment());
+        return true;
+    }
+
     void openSelectedTrip() { open(new TripDetailFragment()); }
 
     private void selectLogin() {
