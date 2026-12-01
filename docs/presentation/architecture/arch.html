@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=1920">
+  <title>STOG — 4. 기술 스택 / 아키텍처</title>
+  <style>
+    @font-face{font-family:Pretendard;src:url("assets/Pretendard-Regular.woff2");font-weight:100 449}
+    @font-face{font-family:Pretendard;src:url("assets/Pretendard-Medium.woff2");font-weight:450 549}
+    @font-face{font-family:Pretendard;src:url("assets/Pretendard-SemiBold.woff2");font-weight:550 649}
+    @font-face{font-family:Pretendard;src:url("assets/Pretendard-Bold.woff2");font-weight:650 749}
+    @font-face{font-family:Pretendard;src:url("assets/Pretendard-ExtraBold.woff2");font-weight:750 900}
+    *{box-sizing:border-box}
+    html,body{margin:0;width:1920px;height:1080px;background:#fff;color:#14181D;font-family:Pretendard,sans-serif}
+    .slide{position:relative;width:1920px;height:1080px;background:#fff}
+    h2{position:absolute;left:100px;top:74px;margin:0;font-size:72px;line-height:1.12;font-weight:760;letter-spacing:-.045em}
+    .graphics{position:absolute;inset:0;width:1920px;height:1080px;pointer-events:none}
+    .group{position:absolute;margin:0;font-size:24px;line-height:28px;font-weight:650;letter-spacing:-.02em;display:flex;align-items:center;gap:10px}
+    .group .icon{width:24px;height:24px;margin:0;color:#69717B}
+    .app-heading{left:118px;top:276px}
+    .cloud-heading{left:654px;top:276px;font-size:23px}
+    .home-heading{left:880px;top:222px}
+    .backend-heading{left:902px;top:276px;font-size:23px}
+    .external-app-heading{left:248px;top:884px;font-size:22px}
+    .external-server-heading{left:1622px;top:275px;font-size:21px;line-height:24px;align-items:flex-start}
+    .node{position:absolute;text-align:center}
+    .node .icon{display:block;width:48px;height:48px;margin:0 auto;color:#555F6C}
+    .node .mapbox{width:104px}
+    .node .cloudflare{width:64px}
+    .node h4{margin:12px 0 0;font-size:20px;line-height:24px;font-weight:700;letter-spacing:-.02em;white-space:nowrap}
+    .node p{margin:4px 0 0;padding:0 2px;font-size:16px;line-height:20px;font-weight:450;color:#626B76;letter-spacing:.005em}
+    .wire-label{position:absolute;margin:0;padding:0 4px;font-size:18px;line-height:24px;font-weight:500;color:#626B76;background:#fff}
+    .wire-label.primary{font-size:20px;color:#DD4F33;font-weight:700}
+    .definitions{position:absolute;width:0;height:0;overflow:hidden}
+    @page{size:1920px 1080px;margin:0}
+    @media print{html,body{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+  </style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="definitions" aria-hidden="true">
+  <defs>
+    <symbol id="stream" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M5.4 4.5a10 10 0 0 0 0 15M8.4 7.5a6 6 0 0 0 0 9M18.6 4.5a10 10 0 0 1 0 15M15.6 7.5a6 6 0 0 1 0 9"/><circle cx="12" cy="12" r="1.5"/></g></symbol>
+    <symbol id="camera" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M8 5l1.5-2h5L16 5h3a2 2 0 0 1 2 2v12H3V7a2 2 0 0 1 2-2z"/><circle cx="12" cy="12" r="4"/></g></symbol>
+    <symbol id="pin" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></g></symbol>
+    <symbol id="sync" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11a9 9 0 0 1 16-5l2 2M21 2v6h-6M21 13a9 9 0 0 1-16 5l-2-2M3 22v-6h6"/></g></symbol>
+    <symbol id="share" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 11l10-6M7 13l10 6"/><circle cx="5" cy="12" r="3"/><circle cx="19" cy="4" r="3"/><circle cx="19" cy="20" r="3"/></g></symbol>
+    <symbol id="database" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 4 18 4 18 0V5M3 12c0 4 18 4 18 0"/></g></symbol>
+    <symbol id="route" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="5" cy="4" r="3"/><circle cx="19" cy="20" r="3"/><path d="M8 4h9a4 4 0 0 1 0 8H7a4 4 0 0 0 0 8h9"/></g></symbol>
+    <symbol id="sparkles" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M10 2l2 7 7 2-7 2-2 8-2-8-7-2 7-2zM20 2v6M17 5h6"/><circle cx="20" cy="20" r="2"/></g></symbol>
+    <symbol id="bank" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M2 7l10-5 10 5zM4 21h16M6 10v8M10 10v8M14 10v8M18 10v8"/></g></symbol>
+    <symbol id="shield" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M12 2l9 4v7c0 5-9 9-9 9s-9-4-9-9V6zM8 12l3 3 5-6"/></g></symbol>
+    <symbol id="disk" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M3 13l4-9h10l4 9v7H3zM3 13h18M7 17h1M11 17h1"/></g></symbol>
+    <symbol id="chat" viewBox="0 0 24 24"><path d="M21 11.5a9 9 0 0 1-13 8L2 22l2-6a9 9 0 1 1 17-4.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+    <symbol id="shop" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M2 8l3-6h14l3 6c0 4-5 4-5 0 0 4-5 4-5 0 0 4-5 4-5 0 0 4-5 4-5 0zM4 11v11h16V11M9 22v-8h6v8"/></g></symbol>
+    <symbol id="globe" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20"/></g></symbol>
+    <symbol id="windows" viewBox="0 0 24 24"><g fill="#0078D4"><path d="M2 2h9v9H2zM13 2h9v9h-9zM2 13h9v9H2zM13 13h9v9h-9z"/></g></symbol>
+  </defs>
+</svg>
+<main>
+<section class="slide" aria-label="4. 기술 스택 / 아키텍처">
+  <h2>4. 기술 스택 / 아키텍처</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" class="graphics" aria-hidden="true">
+    <defs>
+      <marker id="arrow-gray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5 0 10z" fill="#727B86"/></marker>
+      <marker id="arrow-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5 0 10z" fill="#DD4F33"/></marker>
+    </defs>
+    <g stroke-width="1.3">
+      <rect data-group="android" x="88" y="258" width="534" height="565" rx="14" fill="#FFFCFA" stroke="#DFD9D5"/>
+      <rect data-group="cloud" x="640" y="258" width="184" height="376" rx="14" fill="#FFF9F6" stroke="#EDC5BB"/>
+      <rect data-group="home" x="862" y="208" width="708" height="688" rx="14" fill="#F9FAFB" stroke="#D1D6DB"/>
+      <rect data-group="backend" x="884" y="258" width="664" height="376" rx="12" fill="#fff" stroke="#D1D6DB" stroke-dasharray="5 5"/>
+      <rect data-group="external-app" x="88" y="870" width="534" height="170" rx="14" fill="#fff" stroke="#CBD2D9" stroke-dasharray="5 5"/>
+      <rect data-group="external-server" x="1604" y="258" width="272" height="782" rx="14" fill="#fff" stroke="#CBD2D9" stroke-dasharray="5 5"/>
+    </g>
+    <g fill="none" stroke="#DD4F33" stroke-width="2.2" marker-end="url(#arrow-orange)">
+      <path data-from="stog" data-to="tunnel" data-bidirectional="true" d="M557 359H700" marker-start="url(#arrow-orange)"/>
+      <path data-from="tunnel" data-to="spring" data-bidirectional="true" d="M764 359H935" marker-start="url(#arrow-orange)"/>
+      <path data-from="spring" data-to="commands" d="M999 359H1101"/>
+      <path data-from="commands" data-to="postgres" d="M1144 454V726"/>
+    </g>
+    <g fill="none" stroke="#727B86" stroke-width="1.7" marker-end="url(#arrow-gray)">
+      <path data-from="spring" data-to="flyway" d="M967 454V502" stroke-dasharray="5 5"/>
+      <path data-from="flyway" data-to="postgres" d="M967 630V702H1118V726" stroke-dasharray="5 5"/>
+      <path data-from="recommend" data-to="gateway" d="M1497 359H1680"/>
+      <path data-from="security" data-to="kakao" d="M1497 534H1680"/>
+      <path data-from="import" data-to="tourapi" d="M1299 630V750H1680"/>
+      <path data-from="import" data-to="semas" d="M1299 750V946H1680"/>
+      <path data-from="social" data-to="receiver" d="M185 914V808"/>
+      <path data-from="planner" data-to="mapbox-api" d="M525 814V914"/>
+    </g>
+  </svg>
+  <h3 class="group app-heading"><img class="icon" src="assets/diagrams/android.svg" alt="">Android App · Java + XML</h3>
+  <h3 class="group cloud-heading"><img class="icon" src="assets/cloudflare.svg" alt="">Cloudflare</h3>
+  <h3 class="group home-heading"><svg class="icon" aria-hidden="true"><use href="#windows"/></svg>Home PC · Windows</h3>
+  <h3 class="group backend-heading"><img class="icon" src="assets/diagrams/springboot.svg" alt="">Spring Boot backend · Java 17</h3>
+  <h3 class="group external-app-heading"><svg class="icon" aria-hidden="true"><use href="#globe"/></svg>External · app-side</h3>
+  <h3 class="group external-server-heading"><svg class="icon" aria-hidden="true"><use href="#globe"/></svg><span>External · server-side</span></h3>
+  <p class="wire-label primary" style="left:599px;top:328px">HTTPS</p>
+  <p class="wire-label primary" style="left:768px;top:328px;padding:0">HTTP</p>
+  <p class="wire-label primary" style="left:1155px;top:680px">JDBC · tx</p>
+  <p class="wire-label" style="left:1568px;top:328px">LLM</p>
+  <p class="wire-label" style="left:1568px;top:503px">auth</p>
+  <p class="wire-label" style="left:1465px;top:719px">import</p>
+  <p class="wire-label" style="left:195px;top:839px">share</p>
+  <p class="wire-label" style="left:535px;top:839px">route</p>
+</section>
+</main>
+<script>
+  const SOCIAL_APP = "SNS";
+  const logoRoot = "assets/diagrams/";
+  const nodes = [
+    ["mapbox", "android", 100, 335, 170, "mapbox.svg", "Mapbox Maps SDK", "map · markers"],
+    ["events", "android", 270, 335, 170, "#stream", "Event Stream", "sse client"],
+    ["stog", "android", 440, 335, 170, "android.svg", "STOG App", "fragments · viewmodel"],
+    ["camera", "android", 100, 510, 170, "#camera", "CameraX", "record camera"],
+    ["location", "android", 270, 510, 170, "#pin", "Fused Location", "visit check"],
+    ["worker", "android", 440, 510, 170, "#sync", "WorkManager", "record upload"],
+    ["receiver", "android", 100, 685, 170, "#share", "Share Receiver", SOCIAL_APP.toLowerCase() + " link in"],
+    ["room", "android", 270, 685, 170, "#database", "Room", "local record queue"],
+    ["planner", "android", 440, 685, 170, "#route", "Route Planner", "walk <1.5km else drive"],
+    ["social", "external-app", 100, 922, 170, "#share", SOCIAL_APP, "shared post url"],
+    ["mapbox-api", "external-app", 440, 922, 170, "mapbox.svg", "Mapbox APIs", "directions · matrix"],
+    ["tunnel", "cloud", 640, 335, 184, "cloudflare", "Cloudflare Tunnel", "api.genn.club · http2"],
+    ["pages", "cloud", 640, 510, 184, "cloudflare", "Cloudflare Pages", "invite.genn.club"],
+    ["spring", "backend", 884, 335, 166, "springboot.svg", "Spring Boot", "webmvc · rest api"],
+    ["commands", "backend", 1050, 335, 166, "#stream", "Trip Commands", "plan_version · sse"],
+    ["h3", "backend", 1216, 335, 166, "h3.svg", "H3", "cell id · server-only"],
+    ["recommend", "backend", 1382, 335, 166, "#sparkles", "AI Recommend", "3km picks · max 5"],
+    ["flyway", "backend", 884, 510, 166, "flyway.svg", "Flyway", "migrations V1–V22"],
+    ["import", "backend", 1216, 510, 166, "#bank", "Place Import", "link · tourapi · semas"],
+    ["security", "backend", 1382, 510, 166, "#shield", "Spring Security", "password · kakao"],
+    ["media", "home", 884, 734, 166, "#disk", "Media Files", "photos · covers"],
+    ["postgres", "home", 1050, 734, 166, "postgresql.svg", "PostgreSQL", "pg_trgm search"],
+    ["gateway", "external-server", 1604, 335, 216, "#sparkles", "School AI Gateway", "llm api"],
+    ["kakao", "external-server", 1604, 510, 216, "#chat", "Kakao API", "login · image search"],
+    ["tourapi", "external-server", 1604, 726, 216, "#bank", "TourAPI", "data.go.kr places"],
+    ["semas", "external-server", 1604, 922, 216, "#shop", "SEMAS", "store data zip"],
+  ];
+  const slide = document.querySelector(".slide");
+  for (const [id, group, x, y, width, icon, name, description] of nodes) {
+    const node = document.createElement("article");
+    node.className = "node";
+    node.id = id;
+    node.dataset.group = group;
+    node.style.cssText = `left:${x}px;top:${y}px;width:${width}px`;
+    if (icon.startsWith("#")) {
+      node.innerHTML = `<svg class="icon" aria-hidden="true"><use href="${icon}"/></svg>`;
+    } else {
+      const src = icon === "cloudflare" ? "assets/cloudflare.svg" : logoRoot + icon;
+      node.innerHTML = `<img class="icon ${icon === "mapbox.svg" ? "mapbox" : icon === "cloudflare" ? "cloudflare" : ""}" src="${src}" alt="">`;
+    }
+    const title = document.createElement("h4");
+    title.textContent = name;
+    const caption = document.createElement("p");
+    caption.textContent = description;
+    node.append(title, caption);
+    slide.append(node);
+  }
+</script>
+</body>
+</html>
