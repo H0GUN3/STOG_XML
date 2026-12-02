@@ -158,7 +158,7 @@ public final class RealBackendTripProductUiTest {
             assertTrue("expired access must refresh once", refreshed.await(20, TimeUnit.SECONDS));
             assertEquals(1, recyclerCount(scenario));
 
-            authMachine.get().setKakaoGateway(kakao);
+            authMachine.get().setGateway(kakao);
             awaitAuth(scenario, AuthStateMachine.Kind.SIGNED_OUT,
                 () -> onView(withId(R.id.auth_primary_action)).perform(scrollTo(), click()));
             kakao.token.set(nonmemberToken);
@@ -421,7 +421,7 @@ public final class RealBackendTripProductUiTest {
         finally { bitmap.recycle(); }
     }
 
-    private static final class MutableKakao implements AuthStateMachine.KakaoGateway {
+    private static final class MutableKakao implements AuthStateMachine.ProviderGateway {
         final AtomicReference<String> token = new AtomicReference<>();
         @Override public void login(AuthStateMachine.LoginCallback callback) { callback.succeeded(token.get()); }
         @Override public void cleanup(AuthStateMachine.CompletionCallback callback) { callback.completed(true); }

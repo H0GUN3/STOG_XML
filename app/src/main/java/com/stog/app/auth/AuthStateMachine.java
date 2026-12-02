@@ -33,8 +33,9 @@ public final class AuthStateMachine {
         void cancelled();
         void failed();
     }
-    /** Retained only for focused historical tests; production no longer supplies a provider gateway. */
-    public interface KakaoGateway {
+    public interface ProviderGateway {
+        /** Path segment of the server exchange endpoint: kakao, google, or naver. */
+        default String provider() { return "kakao"; }
         void login(LoginCallback callback);
         void cleanup(CompletionCallback callback);
     }
@@ -43,13 +44,20 @@ public final class AuthStateMachine {
         default void login(String username, String password, AuthCallback callback) { callback.completed(false, "INVALID_REQUEST"); }
         default void signup(String username, String password, String displayName, String realName, AuthCallback callback) { callback.completed(false, "INVALID_REQUEST"); }
         default void exchange(String providerAccessToken, CompletionCallback callback) { callback.completed(false); }
+        default void exchange(String provider, String providerToken, CompletionCallback callback) {
+            if ("kakao".equals(provider)) exchange(providerToken, callback);
+            else callback.completed(false);
+        }
         void logout(CompletionCallback callback);
     }
     public interface StateListener { void changed(State state); }
 
+    static final String PROVIDER_LOGIN_FAILED = "PROVIDER_LOGIN_FAILED:login";
+
     private final boolean configured;
     private final SessionGateway session;
-    private KakaoGateway kakao;
+    private final java.util.Map<String, ProviderGateway> gateways = new java.util.HashMap<>();
+    private ProviderGateway active;
     private StateListener listener;
     private State state;
     private long attempt;
@@ -59,9 +67,9 @@ public final class AuthStateMachine {
         this.session = Objects.requireNonNull(session);
         state = new State(configured ? Kind.SIGNED_OUT_LOGIN : Kind.MISSING_CONFIGURATION, null);
     }
-    public AuthStateMachine(boolean configured, KakaoGateway kakao, SessionGateway session) {
+    public AuthStateMachine(boolean configured, ProviderGateway gateway, SessionGateway session) {
         this(configured, session);
-        this.kakao = kakao;
+        gateways.put(gateway.provider(), gateway);
     }
 
     public synchronized State state() { return state; }
@@ -78,7 +86,24 @@ public final class AuthStateMachine {
         }
     }
     public synchronized void cancelPendingLogin() { cancelPending(); }
-    public synchronized void setKakaoGateway(KakaoGateway gateway) { kakao = gateway; }
+    public synchronized void setGateway(ProviderGateway gateway) { gateways.put(gateway.provider(), gateway); }
+    public synchronized void clearGateways() { gateways.clear(); }
+    public synchronized boolean hasGateway(String provider) { return gateways.containsKey(provider); }
+
+    public void providerCleanup(String provider) {
+        ProviderGateway gateway;
+        synchronized (this) { gateway = gateways.get(provider); }
+        if (gateway != null) gateway.cleanup(ignored -> { });
+    }
+
+    /** Runs only the provider sign-in, for linking a provider to the signed-in account; the session is not touched. */
+    public boolean providerLogin(String provider, LoginCallback callback) {
+        ProviderGateway gateway;
+        synchronized (this) { gateway = gateways.get(provider); }
+        if (gateway == null) return false;
+        gateway.login(callback);
+        return true;
+    }
 
     public void start() {
         final long current;
@@ -118,15 +143,17 @@ public final class AuthStateMachine {
         session.login(username, password, (succeeded, errorCode) -> completeNative(current, Kind.SIGNED_OUT_LOGIN, succeeded, errorCode));
     }
 
-    /** Historical provider seam; no production code invokes this path. */
-    public void login() {
+    public void login() { login("kakao"); }
+
+    public void login(String provider) {
         final long current;
-        final KakaoGateway gateway;
+        final ProviderGateway gateway;
         synchronized (this) {
+            gateway = gateways.get(provider);
             if (!configured || !(state.kind() == Kind.SIGNED_OUT || state.kind() == Kind.SIGNED_OUT_LOGIN
-                    || state.kind() == Kind.ERROR || state.kind() == Kind.SIGNED_OUT_REVOKE_UNCONFIRMED) || kakao == null) return;
+                    || state.kind() == Kind.ERROR || state.kind() == Kind.SIGNED_OUT_REVOKE_UNCONFIRMED) || gateway == null) return;
             current = ++attempt;
-            gateway = kakao;
+            active = gateway;
             update(Kind.LAUNCHING_LOGIN, null);
         }
         gateway.login(new LoginCallback() {
@@ -135,10 +162,10 @@ public final class AuthStateMachine {
                     if (attempt != current) return;
                     update(Kind.EXCHANGING, null);
                 }
-                session.exchange(token, exchanged -> legacyExchangeCompleted(current, exchanged));
+                session.exchange(gateway.provider(), token, exchanged -> legacyExchangeCompleted(current, exchanged));
             }
-            @Override public void cancelled() { legacyFinish(current, Kind.SIGNED_OUT); }
-            @Override public void failed() { legacyFinish(current, Kind.ERROR); }
+            @Override public void cancelled() { legacyFinish(current, Kind.SIGNED_OUT_LOGIN); }
+            @Override public void failed() { legacyFinish(current, Kind.ERROR, PROVIDER_LOGIN_FAILED); }
         });
     }
 
@@ -190,35 +217,38 @@ public final class AuthStateMachine {
 
     public void retryProviderCleanup() {
         final long current;
-        final KakaoGateway gateway;
+        final ProviderGateway gateway;
         synchronized (this) {
-            if (state.kind() != Kind.ERROR_CLEANUP_UNCONFIRMED || kakao == null) return;
+            if (state.kind() != Kind.ERROR_CLEANUP_UNCONFIRMED || active == null) return;
             current = ++attempt;
-            gateway = kakao;
+            gateway = active;
             update(Kind.CLEANING_UP_PROVIDER, null);
         }
         gateway.cleanup(cleaned -> legacyFinish(current, cleaned ? Kind.ERROR : Kind.ERROR_CLEANUP_UNCONFIRMED));
     }
 
     private void legacyExchangeCompleted(long current, boolean exchanged) {
-        final KakaoGateway gateway;
+        final ProviderGateway gateway;
         synchronized (this) {
             if (attempt != current) return;
-            gateway = kakao;
+            gateway = active;
             if (gateway == null) {
-                update(exchanged ? Kind.SIGNED_IN_CLEANUP_UNCONFIRMED : Kind.ERROR_CLEANUP_UNCONFIRMED, null);
+                update(exchanged ? Kind.SIGNED_IN : Kind.ERROR, exchanged ? null : PROVIDER_LOGIN_FAILED);
                 return;
             }
         }
         if (!exchanged) {
-            gateway.cleanup(cleaned -> legacyFinish(current, cleaned ? Kind.ERROR : Kind.ERROR_CLEANUP_UNCONFIRMED));
+            gateway.cleanup(cleaned -> legacyFinish(current, cleaned ? Kind.ERROR : Kind.ERROR_CLEANUP_UNCONFIRMED,
+                    PROVIDER_LOGIN_FAILED));
         } else {
-            gateway.cleanup(cleaned -> legacyFinish(current, cleaned ? Kind.SIGNED_IN : Kind.SIGNED_IN_CLEANUP_UNCONFIRMED));
+            gateway.cleanup(ignoredProviderLogout -> legacyFinish(current, Kind.SIGNED_IN));
         }
     }
 
-    private synchronized void legacyFinish(long current, Kind kind) {
-        if (attempt == current) update(kind, null);
+    private void legacyFinish(long current, Kind kind) { legacyFinish(current, kind, null); }
+
+    private synchronized void legacyFinish(long current, Kind kind, String errorCode) {
+        if (attempt == current) update(kind, errorCode);
     }
 
     private void update(Kind kind, String errorCode) {

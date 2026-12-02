@@ -57,7 +57,7 @@ public final class RealBackendTripItemUiTest {
 
         AuthViewModel.installDebugFixture(context -> {
             api = new AuthApiClient(URI.create("http://127.0.0.1:8080"), new SecureRefreshStore(context));
-            AuthStateMachine.KakaoGateway kakao = new SyntheticKakao(providerToken);
+            AuthStateMachine.ProviderGateway kakao = new SyntheticKakao(providerToken);
             AuthViewModel created = new AuthViewModel(api, new AuthStateMachine(true, kakao, api));
             viewModel.set(created);
             return created;
@@ -202,7 +202,7 @@ public final class RealBackendTripItemUiTest {
         }
     }
 
-    private static final class SyntheticKakao implements AuthStateMachine.KakaoGateway {
+    private static final class SyntheticKakao implements AuthStateMachine.ProviderGateway {
         private final String providerToken;
         SyntheticKakao(String providerToken) { this.providerToken = providerToken; }
         @Override public void login(AuthStateMachine.LoginCallback callback) { callback.succeeded(providerToken); }

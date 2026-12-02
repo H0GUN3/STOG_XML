@@ -39,6 +39,14 @@ public final class RecordUploadWorker extends Worker {
         WorkManager.getInstance(context).enqueueUniqueWork(NAME, ExistingWorkPolicy.APPEND_OR_REPLACE, request);
     }
 
+    /** Signed out: the location samples, the open session and pending uploads belong to the previous account and must not stay. */
+    public static void discardAll(Context context) {
+        WorkManager.getInstance(context).cancelUniqueWork(NAME);
+        RecordLocationService.stop(context);
+        new RecordSessionStore(context).clear();
+        RecordDatabase.get(context).samples().clear();
+    }
+
     @NonNull @Override public Result doWork() {
         RecordSampleDao samples = RecordDatabase.get(getApplicationContext()).samples();
         AuthApiClient api = StogApplication.api(getApplicationContext());

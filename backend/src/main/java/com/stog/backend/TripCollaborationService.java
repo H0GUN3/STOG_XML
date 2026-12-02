@@ -335,6 +335,39 @@ public class TripCollaborationService {
         });
     }
 
+    /**
+     * Account deletion: joins the caller's transaction and takes the account out of every live trip. A trip it was the only
+     * member of is deleted; a trip it was the last administrator of passes administration to the remaining member with the
+     * lowest id, so no shared trip is left without an administrator.
+     */
+    void removeDeletedAccount(UUID userId) {
+        List<UUID> tripIds = jdbc.query("SELECT m.trip_id FROM trip_member m JOIN trip t ON t.id=m.trip_id "
+            + "WHERE m.user_id=? AND t.deleted_at IS NULL ORDER BY m.trip_id", (rs, ignored) -> rs.getObject(1, UUID.class), userId);
+        for (UUID tripId : tripIds) {
+            TripRow row = lockTrip(tripId);
+            Member member = lockMember(tripId, userId);
+            if (row == null || row.deletedAt() != null || member == null) continue;
+            long version = nextVersion(row.planVersion());
+            if (memberCount(tripId) == 1) {
+                jdbc.update("UPDATE trip SET deleted_at=clock_timestamp(),deleted_by_user_id=?,plan_version=? WHERE id=?",
+                    userId, version, tripId);
+                jdbc.update("UPDATE trip_invitation SET revoked_at=clock_timestamp() WHERE trip_id=? AND revoked_at IS NULL", tripId);
+                afterCommit(tripId, version, "TRIP_DELETED", List.of(userId));
+                continue;
+            }
+            if ("ADMIN".equals(member.role())) {
+                lockAdmins(tripId);
+                if (adminCount(tripId) == 1) {
+                    jdbc.update("UPDATE trip_member SET role='ADMIN' WHERE trip_id=? AND user_id=(SELECT user_id FROM trip_member "
+                        + "WHERE trip_id=? AND user_id<>? ORDER BY user_id LIMIT 1)", tripId, tripId, userId);
+                }
+            }
+            jdbc.update("DELETE FROM trip_member WHERE trip_id=? AND user_id=?", tripId, userId);
+            jdbc.update("UPDATE trip SET plan_version=? WHERE id=?", version, tripId);
+            afterCommit(tripId, version, "MEMBERS");
+        }
+    }
+
     private Trip lockAccessibleTrip(UUID principal, UUID tripId) {
         jdbc.execute("SET LOCAL lock_timeout='5s'");
         TripRow row = lockTrip(tripId);

@@ -37,7 +37,10 @@ public final class NotificationsFragment extends Fragment {
         binding.notificationsList.setAdapter(adapter);
         social.notices().observe(getViewLifecycleOwner(), notices -> {
             adapter.submit(notices.notices());
-            binding.notificationsStatus.setVisibility(notices.notices().isEmpty() ? View.VISIBLE : View.GONE);
+            boolean empty = notices.notices().isEmpty() && notices.kind() == SocialViewModel.Kind.CONTENT;
+            binding.notificationsStatus.setVisibility(notices.notices().isEmpty() && !empty ? View.VISIBLE : View.GONE);
+            if (empty) EmptyState.show(binding.notificationsEmptyState, R.drawable.ashell_bell, R.string.notifications_empty, R.string.notifications_empty_body);
+            else EmptyState.hide(binding.notificationsEmptyState);
             binding.notificationsStatus.setText(switch (notices.kind()) {
                 case LOADING -> getString(R.string.notifications_loading);
                 case ERROR, AUTH_ENDED -> getString(R.string.notifications_error);

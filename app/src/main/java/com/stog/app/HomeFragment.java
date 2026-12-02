@@ -81,7 +81,7 @@ public final class HomeFragment extends Fragment {
         binding.homeEmptyGroup.setVisibility(noActive ? View.VISIBLE : View.GONE);
         binding.homeEmptyTitle.setText(empty ? R.string.home_empty_title : R.string.home_no_active_title);
         binding.homeEmptyBody.setText(empty ? R.string.home_empty_body : R.string.home_no_active_body);
-        binding.homeCreateAction.setContentDescription(getString(empty ? R.string.home_create_action : R.string.home_create_next_action));
+        binding.homeCreateAction.setText(empty ? R.string.home_create_action : R.string.home_create_next_action);
         binding.homeErrorGroup.setVisibility(error ? View.VISIBLE : View.GONE);
         binding.homeTripCards.removeAllViews();
         cardGeneration++;

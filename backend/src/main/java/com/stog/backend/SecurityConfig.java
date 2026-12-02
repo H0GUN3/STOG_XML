@@ -20,7 +20,7 @@ public class SecurityConfig {
             .csrf(csrf -> csrf.disable())
             .authorizeHttpRequests(auth -> auth
                 .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
-                .requestMatchers("/api/auth/signup", "/api/auth/login", "/api/auth/kakao/exchange",
+                .requestMatchers("/api/auth/signup", "/api/auth/login", "/api/auth/kakao/exchange", "/api/auth/google/exchange", "/api/auth/naver/exchange",
                     "/api/auth/refresh", "/api/auth/logout").permitAll()
                 .anyRequest().authenticated())
             .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(authenticationEntryPoint()))

@@ -135,15 +135,27 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         }
     }
 
-    /** Backend compatibility seam retained for focused session/domain tests; the UI never calls it. */
     @Override public void exchange(String providerAccessToken, AuthStateMachine.CompletionCallback callback) {
+        exchange("kakao", providerAccessToken, callback);
+    }
+
+    @Override public void exchange(String provider, String providerToken, AuthStateMachine.CompletionCallback callback) {
+        String field = switch (provider) {
+            case "kakao" -> "kakao_access_token";
+            case "google" -> "google_id_token";
+            case "naver" -> "naver_access_token";
+            default -> null;
+        };
+        if (field == null) {
+            callback.completed(false);
+            return;
+        }
         final long generation;
         synchronized (this) { generation = authGeneration; }
         serial(() -> {
             boolean succeeded = false;
             try {
-                Tokens tokens = tokenRequest("/api/auth/kakao/exchange",
-                        new JSONObject().put("kakao_access_token", providerAccessToken));
+                Tokens tokens = tokenRequest("/api/auth/" + provider + "/exchange", new JSONObject().put(field, providerToken));
                 succeeded = accept(tokens, generation);
             } catch (IOException | JSONException | GeneralSecurityException ignored) {
                 clearLocal(generation);
@@ -340,7 +352,11 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
     /** Record, record-session, schedule, profile, post and notification calls return the raw JSON; their view models parse it. */
     public void json(String method, String path, JSONObject body, JsonCallback callback) {
         final long generation; synchronized (this) { generation = authGeneration; }
-        lane(method, () -> { JsonResult result = jsonNow(method, path, body, generation); main.post(() -> callback.completed(result)); });
+        lane(method, () -> {
+            JsonResult result = jsonNow(method, path, body, generation);
+            if ("GET".equals(method) && result.outcome() == JsonOutcome.SUCCESS) storeScreen(path, result.body(), generation);
+            main.post(() -> callback.completed(result));
+        });
     }
     /** Blocking form for background upload work; never call it on the main thread. */
     public JsonResult jsonBlocking(String method, String path, JSONObject body) {
@@ -1266,6 +1282,43 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         return CoverResult.retryable();
     }
     public void setImageDiskCache(File directory) { imageDiskDir = directory; }
+
+    private volatile File screenDiskDir;
+    public void setScreenCache(File directory) { screenDiskDir = directory; }
+
+    /** Only public first pages are kept, and only for the current session: the folder is wiped with the session. */
+    private static boolean screenCacheable(String path) {
+        if (path.contains("cursor=")) return false;
+        return path.startsWith("/api/posts?") || path.equals("/api/me/profile")
+            || path.matches("/api/users/[0-9a-f-]{36}/(profile|posts\\?.*)");
+    }
+
+    /** Delivers the saved response of a GET for the current session, or nothing when there is none. */
+    public void cachedJson(String path, JsonCallback callback) {
+        final long generation; synchronized (this) { generation = authGeneration; }
+        File directory = screenDiskDir;
+        if (directory == null || !screenCacheable(path)) return;
+        imageExecutor.execute(() -> {
+            if (currentAccess(generation) == null) return;
+            File file = new File(directory, diskName(path));
+            if (!file.isFile()) return;
+            JSONObject body;
+            try { body = new JSONObject(new String(java.nio.file.Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8)); }
+            catch (IOException | JSONException unreadable) { file.delete(); return; }
+            main.post(() -> { if (currentAuth(generation)) callback.completed(new JsonResult(JsonOutcome.SUCCESS, 200, null, body)); });
+        });
+    }
+
+    private void storeScreen(String path, JSONObject body, long generation) {
+        File directory = screenDiskDir;
+        if (directory == null || body == null || !screenCacheable(path)) return;
+        imageExecutor.execute(() -> {
+            if (!currentAuth(generation)) return;
+            if (!directory.isDirectory() && !directory.mkdirs()) return;
+            try { java.nio.file.Files.write(new File(directory, diskName(path)).toPath(), body.toString().getBytes(StandardCharsets.UTF_8)); }
+            catch (IOException ignored) { }
+        });
+    }
     private byte[] cachedBytes(String key) {
         byte[] bytes = imageBytes.get(key);
         File directory = imageDiskDir;
@@ -1299,9 +1352,10 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         for (File file : files) { if (total <= DISK_CACHE_TRIM_TO_BYTES) break; total -= file.length(); file.delete(); }
     }
     private void wipeImageDisk() {
-        File directory = imageDiskDir;
-        if (directory == null) return;
-        imageExecutor.execute(() -> { File[] files = directory.listFiles(); if (files != null) for (File file : files) file.delete(); });
+        for (File directory : new File[] {imageDiskDir, screenDiskDir}) {
+            if (directory == null) continue;
+            imageExecutor.execute(() -> { File[] files = directory.listFiles(); if (files != null) for (File file : files) file.delete(); });
+        }
     }
     private static String diskName(String key) {
         try { byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(key.getBytes(StandardCharsets.UTF_8)); StringBuilder name = new StringBuilder(); for (byte value : digest) name.append(String.format(java.util.Locale.ROOT, "%02x", value)); return name.toString(); }
@@ -1397,11 +1451,24 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         authGeneration++; imageBytes.evictAll(); wipeImageDisk();
         accessToken = null;
         store.clear();
+        notifySessionCleared();
     }
 
     private synchronized void clearLocalUnconditionally() {
+        imageBytes.evictAll(); wipeImageDisk();
         accessToken = null;
         store.clear();
+        notifySessionCleared();
+    }
+
+    private volatile Runnable sessionClearedListener;
+
+    /** Runs off the main thread whenever this device's session is erased (logout, expiry, deletion), for data kept outside this client. */
+    public void setSessionClearedListener(Runnable listener) { sessionClearedListener = listener; }
+
+    private void notifySessionCleared() {
+        Runnable listener = sessionClearedListener;
+        if (listener != null) imageExecutor.execute(listener);
     }
 
     private void completeCover(long request, CoverCallback callback, CoverResult result) { main.post(() -> { synchronized (AuthApiClient.this) { if (coverGeneration != request) return; } callback.completed(result); }); }

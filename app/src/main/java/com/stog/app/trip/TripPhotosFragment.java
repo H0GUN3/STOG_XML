@@ -81,12 +81,19 @@ public final class TripPhotosFragment extends Fragment {
         adapter.submit(state.photos());
         String status = state.uploading() > 0 ? getString(R.string.trip_photos_uploading, state.uploading()) : switch (state.kind()) {
             case LOADING -> getString(R.string.trip_photos_loading);
-            case EMPTY -> getString(R.string.trip_photos_empty);
+            case EMPTY -> "";
             case ERROR -> getString(R.string.trips_error);
             case AUTH_ENDED -> getString(R.string.trips_auth_ended);
             case CONTENT -> getString(R.string.trip_photos_count, state.photos().size());
         };
         binding.tripPhotosStatus.setText(status);
+        binding.tripPhotosStatus.setVisibility(status.isEmpty() ? View.GONE : View.VISIBLE);
+        if (state.kind() == TripPhotosViewModel.Kind.EMPTY && state.uploading() == 0) {
+            com.stog.app.EmptyState.show(binding.tripPhotosEmpty, R.drawable.ic_camera_24, R.string.trip_photos_empty,
+                    R.string.trip_photos_empty_body, R.string.trip_photos_empty_action, ignored -> binding.tripPhotosAdd.performClick());
+        } else {
+            com.stog.app.EmptyState.hide(binding.tripPhotosEmpty);
+        }
         int notice = switch (state.notice()) {
             case UPLOAD_FAILED -> R.string.trip_photos_upload_failed;
             case LIMIT -> R.string.trip_photos_limit;

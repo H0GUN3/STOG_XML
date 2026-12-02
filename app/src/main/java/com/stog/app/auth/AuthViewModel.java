@@ -57,8 +57,18 @@ public final class AuthViewModel extends ViewModel {
     public void showSignup() { machine.showSignup(); }
     public void logout() { machine.logout(); }
     public void sessionEnded() { machine.sessionEnded(); }
-    public void attach(Context context) { }
-    public void detach() { machine.cancelPending(); }
+    /** The gateway holds the Activity only while its view exists; detach drops it so the ViewModel never outlives the Activity reference. */
+    public void attach(android.app.Activity activity) {
+        if (!com.stog.app.BuildConfig.KAKAO_NATIVE_APP_KEY.isEmpty()) machine.setGateway(new KakaoLoginGateway(activity));
+        String google = com.stog.app.BuildConfig.GOOGLE_WEB_CLIENT_ID;
+        if (!google.isEmpty()) machine.setGateway(new GoogleLoginGateway(activity, google));
+        if (com.stog.app.StogApplication.naverConfigured()) machine.setGateway(new NaverLoginGateway(activity));
+    }
+    public void detach() { machine.clearGateways(); }
+    public void login(String provider) { machine.login(provider); }
+    public boolean hasProvider(String provider) { return machine.hasGateway(provider); }
+    public boolean providerLogin(String provider, AuthStateMachine.LoginCallback callback) { return machine.providerLogin(provider, callback); }
+    public void providerCleanup(String provider) { machine.providerCleanup(provider); }
     public void login() { machine.login(); }
     public void retryProviderCleanup() { machine.retryProviderCleanup(); }
     public void rememberInvitation(String raw) {
@@ -97,7 +107,7 @@ public final class AuthViewModel extends ViewModel {
             machine.localError(false, "INVALID_REQUEST");
             return;
         }
-        if (!isValidPassword(password)) {
+        if (!isValidPassword(password, STORED_PASSWORD_MAX)) {
             machine.localError(false, "PASSWORD_NOT_ACCEPTABLE");
             return;
         }
@@ -140,10 +150,16 @@ public final class AuthViewModel extends ViewModel {
         return true;
     }
 
-    public static boolean isValidPassword(String value) {
+    /** Mirrors the server: new passwords are 8~32 characters, older accounts may still log in with up to 128. */
+    public static final int NEW_PASSWORD_MAX = 32;
+    static final int STORED_PASSWORD_MAX = 128;
+
+    public static boolean isValidPassword(String value) { return isValidPassword(value, NEW_PASSWORD_MAX); }
+
+    static boolean isValidPassword(String value, int maxCodePoints) {
         if (value == null) return false;
         int points = value.codePointCount(0, value.length());
-        return points >= 8 && points <= 128 && value.getBytes(StandardCharsets.UTF_8).length <= 1024;
+        return points >= 8 && points <= maxCodePoints && value.getBytes(StandardCharsets.UTF_8).length <= 1024;
     }
 
     @Override protected void onCleared() {

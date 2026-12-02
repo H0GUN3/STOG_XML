@@ -301,9 +301,20 @@ public final class TripDetailFragment extends Fragment {
 
     private void renderBasket(TripViewModel.DetailState state) {
         binding.tripBasketRows.removeAllViews();
-        if (state.basket() == null) { notice(binding.tripBasketStatus, getText(R.string.trip_basket_error)); return; }
-        notice(binding.tripBasketStatus, state.basket().items().isEmpty() ? getString(R.string.trip_basket_empty) : "");
+        if (state.basket() == null) {
+            com.stog.app.EmptyState.hide(binding.tripBasketEmpty);
+            notice(binding.tripBasketStatus, getText(R.string.trip_basket_error));
+            return;
+        }
+        notice(binding.tripBasketStatus, "");
         boolean editable = !"PAST".equals(state.trip().status());
+        if (state.basket().items().isEmpty()) {
+            com.stog.app.EmptyState.show(binding.tripBasketEmpty, R.drawable.adetail_to_basket, R.string.trip_basket_empty,
+                    R.string.trip_basket_empty_body, editable ? R.string.trip_basket_empty_action : 0,
+                    ignored -> binding.tripAddPlace.performClick());
+        } else {
+            com.stog.app.EmptyState.hide(binding.tripBasketEmpty);
+        }
         for (AuthApiClient.BasketItem item : state.basket().items()) {
             ItemTripRowBinding row = ItemTripRowBinding.inflate(getLayoutInflater(), binding.tripBasketRows, false);
             row.tripRowName.setText(item.placeName() == null ? getString(R.string.trip_basket_item) : item.placeName());

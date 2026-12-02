@@ -705,13 +705,16 @@ public final class TripViewModel extends ViewModel {
         placeSave.setValue(new PlaceSaveState(PlaceSaveKind.AUTH_ENDED));
     }
 
-    /** A new sign-in starts clean: screens must not keep showing the previous session's ended state. */
+    /** A new sign-in starts clean: no screen may keep showing the previous account's trips or ended state. */
     public void clearEndedSession() {
         displayName.setValue(null);
-        if (list.getValue() != null && list.getValue().kind() == ListKind.AUTH_ENDED) list.setValue(new ListState(ListKind.IDLE, List.of(), null));
-        if (detail.getValue() != null && detail.getValue().kind() == DetailKind.AUTH_ENDED) detail.setValue(new DetailState(DetailKind.IDLE, null, null));
+        ++listGeneration;
+        list.setValue(new ListState(ListKind.IDLE, List.of(), null));
+        ++detailGeneration;
+        selectedTripId = null;
+        detail.setValue(new DetailState(DetailKind.IDLE, null, null));
         if (create.getValue() != null && create.getValue().kind() == CreateKind.AUTH_ENDED) create.setValue(new CreateState(CreateKind.IDLE));
-        if (members.getValue() != null && members.getValue().kind() == MembersKind.AUTH_ENDED) members.setValue(new MembersState(MembersKind.IDLE, null));
+        members.setValue(new MembersState(MembersKind.IDLE, null));
         if (collaboration.getValue() != null && collaboration.getValue().kind() == CollaborationKind.AUTH_ENDED) collaboration.setValue(new CollaborationState(CollaborationKind.IDLE));
         if (cover.getValue() != null && cover.getValue().kind() == CoverKind.AUTH_ENDED) cover.setValue(new CoverState(CoverKind.IDLE, null, null));
         if (placeSearch.getValue() != null && placeSearch.getValue().kind() == PlaceSearchKind.AUTH_ENDED) placeSearch.setValue(new PlaceSearchState(PlaceSearchKind.IDLE, List.of(), null));

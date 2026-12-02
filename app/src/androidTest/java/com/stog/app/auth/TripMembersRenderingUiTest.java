@@ -523,7 +523,7 @@ public final class TripMembersRenderingUiTest {
         }
     }
 
-    private static final class ImmediateLogin implements AuthStateMachine.KakaoGateway {
+    private static final class ImmediateLogin implements AuthStateMachine.ProviderGateway {
         @Override public void login(AuthStateMachine.LoginCallback callback) { callback.succeeded("fixture-provider-token"); }
         @Override public void cleanup(AuthStateMachine.CompletionCallback callback) { callback.completed(true); }
     }

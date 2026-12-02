@@ -13,41 +13,25 @@
         <LinearLayout
             android:id="@+id/auth_content"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="match_parent"
             android:focusableInTouchMode="true"
+            android:gravity="center_vertical"
             android:orientation="vertical">
-
-            <FrameLayout
-                android:id="@+id/auth_hero"
-                android:layout_width="match_parent"
-                android:layout_height="@dimen/auth_landscape_height">
-                <ImageView
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:importantForAccessibility="no"
-                    android:scaleType="centerCrop"
-                    android:src="@drawable/auth_coast" />
-                <View
-                    android:layout_width="match_parent"
-                    android:layout_height="@dimen/auth_fade_height"
-                    android:layout_gravity="bottom"
-                    android:importantForAccessibility="no"
-                    android:background="@drawable/auth_coast_fade" />
-            </FrameLayout>
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
                 android:paddingHorizontal="@dimen/screen_padding_horizontal"
-                android:paddingBottom="@dimen/screen_padding_vertical">
+                android:paddingVertical="@dimen/screen_padding_vertical">
 
             <ImageView
                 android:id="@+id/auth_logo"
                 android:layout_width="wrap_content"
                 android:layout_height="@dimen/auth_wordmark_height"
+                android:layout_gravity="center_horizontal"
                 android:adjustViewBounds="true"
-                android:importantForAccessibility="no"
+                android:contentDescription="@string/app_name"
                 android:src="@drawable/stog_wordmark_tinted" />
 
             <com.google.android.material.textview.MaterialTextView
@@ -56,8 +40,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_medium"
-                android:gravity="start"
-                android:textAlignment="viewStart" />
+                android:gravity="center" />
 
             <com.google.android.material.textfield.TextInputLayout
                 android:id="@+id/auth_display_name_layout"
@@ -174,10 +157,117 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/auth_switch_mode"
-                style="@style/aform_secondary"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginTop="@dimen/space_small" />
+
+            <LinearLayout
+                android:id="@+id/auth_social"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/space_small" />
+                android:layout_marginTop="@dimen/space_large"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+                    <View
+                        android:layout_width="0dp"
+                        android:layout_height="1dp"
+                        android:layout_weight="1"
+                        android:background="?attr/colorOutlineVariant" />
+                    <com.google.android.material.textview.MaterialTextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:paddingHorizontal="@dimen/space_medium"
+                        android:text="@string/auth_social_divider"
+                        android:textAppearance="?attr/textAppearanceLabelMedium"
+                        android:textColor="?attr/colorOnSurfaceVariant" />
+                    <View
+                        android:layout_width="0dp"
+                        android:layout_height="1dp"
+                        android:layout_weight="1"
+                        android:background="?attr/colorOutlineVariant" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_horizontal"
+                    android:layout_marginTop="@dimen/space_medium"
+                    android:orientation="horizontal">
+                    <ImageButton
+                        android:id="@+id/auth_social_kakao"
+                        android:layout_width="@dimen/social_button_size"
+                        android:layout_height="@dimen/social_button_size"
+                        android:background="@drawable/social_circle_kakao"
+                        android:contentDescription="@string/auth_social_kakao"
+                        android:padding="@dimen/social_icon_padding"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_social_kakao" />
+                    <ImageButton
+                        android:id="@+id/auth_social_naver"
+                        android:layout_width="@dimen/social_button_size"
+                        android:layout_height="@dimen/social_button_size"
+                        android:layout_marginStart="@dimen/space_large"
+                        android:background="@drawable/social_circle_naver"
+                        android:contentDescription="@string/auth_social_naver"
+                        android:padding="@dimen/social_naver_padding"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_social_naver" />
+                    <ImageButton
+                        android:id="@+id/auth_social_google"
+                        android:layout_width="@dimen/social_button_size"
+                        android:layout_height="@dimen/social_button_size"
+                        android:layout_marginStart="@dimen/space_large"
+                        android:background="@drawable/social_circle_google"
+                        android:contentDescription="@string/auth_social_google"
+                        android:padding="@dimen/social_icon_padding"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_social_google" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginTop="@dimen/space_extra_large"
+                android:orientation="horizontal">
+                <com.google.android.material.textview.MaterialTextView
+                    android:id="@+id/auth_terms_link"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="?attr/selectableItemBackground"
+                    android:minHeight="@dimen/auth_legal_link_height"
+                    android:gravity="center"
+                    android:paddingHorizontal="@dimen/space_small"
+                    android:text="@string/auth_terms_link"
+                    android:textAppearance="?attr/textAppearanceBodySmall"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
+                <com.google.android.material.textview.MaterialTextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:importantForAccessibility="no"
+                    android:text="@string/auth_legal_separator"
+                    android:textAppearance="?attr/textAppearanceBodySmall"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
+                <com.google.android.material.textview.MaterialTextView
+                    android:id="@+id/auth_privacy_link"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="?attr/selectableItemBackground"
+                    android:minHeight="@dimen/auth_legal_link_height"
+                    android:gravity="center"
+                    android:paddingHorizontal="@dimen/space_small"
+                    android:text="@string/auth_privacy_link"
+                    android:textAppearance="?attr/textAppearanceBodySmall"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
+            </LinearLayout>
 
             <!-- Focused legacy diagnostic seam; it is never rendered in the normal product flow. -->
             <LinearLayout
@@ -277,4 +367,124 @@
                 app:menu="@menu/menu_product_navigation" />
         </FrameLayout>
     </LinearLayout>
+
+    <ScrollView
+        android:id="@+id/terms_consent"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="?attr/colorSurface"
+        android:clickable="true"
+        android:fillViewport="true"
+        android:focusable="true"
+        android:visibility="gone">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="vertical"
+            android:paddingHorizontal="@dimen/screen_padding_horizontal"
+            android:paddingVertical="@dimen/screen_padding_vertical">
+            <com.google.android.material.textview.MaterialTextView
+                style="@style/aform_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/terms_title" />
+            <com.google.android.material.textview.MaterialTextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_small"
+                android:text="@string/terms_body"
+                android:textAppearance="?attr/textAppearanceBodyMedium"
+                android:textColor="?attr/colorOnSurfaceVariant" />
+            <com.google.android.material.checkbox.MaterialCheckBox
+                android:id="@+id/terms_all"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_large"
+                android:text="@string/terms_all"
+                android:textAppearance="?attr/textAppearanceTitleSmall" />
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginVertical="@dimen/space_small"
+                android:background="?attr/colorOutlineVariant" />
+            <com.google.android.material.checkbox.MaterialCheckBox
+                android:id="@+id/terms_age"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/terms_age" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+                <com.google.android.material.checkbox.MaterialCheckBox
+                    android:id="@+id/terms_service"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/terms_service" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/terms_service_view"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:contentDescription="@string/terms_service_view"
+                    android:text="@string/terms_view" />
+            </LinearLayout>
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+                <com.google.android.material.checkbox.MaterialCheckBox
+                    android:id="@+id/terms_privacy"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/terms_privacy" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/terms_privacy_view"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:contentDescription="@string/terms_privacy_view"
+                    android:text="@string/terms_view" />
+            </LinearLayout>
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+                <com.google.android.material.checkbox.MaterialCheckBox
+                    android:id="@+id/terms_location"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/terms_location" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/terms_location_view"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:contentDescription="@string/terms_location_view"
+                    android:text="@string/terms_view" />
+            </LinearLayout>
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/terms_agree"
+                style="@style/aform_primary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_large"
+                android:enabled="false"
+                android:text="@string/terms_agree" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/terms_decline"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_horizontal"
+                android:text="@string/terms_decline" />
+        </LinearLayout>
+    </ScrollView>
 </FrameLayout>

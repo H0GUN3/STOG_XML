@@ -34,6 +34,8 @@ public final class AccountFragment extends Fragment {
     @Nullable private BottomSheetDialog moreSheet;
     @Nullable private String gridFeed;
     private long gridPostCount = -1;
+    private boolean gridPrefetched;
+    private boolean privateFeedObserved;
     private boolean privateTab;
 
 
@@ -88,16 +90,24 @@ public final class AccountFragment extends Fragment {
             if (gridFeed == null) {
                 gridFeed = SocialViewModel.userFeed(shown.userId());
                 social.feed(gridFeed).observe(getViewLifecycleOwner(), feed -> adapter.setFeed(false, feed));
-                if (shown.isMe()) {
-                    social.feed(SocialViewModel.MY_PRIVATE).observe(getViewLifecycleOwner(), feed -> adapter.setFeed(true, feed));
-                    social.loadFeed(SocialViewModel.MY_PRIVATE, false);
-                }
+            }
+            if (shown.isMe() && !privateFeedObserved) {
+                privateFeedObserved = true;
+                social.feed(SocialViewModel.MY_PRIVATE).observe(getViewLifecycleOwner(), feed -> adapter.setFeed(true, feed));
+                social.loadFeed(SocialViewModel.MY_PRIVATE, false);
             }
             if (shown.postCount() != gridPostCount) {
+                boolean alreadyRequested = gridPrefetched && gridPostCount == -1;
                 gridPostCount = shown.postCount();
-                social.loadFeed(gridFeed, false);
+                if (!alreadyRequested) social.loadFeed(gridFeed, false);
             }
         });
+        if (!isMine()) {
+            gridFeed = SocialViewModel.userFeed(profileKey());
+            social.feed(gridFeed).observe(getViewLifecycleOwner(), feed -> adapter.setFeed(false, feed));
+            social.loadFeed(gridFeed, false);
+            gridPrefetched = true;
+        }
         social.reloadProfile(profileKey());
     }
 
@@ -133,8 +143,101 @@ public final class AccountFragment extends Fragment {
             dialog.dismiss();
             ((MainFragment) requireParentFragment()).logout();
         });
+        sheet.sheetLoginMethods.setOnClickListener(ignored -> {
+            dialog.dismiss();
+            showLoginMethods();
+        });
+        sheet.sheetDeleteAccount.setOnClickListener(ignored -> {
+            dialog.dismiss();
+            confirmDeleteAccount();
+        });
         moreSheet = dialog;
         AppWindowBars.show(dialog);
+    }
+
+    private static final String[] PROVIDERS = {"kakao", "naver", "google"};
+
+    private com.stog.app.auth.AccountViewModel account() {
+        return new androidx.lifecycle.ViewModelProvider(requireActivity(),
+                new com.stog.app.auth.AccountViewModel.Factory(requireContext())).get(com.stog.app.auth.AccountViewModel.class);
+    }
+
+    private com.stog.app.auth.AuthViewModel auth() {
+        return new androidx.lifecycle.ViewModelProvider(requireActivity(),
+                new com.stog.app.auth.AuthViewModel.Factory(requireContext())).get(com.stog.app.auth.AuthViewModel.class);
+    }
+
+    private void showLoginMethods() {
+        com.stog.app.auth.AccountViewModel account = account();
+        com.stog.app.databinding.SheetLoginMethodsBinding sheet = com.stog.app.databinding.SheetLoginMethodsBinding.inflate(getLayoutInflater());
+        BottomSheetDialog dialog = new BottomSheetDialog(requireContext());
+        dialog.setContentView(sheet.getRoot());
+        androidx.lifecycle.Observer<com.stog.app.auth.AccountViewModel.State> observer = state -> renderLoginMethods(sheet, state);
+        account.state().observe(getViewLifecycleOwner(), observer);
+        dialog.setOnDismissListener(ignored -> account.state().removeObserver(observer));
+        account.load();
+        moreSheet = dialog;
+        AppWindowBars.show(dialog);
+    }
+
+    private void renderLoginMethods(com.stog.app.databinding.SheetLoginMethodsBinding sheet, com.stog.app.auth.AccountViewModel.State state) {
+        com.stog.app.auth.AccountViewModel.Status status = state.status();
+        sheet.loginMethodsProgress.setVisibility(state.busy() || status == null ? View.VISIBLE : View.GONE);
+        sheet.loginMethodsMessage.setVisibility(state.message() == 0 ? View.GONE : View.VISIBLE);
+        if (state.message() != 0) sheet.loginMethodsMessage.setText(state.message());
+        if (status == null) return;
+        sheet.loginPasswordStatus.setText(status.hasPassword() ? R.string.account_password_on : R.string.account_password_off);
+        android.widget.TextView[] labels = {sheet.loginKakaoStatus, sheet.loginNaverStatus, sheet.loginGoogleStatus};
+        com.google.android.material.button.MaterialButton[] actions = {sheet.loginKakaoAction, sheet.loginNaverAction, sheet.loginGoogleAction};
+        int[] names = {R.string.auth_social_kakao_name, R.string.auth_social_naver_name, R.string.auth_social_google_name};
+        for (int index = 0; index < PROVIDERS.length; index++) {
+            String provider = PROVIDERS[index];
+            boolean linked = status.linked(provider);
+            boolean available = auth().hasProvider(provider);
+            labels[index].setText(linked ? R.string.account_linked : available ? R.string.account_not_linked : R.string.account_unavailable);
+            actions[index].setText(linked ? R.string.account_unlink : R.string.account_link);
+            actions[index].setEnabled(!state.busy() && (linked ? !status.lastMethod() : available));
+            int name = names[index];
+            actions[index].setOnClickListener(ignored -> {
+                if (linked) confirmUnlink(provider, name);
+                else linkProvider(provider);
+            });
+        }
+    }
+
+    private void linkProvider(String provider) {
+        com.stog.app.auth.AccountViewModel account = account();
+        account.providerStarted();
+        boolean started = auth().providerLogin(provider, new com.stog.app.auth.AuthStateMachine.LoginCallback() {
+            @Override public void succeeded(String token) { account.link(provider, token, () -> auth().providerCleanup(provider)); }
+            @Override public void cancelled() { account.providerCancelled(); }
+            @Override public void failed() { account.providerFailed(); }
+        });
+        if (!started) account.providerFailed();
+    }
+
+    private void confirmUnlink(String provider, int name) {
+        AppWindowBars.show(new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+            .setMessage(getString(R.string.account_unlink_confirm, getString(name)))
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.account_unlink, (dialog, which) -> account().unlink(provider))
+            .create());
+    }
+
+    private void confirmDeleteAccount() {
+        AppWindowBars.show(new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.account_delete_title)
+            .setMessage(R.string.account_delete_body)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.account_delete_confirm, (dialog, which) -> {
+                android.content.Context app = requireContext().getApplicationContext();
+                account().deleteAccount(deleted -> {
+                    android.widget.Toast.makeText(app, deleted ? R.string.account_deleted : R.string.account_delete_failed,
+                        android.widget.Toast.LENGTH_LONG).show();
+                    if (deleted && isAdded()) ((MainFragment) requireParentFragment()).logout();
+                });
+            })
+            .create());
     }
 
     @Override public void onDestroyView() {
@@ -142,6 +245,8 @@ public final class AccountFragment extends Fragment {
         moreSheet = null;
         gridFeed = null;
         gridPostCount = -1;
+        gridPrefetched = false;
+        privateFeedObserved = false;
         binding.accountContent.setAdapter(null);
         binding = null;
         super.onDestroyView();

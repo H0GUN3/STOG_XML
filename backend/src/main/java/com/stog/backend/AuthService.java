@@ -39,18 +39,23 @@ final class AuthService {
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactions;
     private final KakaoTokenVerifier verifier;
+    private final GoogleTokenVerifier googleVerifier;
+    private final NaverTokenVerifier naverVerifier;
     private final PasswordEncoder passwordEncoder;
     private final PasswordBlocklist passwordBlocklist;
     private final String dummyPasswordHash;
     private final UUID restrictedOwnerUserId;
 
     AuthService(JdbcTemplate jdbc, PlatformTransactionManager transactionManager, KakaoTokenVerifier verifier,
+            GoogleTokenVerifier googleVerifier, NaverTokenVerifier naverVerifier,
             PasswordEncoder passwordEncoder, PasswordBlocklist passwordBlocklist,
             @Value("${stog.auth.restricted-owner.enabled:false}") boolean restrictedOwnerEnabled,
             @Value("${stog.auth.restricted-owner.user-id:}") String restrictedOwnerUserId) {
         this.jdbc = jdbc;
         this.transactions = new TransactionTemplate(transactionManager);
         this.verifier = verifier;
+        this.googleVerifier = googleVerifier;
+        this.naverVerifier = naverVerifier;
         this.passwordEncoder = passwordEncoder;
         this.passwordBlocklist = passwordBlocklist;
         this.dummyPasswordHash = passwordEncoder.encode(token());
@@ -62,7 +67,7 @@ final class AuthService {
         String username = username(rawUsername);
         String displayName = displayName(rawDisplayName);
         String realName = rawRealName == null || rawRealName.isBlank() ? null : displayName(rawRealName);
-        String password = password(rawPassword);
+        String password = password(rawPassword, NEW_PASSWORD_MAX);
         if (passwordBlocklist.contains(password, username)) throw AuthException.passwordNotAcceptable();
         String passwordHash = passwordEncoder.encode(password);
         try {
@@ -85,7 +90,7 @@ final class AuthService {
 
     Tokens login(String rawUsername, String rawPassword, String invitationToken) {
         String username = username(rawUsername);
-        String password = password(rawPassword);
+        String password = password(rawPassword, STORED_PASSWORD_MAX);
         List<PasswordCredential> credentials = jdbc.query(
             "SELECT user_id,password_hash FROM auth_password_credential WHERE username=?",
             (result, row) -> new PasswordCredential(result.getObject(1, UUID.class), result.getString(2)), username);
@@ -101,8 +106,92 @@ final class AuthService {
     }
 
     Tokens exchange(String kakaoToken) {
-        KakaoTokenVerifier.VerifiedIdentity identity = verifier.verify(kakaoToken);
-        byte[] credentialHash = hash(kakaoToken);
+        return exchange("KAKAO", verifier.verify(kakaoToken), kakaoToken);
+    }
+
+    /** Version of the terms the app must have accepted; bump it when the terms, privacy policy or location terms change. */
+    static final String TERMS_VERSION = "2026-12-02";
+
+    record AccountStatus(boolean hasPassword, List<String> providers, String requiredTermsVersion, String agreedTermsVersion) {}
+
+    AccountStatus account(UUID userId) {
+        boolean password = !jdbc.queryForList("SELECT 1 FROM auth_password_credential WHERE user_id=?", userId).isEmpty();
+        List<String> providers = jdbc.queryForList(
+            "SELECT lower(provider) FROM auth_identity WHERE user_id=? ORDER BY provider", String.class, userId);
+        String agreed = jdbc.queryForObject("SELECT terms_version FROM stog_user WHERE id=?", String.class, userId);
+        return new AccountStatus(password, providers, TERMS_VERSION, agreed);
+    }
+
+    void agreeTerms(UUID userId, String version) {
+        if (!TERMS_VERSION.equals(version)) throw AuthException.invalid();
+        jdbc.update("UPDATE stog_user SET terms_version=?,terms_agreed_at=clock_timestamp() WHERE id=?", version, userId);
+    }
+
+    /** Links a provider to the signed-in account. The provider login happens now, so only the account owner can link it. */
+    void link(UUID userId, String provider, String credential) {
+        String code = providerCode(provider);
+        ProviderIdentity identity = verify(code, credential);
+        byte[] credentialHash = hash(credential);
+        transactions.executeWithoutResult(status -> {
+            Instant now = databaseNow();
+            jdbc.update("DELETE FROM auth_login_exchange WHERE expires_at<=?", at(now));
+            int consumed = jdbc.update("INSERT INTO auth_login_exchange(provider,credential_hash,subject,consumed_at,expires_at) "
+                    + "VALUES (?,?,?,?,?) ON CONFLICT DO NOTHING",
+                code, credentialHash, identity.subject(), at(now), at(providerCredentialExpiry(now, identity.credentialExpiresIn())));
+            if (consumed == 0) throw AuthException.required();
+            List<UUID> owners = jdbc.query("SELECT user_id FROM auth_identity WHERE provider=? AND subject=?",
+                (result, row) -> result.getObject(1, UUID.class), code, identity.subject());
+            if (!owners.isEmpty()) {
+                if (owners.get(0).equals(userId)) return;
+                throw new AuthException(409, "IDENTITY_IN_USE", "This sign-in is already used by another account");
+            }
+            int inserted = jdbc.update("INSERT INTO auth_identity(provider,subject,user_id,created_at) VALUES (?,?,?,?) "
+                + "ON CONFLICT DO NOTHING", code, identity.subject(), userId, at(now));
+            if (inserted == 0) throw new AuthException(409, "PROVIDER_ALREADY_LINKED", "Another account of this provider is linked");
+        });
+    }
+
+    /** Refuses to remove the last way to sign in, so an account can never lock its owner out. */
+    void unlink(UUID userId, String provider) {
+        String code = providerCode(provider);
+        transactions.executeWithoutResult(status -> {
+            jdbc.queryForObject("SELECT id FROM stog_user WHERE id=? FOR UPDATE", UUID.class, userId);
+            boolean linked = !jdbc.queryForList("SELECT 1 FROM auth_identity WHERE user_id=? AND provider=?", userId, code).isEmpty();
+            if (!linked) return;
+            int methods = jdbc.queryForObject("SELECT (SELECT count(*) FROM auth_identity WHERE user_id=?)"
+                + "+(SELECT count(*) FROM auth_password_credential WHERE user_id=?)", Integer.class, userId, userId);
+            if (methods <= 1) throw new AuthException(409, "LAST_LOGIN_METHOD", "The last sign-in method cannot be removed");
+            jdbc.update("DELETE FROM auth_identity WHERE user_id=? AND provider=?", userId, code);
+        });
+    }
+
+    private static String providerCode(String provider) {
+        return switch (provider == null ? "" : provider) {
+            case "kakao" -> "KAKAO";
+            case "google" -> "GOOGLE";
+            case "naver" -> "NAVER";
+            default -> throw AuthException.invalid();
+        };
+    }
+
+    private ProviderIdentity verify(String code, String credential) {
+        return switch (code) {
+            case "KAKAO" -> verifier.verify(credential);
+            case "GOOGLE" -> googleVerifier.verify(credential);
+            default -> naverVerifier.verify(credential);
+        };
+    }
+
+    Tokens exchangeGoogle(String idToken) {
+        return exchange("GOOGLE", googleVerifier.verify(idToken), idToken);
+    }
+
+    Tokens exchangeNaver(String accessToken) {
+        return exchange("NAVER", naverVerifier.verify(accessToken), accessToken);
+    }
+
+    private Tokens exchange(String provider, ProviderIdentity identity, String credential) {
+        byte[] credentialHash = hash(credential);
         String access = token();
         String refresh = token();
         return transactions.execute(status -> {
@@ -110,14 +199,14 @@ final class AuthService {
             Instant credentialExpiry = providerCredentialExpiry(now, identity.credentialExpiresIn());
             jdbc.update("DELETE FROM auth_login_exchange WHERE expires_at<=?", at(now));
             int consumed = jdbc.update("INSERT INTO auth_login_exchange(provider,credential_hash,subject,consumed_at,expires_at) "
-                    + "VALUES ('KAKAO',?,?,?,?) ON CONFLICT DO NOTHING",
-                credentialHash, identity.subject(), at(now), at(credentialExpiry));
+                    + "VALUES (?,?,?,?,?) ON CONFLICT DO NOTHING",
+                provider, credentialHash, identity.subject(), at(now), at(credentialExpiry));
             if (consumed == 0) throw AuthException.required();
 
             UUID userId;
             if (restrictedOwnerUserId != null) {
-                List<UUID> mappedUsers = jdbc.query("SELECT user_id FROM auth_identity WHERE provider='KAKAO' AND subject=?",
-                    (result, row) -> result.getObject(1, UUID.class), identity.subject());
+                List<UUID> mappedUsers = jdbc.query("SELECT user_id FROM auth_identity WHERE provider=? AND subject=?",
+                    (result, row) -> result.getObject(1, UUID.class), provider, identity.subject());
                 if (mappedUsers.size() != 1 || !accessAllowed(mappedUsers.get(0))) {
                     throw AuthException.required();
                 }
@@ -126,19 +215,33 @@ final class AuthService {
                 UUID candidate = UUID.randomUUID();
                 jdbc.update("INSERT INTO stog_user(id) VALUES (?)", candidate);
                 int identityInserted = jdbc.update("INSERT INTO auth_identity(provider,subject,user_id,created_at) "
-                        + "VALUES ('KAKAO',?,?,?) ON CONFLICT (provider,subject) DO NOTHING",
-                    identity.subject(), candidate, at(now));
+                        + "VALUES (?,?,?,?) ON CONFLICT (provider,subject) DO NOTHING",
+                    provider, identity.subject(), candidate, at(now));
                 if (identityInserted == 1) {
                     userId = candidate;
                 } else {
                     jdbc.update("DELETE FROM stog_user WHERE id=?", candidate);
-                    userId = jdbc.queryForObject("SELECT user_id FROM auth_identity WHERE provider='KAKAO' AND subject=?",
-                        UUID.class, identity.subject());
+                    userId = jdbc.queryForObject("SELECT user_id FROM auth_identity WHERE provider=? AND subject=?",
+                        UUID.class, provider, identity.subject());
                 }
             }
 
+            jdbc.update("UPDATE stog_user SET display_name=COALESCE(display_name,?),real_name=COALESCE(real_name,?) WHERE id=?",
+                providerDisplayName(identity.nickname()), providerName(identity.realName()), userId);
             return issueSession(userId, now, access, refresh);
         });
+    }
+
+    /** A social account starts with the provider's nickname, or a placeholder the user can rename, so no screen shows an empty name. */
+    private static String providerDisplayName(String nickname) {
+        String name = providerName(nickname);
+        return name == null ? "여행자" + (1000 + RANDOM.nextInt(9000)) : name;
+    }
+
+    private static String providerName(String raw) {
+        String name = raw == null ? "" : raw.replaceAll("\\p{Cntrl}", "").strip();
+        if (name.codePointCount(0, name.length()) > 40) name = name.substring(0, name.offsetByCodePoints(0, 40));
+        return name.isEmpty() ? null : name;
     }
 
     private LoginOutcome loginInTransaction(String username, PasswordCredential credential, boolean matches,
@@ -346,12 +449,16 @@ final class AuthService {
         return value;
     }
 
-    static String password(String raw) {
+    /** New passwords are 8~32 characters; login still accepts the up-to-128 passwords set before that limit. */
+    static final int NEW_PASSWORD_MAX = 32;
+    static final int STORED_PASSWORD_MAX = 128;
+
+    static String password(String raw, int maxCodePoints) {
         if (raw == null) throw AuthException.invalid();
         String value = Normalizer.normalize(raw, Normalizer.Form.NFC);
         if (value.codePoints().anyMatch(point -> point == 0)) throw AuthException.invalid();
         long codePoints = value.codePoints().count();
-        if (codePoints < 8 || codePoints > 128
+        if (codePoints < 8 || codePoints > maxCodePoints
                 || value.getBytes(StandardCharsets.UTF_8).length > 1024) {
             throw AuthException.passwordNotAcceptable();
         }

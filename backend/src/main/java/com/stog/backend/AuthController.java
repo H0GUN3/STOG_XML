@@ -40,6 +40,16 @@ final class AuthController {
         return tokenResponse(HttpStatus.OK, service.exchange(request.kakaoAccessToken()));
     }
 
+    @PostMapping("/google/exchange")
+    ResponseEntity<TokenResponse> exchangeGoogle(@Valid @RequestBody GoogleExchangeRequest request) {
+        return tokenResponse(HttpStatus.OK, service.exchangeGoogle(request.googleIdToken()));
+    }
+
+    @PostMapping("/naver/exchange")
+    ResponseEntity<TokenResponse> exchangeNaver(@Valid @RequestBody NaverExchangeRequest request) {
+        return tokenResponse(HttpStatus.OK, service.exchangeNaver(request.naverAccessToken()));
+    }
+
     @PostMapping("/refresh")
     ResponseEntity<TokenResponse> refresh(@Valid @RequestBody RefreshRequest request) {
         return tokenResponse(HttpStatus.OK, service.refresh(request.refreshToken()));
@@ -71,6 +81,12 @@ final class AuthController {
 
     record KakaoExchangeRequest(
         @JsonProperty("kakao_access_token") @NotBlank @Size(max = 4096) @Pattern(regexp = "\\S+") String kakaoAccessToken) {}
+
+    record GoogleExchangeRequest(
+        @JsonProperty("google_id_token") @NotBlank @Size(max = 4096) @Pattern(regexp = "\\S+") String googleIdToken) {}
+
+    record NaverExchangeRequest(
+        @JsonProperty("naver_access_token") @NotBlank @Size(max = 4096) @Pattern(regexp = "\\S+") String naverAccessToken) {}
 
     record RefreshRequest(
         @JsonProperty("refresh_token") @NotBlank @Size(max = 4096) @Pattern(regexp = "\\S+") String refreshToken) {}

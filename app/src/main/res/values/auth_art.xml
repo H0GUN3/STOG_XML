@@ -1,7 +1,15 @@
 <resources>
-    <dimen name="auth_landscape_height">176dp</dimen>
-    <dimen name="auth_landscape_editing_height">96dp</dimen>
-    <dimen name="auth_fade_height">118dp</dimen>
     <dimen name="auth_wordmark_height">44dp</dimen>
     <dimen name="signup_wordmark_height">36dp</dimen>
+    <dimen name="social_button_size">52dp</dimen>
+    <dimen name="social_icon_padding">14dp</dimen>
+    <dimen name="social_naver_padding">17dp</dimen>
+    <dimen name="auth_legal_link_height">48dp</dimen>
+    <dimen name="login_method_icon_size">36dp</dimen>
+    <dimen name="login_method_icon_padding">9dp</dimen>
+    <!-- Provider brand colors from the Kakao, Naver, and Google login button guides. -->
+    <color name="social_kakao_container">#FEE500</color>
+    <color name="social_naver_container">#03C75A</color>
+    <color name="social_google_container">#FFFFFF</color>
+    <color name="social_google_outline">#747775</color>
 </resources>

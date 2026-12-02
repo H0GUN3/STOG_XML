@@ -1,0 +1,7 @@
+<resources>
+    <dimen name="empty_state_padding">24dp</dimen>
+    <dimen name="empty_state_icon_circle">72dp</dimen>
+    <dimen name="empty_state_icon_padding">20dp</dimen>
+    <dimen name="empty_state_action_min_width">160dp</dimen>
+    <color name="empty_state_circle">#FDEDE8</color>
+</resources>

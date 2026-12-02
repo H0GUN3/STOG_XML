@@ -185,29 +185,41 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginHorizontal="@dimen/ahome_gutter"
-            android:layout_marginTop="@dimen/space_extra_large"
+            android:layout_marginTop="@dimen/space_large"
+            android:background="@drawable/stog_raised_surface"
+            android:gravity="center_horizontal"
             android:orientation="vertical"
+            android:padding="@dimen/empty_state_padding"
             android:visibility="gone">
+            <ImageView
+                android:layout_width="@dimen/empty_state_icon_circle"
+                android:layout_height="@dimen/empty_state_icon_circle"
+                android:background="@drawable/empty_state_circle"
+                android:importantForAccessibility="no"
+                android:padding="@dimen/empty_state_icon_padding"
+                android:src="@drawable/ic_trips_24"
+                app:tint="?attr/colorPrimary" />
             <com.google.android.material.textview.MaterialTextView
-                style="@style/TextAppearance.Material3.TitleLarge"
                 android:id="@+id/home_empty_title"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content" />
-            <com.google.android.material.textview.MaterialTextView
-                style="@style/TextAppearance.Material3.BodyLarge"
-                android:layout_width="match_parent"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_medium"
+                android:gravity="center"
+                android:textAppearance="?attr/textAppearanceTitleMedium" />
+            <com.google.android.material.textview.MaterialTextView
                 android:id="@+id/home_empty_body"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_small"
+                android:gravity="center"
+                android:textAppearance="?attr/textAppearanceBodyMedium"
                 android:textColor="?attr/colorOnSurfaceVariant" />
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/home_create_action"
-                android:layout_width="match_parent"
-                android:layout_height="@dimen/control_min_height"
-                app:icon="@drawable/ic_add_24"
-                app:iconGravity="textStart"
-                app:iconPadding="0dp"
-                android:layout_marginTop="@dimen/space_large" />
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_small" />
         </LinearLayout>
 
         <LinearLayout

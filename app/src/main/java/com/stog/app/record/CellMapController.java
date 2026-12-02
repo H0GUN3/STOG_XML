@@ -65,7 +65,7 @@ public final class CellMapController {
         List<StogMap.CellShape> shapes = new ArrayList<>();
         List<Point> centres = new ArrayList<>();
         for (RecordViewModel.Cell cell : cells) {
-            shapes.add(new StogMap.CellShape(cell.cellId(), cell.ring()));
+            shapes.add(new StogMap.CellShape(cell.cellId(), cell.ring(), cell.region()));
             centres.add(StogMap.centroid(cell.ring()));
         }
         StogMap.showCells(map, shapes, records::openCell, blankTap);

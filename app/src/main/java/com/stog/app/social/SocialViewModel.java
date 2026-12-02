@@ -81,6 +81,16 @@ public final class SocialViewModel extends AndroidViewModel {
         return feeds.computeIfAbsent(key, ignored -> new MutableLiveData<>(new FeedState(Kind.LOADING, List.of(), null)));
     }
 
+    /** Called on every sign-in and sign-out so feeds, profiles and notices of the previous account never show for the next one. */
+    public void resetSession() {
+        for (MutableLiveData<FeedState> feed : feeds.values()) feed.setValue(new FeedState(Kind.LOADING, List.of(), null));
+        for (MutableLiveData<ProfileState> profile : profiles.values()) profile.setValue(new ProfileState(Kind.LOADING, null));
+        notices.setValue(new NoticesState(Kind.LOADING, List.of()));
+        unread.setValue(0L);
+        comments.setValue(null);
+        draft.setValue(List.of());
+    }
+
     public void loadFeed(String key, boolean more) {
         MutableLiveData<FeedState> data = feedData(key);
         FeedState current = data.getValue();
@@ -90,6 +100,16 @@ public final class SocialViewModel extends AndroidViewModel {
             : "/api/users/" + key.substring("user:".length()) + "/posts";
         String path = base + "?limit=" + PAGE + (more ? "&cursor=" + Uri.encode(current.nextCursor()) : "");
         if (!more) data.setValue(new FeedState(Kind.LOADING, current == null ? List.of() : current.posts(), null));
+        if (!more && (current == null || current.posts().isEmpty())) api.cachedJson(path, saved -> {
+            FeedState now = data.getValue();
+            if (now == null || now.kind() != Kind.LOADING || !now.posts().isEmpty()) return;
+            try {
+                List<Social.Post> posts = new ArrayList<>();
+                JSONArray array = saved.body().getJSONArray("posts");
+                for (int index = 0; index < array.length(); index++) posts.add(Social.post(array.getJSONObject(index)));
+                data.setValue(new FeedState(Kind.LOADING, posts, null));
+            } catch (JSONException ignored) { }
+        });
         api.json("GET", path, null, result -> {
             if (result.outcome() != AuthApiClient.JsonOutcome.SUCCESS) {
                 data.setValue(new FeedState(result.outcome() == AuthApiClient.JsonOutcome.AUTH_ENDED ? Kind.AUTH_ENDED : Kind.ERROR,
@@ -220,7 +240,14 @@ public final class SocialViewModel extends AndroidViewModel {
 
     public void reloadProfile(String key) {
         MutableLiveData<ProfileState> data = profileData(key);
-        api.json("GET", ME.equals(key) ? "/api/me/profile" : "/api/users/" + key + "/profile", null, result -> {
+        String path = ME.equals(key) ? "/api/me/profile" : "/api/users/" + key + "/profile";
+        ProfileState shown = data.getValue();
+        if (shown == null || shown.profile() == null) api.cachedJson(path, saved -> {
+            ProfileState now = data.getValue();
+            if (now != null && now.profile() != null) return;
+            try { data.setValue(new ProfileState(Kind.CONTENT, Social.profile(saved.body()))); } catch (JSONException ignored) { }
+        });
+        api.json("GET", path, null, result -> {
             if (result.outcome() != AuthApiClient.JsonOutcome.SUCCESS) {
                 ProfileState previous = data.getValue();
                 data.setValue(new ProfileState(result.outcome() == AuthApiClient.JsonOutcome.AUTH_ENDED ? Kind.AUTH_ENDED : Kind.ERROR, previous == null ? null : previous.profile()));
@@ -415,7 +442,11 @@ public final class SocialViewModel extends AndroidViewModel {
 
     public void refreshUnread() {
         api.json("GET", "/api/notifications/unread-count", null, result -> {
-            if (result.outcome() == AuthApiClient.JsonOutcome.SUCCESS) unread.setValue(result.body().optLong("unread_count"));
+            if (result.outcome() != AuthApiClient.JsonOutcome.SUCCESS) return;
+            long count = result.body().optLong("unread_count");
+            Long previous = unread.getValue();
+            unread.setValue(count);
+            if (count > 0 && (previous == null || count != previous)) prefetchNotices();
         });
     }
 
@@ -425,7 +456,15 @@ public final class SocialViewModel extends AndroidViewModel {
      */
     public void loadNotices() {
         notices.setValue(new NoticesState(Kind.LOADING, notices.getValue() == null ? List.of() : notices.getValue().notices()));
+        fetchNotices(true);
+    }
+
+    /** Fills the list in the background so the notifications screen opens with it; nothing is marked read until it is opened. */
+    public void prefetchNotices() { fetchNotices(false); }
+
+    private void fetchNotices(boolean markRead) {
         api.json("GET", "/api/notifications?limit=" + MAX_PAGE, null, result -> {
+            if (!markRead && result.outcome() != AuthApiClient.JsonOutcome.SUCCESS) return;
             if (result.outcome() != AuthApiClient.JsonOutcome.SUCCESS) {
                 notices.setValue(new NoticesState(result.outcome() == AuthApiClient.JsonOutcome.AUTH_ENDED ? Kind.AUTH_ENDED : Kind.ERROR, List.of()));
                 return;
@@ -435,7 +474,7 @@ public final class SocialViewModel extends AndroidViewModel {
                 JSONArray array = result.body().getJSONArray("notifications");
                 for (int index = 0; index < array.length(); index++) list.add(Social.notice(array.getJSONObject(index)));
                 notices.setValue(new NoticesState(Kind.CONTENT, list));
-                if (result.body().optLong("unread_count") > 0) api.json("POST", "/api/notifications/read", null, this::applyUnread);
+                if (markRead && result.body().optLong("unread_count") > 0) api.json("POST", "/api/notifications/read", null, this::applyUnread);
             } catch (JSONException invalid) { notices.setValue(new NoticesState(Kind.ERROR, List.of())); }
         });
     }

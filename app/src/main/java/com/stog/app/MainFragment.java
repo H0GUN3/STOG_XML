@@ -56,6 +56,8 @@ public final class MainFragment extends Fragment {
     private AuthViewModel auth;
     private TripViewModel trips;
     private SocialViewModel social;
+    private com.stog.app.auth.AccountViewModel account;
+    private boolean bulkTerms;
     private static final long UNREAD_POLL_MILLIS = 20_000;
     private long unreadCount;
     @Nullable private Integer bellInk;
@@ -91,11 +93,35 @@ public final class MainFragment extends Fragment {
         trips = new ViewModelProvider(this, new TripViewModel.Factory(this, auth.api())).get(TripViewModel.class);
         social = new ViewModelProvider(requireActivity()).get(SocialViewModel.class);
         social.unread().observe(getViewLifecycleOwner(), this::showUnread);
+        account = new ViewModelProvider(requireActivity(), new com.stog.app.auth.AccountViewModel.Factory(requireContext()))
+                .get(com.stog.app.auth.AccountViewModel.class);
+        account.state().observe(getViewLifecycleOwner(), this::renderTerms);
+        for (android.widget.CompoundButton box : termsBoxes()) box.setOnCheckedChangeListener((button, checked) -> {
+            if (!bulkTerms) syncTerms();
+        });
+        binding.termsAll.setOnClickListener(ignored -> {
+            boolean all = binding.termsAll.isChecked();
+            bulkTerms = true;
+            for (android.widget.CompoundButton box : termsBoxes()) box.setChecked(all);
+            bulkTerms = false;
+            syncTerms();
+        });
+        binding.termsServiceView.setOnClickListener(ignored -> openUrl(R.string.auth_terms_url));
+        binding.termsPrivacyView.setOnClickListener(ignored -> openUrl(R.string.auth_privacy_url));
+        binding.termsLocationView.setOnClickListener(ignored -> openUrl(R.string.auth_location_terms_url));
+        binding.termsAgree.setOnClickListener(ignored -> account.agreeTerms());
+        binding.termsDecline.setOnClickListener(ignored -> logout());
         binding.authSwitchMode.setOnClickListener(ignored -> {
             if (signupMode(auth.state().getValue())) selectLogin();
             else selectSignup();
         });
         binding.authPrimaryAction.setOnClickListener(ignored -> submit());
+        auth.attach(requireActivity());
+        binding.authSocialKakao.setOnClickListener(ignored -> socialLogin("kakao"));
+        binding.authSocialNaver.setOnClickListener(ignored -> socialLogin("naver"));
+        binding.authSocialGoogle.setOnClickListener(ignored -> socialLogin("google"));
+        binding.authTermsLink.setOnClickListener(ignored -> openUrl(R.string.auth_terms_url));
+        binding.authPrivacyLink.setOnClickListener(ignored -> openUrl(R.string.auth_privacy_url));
         watchSignupField(0, binding.authUsername);
         watchSignupField(1, binding.authPassword);
         watchSignupField(2, binding.authDisplayName);
@@ -137,17 +163,9 @@ public final class MainFragment extends Fragment {
             Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
             int bottom = Math.max(bars.bottom, insets.getInsets(WindowInsetsCompat.Type.ime()).bottom);
             root.setPadding(bars.left, 0, bars.right, bottom);
-            boolean editing = insets.isVisible(WindowInsetsCompat.Type.ime());
             updateShellVisibility(getChildFragmentManager().findFragmentById(R.id.trip_product_container), insets);
             binding.ashellHeader.setPadding(0, bars.top, 0, 0);
             setTopMargin(binding.authScroll, bars.top);
-            ViewGroup.LayoutParams hero = binding.authHero.getLayoutParams();
-            int height = getResources().getDimensionPixelSize(editing
-                ? R.dimen.auth_landscape_editing_height : R.dimen.auth_landscape_height);
-            if (hero.height != height) {
-                hero.height = height;
-                binding.authHero.setLayoutParams(hero);
-            }
             updateContentInset();
             return insets;
         });
@@ -355,7 +373,13 @@ public final class MainFragment extends Fragment {
         showRoot(new HomeFragment(), "home");
     }
 
-    void logout() { auth.logout(); }
+    /** An open record session is ended on the server first, so it never stays open after its local samples are discarded. */
+    void logout() {
+        com.stog.app.record.RecordSessionStore.Snapshot open = new com.stog.app.record.RecordSessionStore(requireContext()).snapshot();
+        if (open == null) { auth.logout(); return; }
+        AuthViewModel signedOut = auth;
+        auth.api().json("POST", "/api/record-sessions/" + open.sessionId() + "/end", null, ignored -> signedOut.logout());
+    }
 
     private void openNotifications() {
         if (!(getChildFragmentManager().findFragmentById(R.id.trip_product_container) instanceof NotificationsFragment)) open(new NotificationsFragment());
@@ -446,6 +470,47 @@ public final class MainFragment extends Fragment {
                         R.anim.trip_card_back, R.anim.trip_card_back)
                 .replace(R.id.trip_product_container, new TripDetailFragment())
                 .addToBackStack(null).commit();
+    }
+
+    private void socialLogin(String provider) {
+        if (auth.hasProvider(provider)) auth.login(provider);
+        else providerPending();
+    }
+
+    private android.widget.CompoundButton[] termsBoxes() {
+        return new android.widget.CompoundButton[] {binding.termsAge, binding.termsService, binding.termsPrivacy, binding.termsLocation};
+    }
+
+    private void syncTerms() {
+        boolean all = true;
+        for (android.widget.CompoundButton box : termsBoxes()) all &= box.isChecked();
+        binding.termsAll.setChecked(all);
+        com.stog.app.auth.AccountViewModel.State state = account.state().getValue();
+        binding.termsAgree.setEnabled(all && (state == null || !state.busy()));
+    }
+
+    private void renderTerms(com.stog.app.auth.AccountViewModel.State state) {
+        boolean show = signedIn && state.status() != null && state.status().needsTerms();
+        binding.termsConsent.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (show) syncTerms();
+        if (show && state.message() != 0) {
+            com.google.android.material.snackbar.Snackbar.make(binding.getRoot(), state.message(),
+                    com.google.android.material.snackbar.Snackbar.LENGTH_SHORT).show();
+        }
+    }
+
+    private void providerPending() {
+        com.google.android.material.snackbar.Snackbar.make(binding.getRoot(), R.string.auth_social_pending,
+                com.google.android.material.snackbar.Snackbar.LENGTH_SHORT).show();
+    }
+
+    private void openUrl(int url) {
+        try {
+            startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(getString(url))));
+        } catch (android.content.ActivityNotFoundException missingBrowser) {
+            com.google.android.material.snackbar.Snackbar.make(binding.getRoot(), R.string.auth_link_unavailable,
+                    com.google.android.material.snackbar.Snackbar.LENGTH_SHORT).show();
+        }
     }
 
     private void selectLogin() {
@@ -540,7 +605,17 @@ public final class MainFragment extends Fragment {
 
     private void render(AuthStateMachine.State state) {
         boolean nowSignedIn = state.kind() == AuthStateMachine.Kind.SIGNED_IN;
-        if (nowSignedIn && !signedIn) trips.clearEndedSession();
+        if (account.markSignedIn(nowSignedIn)) {
+            trips.clearEndedSession();
+            social.resetSession();
+            if (nowSignedIn) {
+                account.load();
+                social.refreshUnread();
+                social.prefetchNotices();
+            } else {
+                account.clear();
+            }
+        }
         signedIn = nowSignedIn;
         updateToolbar();
         if (!nowSignedIn && state.kind() != AuthStateMachine.Kind.RESTORING) signedOutSeen = true;
@@ -569,20 +644,25 @@ public final class MainFragment extends Fragment {
         if (!signup) clearSignupErrors();
         boolean submitting = state.kind() == AuthStateMachine.Kind.SUBMITTING_LOGIN
                 || state.kind() == AuthStateMachine.Kind.SUBMITTING_SIGNUP || state.kind() == AuthStateMachine.Kind.RESTORING
-                || state.kind() == AuthStateMachine.Kind.LOGGING_OUT;
+                || state.kind() == AuthStateMachine.Kind.LOGGING_OUT || state.kind() == AuthStateMachine.Kind.LAUNCHING_LOGIN
+                || state.kind() == AuthStateMachine.Kind.EXCHANGING || state.kind() == AuthStateMachine.Kind.CLEANING_UP_PROVIDER;
         binding.authProgress.setVisibility(submitting ? View.VISIBLE : View.GONE);
+        binding.authSocialKakao.setEnabled(!submitting);
+        binding.authSocialGoogle.setEnabled(!submitting);
+        binding.authSocialNaver.setEnabled(!submitting);
         binding.authPrimaryAction.setEnabled(!submitting && state.kind() != AuthStateMachine.Kind.MISSING_CONFIGURATION);
         binding.authPrimaryAction.setText(signup ? R.string.auth_signup_action : R.string.auth_login_action);
         binding.authSwitchMode.setText(signup ? R.string.auth_signup_login_link : R.string.auth_signup_link);
-        binding.authSwitchMode.setStrokeColor(android.content.res.ColorStateList.valueOf(
-                com.google.android.material.color.MaterialColors.getColor(binding.authSwitchMode,
-                        com.google.android.material.R.attr.colorOutline)));
-        binding.authSwitchMode.setStrokeWidth(signup ? 0 : getResources().getDimensionPixelSize(R.dimen.auth_button_outline));
+        binding.authSocial.setVisibility(signup ? View.GONE : View.VISIBLE);
         LinearLayout.LayoutParams actionParams = (LinearLayout.LayoutParams) binding.authPrimaryAction.getLayoutParams();
         actionParams.topMargin = getResources().getDimensionPixelSize(
                 signup ? R.dimen.space_large : R.dimen.space_extra_large);
         binding.authPrimaryAction.setLayoutParams(actionParams);
         binding.authTitle.setText(signup ? R.string.auth_signup_title : R.string.auth_login_title);
+        androidx.core.widget.TextViewCompat.setTextAppearance(binding.authTitle,
+                signup ? R.style.aform_title : com.google.android.material.R.style.TextAppearance_Material3_BodyLarge);
+        binding.authTitle.setTextColor(com.google.android.material.color.MaterialColors.getColor(binding.authTitle,
+                signup ? com.google.android.material.R.attr.colorOnSurface : com.google.android.material.R.attr.colorOnSurfaceVariant));
         LinearLayout.LayoutParams titleParams = (LinearLayout.LayoutParams) binding.authTitle.getLayoutParams();
         titleParams.topMargin = getResources().getDimensionPixelSize(
                 signup ? R.dimen.space_medium : R.dimen.space_small);
@@ -604,6 +684,7 @@ public final class MainFragment extends Fragment {
         String code = state.errorCode() == null ? "" : state.errorCode().replace(":signup", "").replace(":login", "");
         return switch (code) {
             case "PASSWORD_NOT_ACCEPTABLE" -> R.string.auth_password_not_acceptable;
+            case "PROVIDER_LOGIN_FAILED" -> R.string.auth_provider_login_failed;
             case "AUTHENTICATION_REQUIRED" -> R.string.auth_invalid_credentials;
             case "ACCOUNT_NOT_CREATED" -> R.string.auth_account_not_created;
             case "AUTH_REGISTRATION_UNAVAILABLE" -> R.string.auth_registration_unavailable;
@@ -664,6 +745,7 @@ public final class MainFragment extends Fragment {
         ViewCompat.setOnApplyWindowInsetsListener(binding.getRoot(), null);
         binding.authSwitchMode.setOnClickListener(null);
         binding.authPrimaryAction.setOnClickListener(null);
+        auth.detach();
         clearSignupErrors();
         pendingInvitationInput = null;
         binding = null;

@@ -47,6 +47,7 @@ import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
+import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
@@ -77,7 +78,7 @@ public final class TripFlowUiTest {
                 scenario.onActivity(activity -> activity.getSupportFragmentManager().findFragmentById(R.id.fragment_container)
                     .getChildFragmentManager().executePendingTransactions());
                 assertTrue(fixture.listRead.await(10, TimeUnit.SECONDS));
-                onView(withId(R.id.trip_list_status)).check(matches(withText(R.string.trips_empty)));
+                onView(withText(R.string.trips_empty_title)).check(matches(isDisplayed()));
                 onView(withId(R.id.trip_create_action)).perform(click());
                 onView(withId(R.id.trip_create_submit)).check(matches(withText(R.string.trip_create_submit)));
                 scenario.onActivity(activity -> {

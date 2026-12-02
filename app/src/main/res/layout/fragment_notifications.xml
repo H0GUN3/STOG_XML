@@ -14,4 +14,11 @@
         android:gravity="center"
         android:padding="@dimen/space_large"
         android:textColor="?attr/colorOnSurfaceVariant" />
+
+    <include
+        android:id="@+id/notifications_empty_state"
+        layout="@layout/view_empty_state"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_large" />
 </FrameLayout>

@@ -54,7 +54,7 @@ final class RecordController {
     ResponseEntity<CellsResponse> cells(@RequestParam double south, @RequestParam double west, @RequestParam double north, @RequestParam double east,
             Authentication authentication) {
         List<CellResponse> cells = records.cellsIn(principal(authentication), south, west, north, east).stream().map(cell -> new CellResponse(cell.cellId(),
-            cell.boundary().stream().map(point -> List.of(point.lng, point.lat)).toList(), cell.latestRecordId(), cell.recordCount(), cell.source())).toList();
+            cell.boundary().stream().map(point -> List.of(point.lng, point.lat)).toList(), cell.latestRecordId(), cell.recordCount(), cell.source(), cell.region())).toList();
         return privateJson(new CellsResponse(cells));
     }
 
@@ -154,7 +154,7 @@ final class RecordController {
     record CellsResponse(List<CellResponse> cells) {}
     record PreviewsResponse(java.util.Map<String, String> previews) {}
     record CellResponse(@JsonProperty("cell_id") String cellId, List<List<Double>> boundary, @JsonProperty("latest_record_id") UUID latestRecordId,
-        @JsonProperty("record_count") long recordCount, String source) {}
+        @JsonProperty("record_count") long recordCount, String source, String region) {}
     record CellRecordsResponse(@JsonProperty("cell_id") String cellId, List<EntryResponse> records) {}
     record TripRecordsResponse(List<EntryResponse> records) {}
     record EntryResponse(@JsonProperty("record_id") UUID recordId, String memo, String visibility, @JsonProperty("captured_at") Instant capturedAt,

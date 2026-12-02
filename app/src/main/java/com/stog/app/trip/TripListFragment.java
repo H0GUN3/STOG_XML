@@ -68,11 +68,16 @@ public final class TripListFragment extends Fragment {
         binding.tripListProgress.setVisibility(loading ? View.VISIBLE : View.GONE);
         binding.tripListRetry.setVisibility(state.kind() == TripViewModel.ListKind.ERROR ? View.VISIBLE : View.GONE);
         int text = switch (state.kind()) {
-            case EMPTY -> R.string.trips_empty; case ERROR -> R.string.trips_error; case AUTH_ENDED -> R.string.trips_auth_ended;
+            case ERROR -> R.string.trips_error; case AUTH_ENDED -> R.string.trips_auth_ended;
             case LOADING -> R.string.trips_loading; default -> 0;
         };
         binding.tripListStatus.setText(text == 0 ? "" : getString(text));
         binding.tripListStatus.setVisibility(text == 0 ? View.GONE : View.VISIBLE);
+        if (state.kind() == TripViewModel.ListKind.EMPTY) {
+            com.stog.app.EmptyState.show(binding.tripListEmpty, R.drawable.ic_trips_24, R.string.trips_empty_title, R.string.trips_empty_body);
+        } else {
+            com.stog.app.EmptyState.hide(binding.tripListEmpty);
+        }
     }
     private void captureAnchor() {
         if (binding == null || model.list().getValue() == null

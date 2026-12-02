@@ -33,10 +33,29 @@
     <View style="@style/asocial_separator"
         android:layout_marginStart="@dimen/avatar_size_small" />
     <com.google.android.material.button.MaterialButton
+        android:id="@+id/sheet_login_methods"
+        style="@style/asocial_sheet_action"
+        android:text="@string/account_login_methods"
+        app:icon="@drawable/profile_edit"
+        app:iconPadding="@dimen/asocial_space_16"
+        app:iconTint="?attr/colorOnSurface" />
+    <View style="@style/asocial_separator"
+        android:layout_marginStart="@dimen/avatar_size_small" />
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/sheet_logout"
         style="@style/asocial_sheet_action"
         android:text="@string/auth_logout_action"
         app:icon="@drawable/profile_logout"
         app:iconPadding="@dimen/asocial_space_16"
         app:iconTint="?attr/colorOnSurfaceVariant" />
+    <View style="@style/asocial_separator"
+        android:layout_marginStart="@dimen/avatar_size_small" />
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/sheet_delete_account"
+        style="@style/asocial_sheet_action"
+        android:text="@string/account_delete"
+        android:textColor="?attr/colorError"
+        app:icon="@drawable/profile_logout"
+        app:iconPadding="@dimen/asocial_space_16"
+        app:iconTint="?attr/colorError" />
 </LinearLayout>

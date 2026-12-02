@@ -76,6 +76,13 @@
         android:layout_marginHorizontal="@dimen/screen_padding_horizontal"
         android:textColor="?attr/colorOnSurfaceVariant" />
 
+    <include
+        android:id="@+id/trip_list_empty"
+        layout="@layout/view_empty_state"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_extra_large" />
+
     <com.google.android.material.button.MaterialButton
         android:id="@+id/trip_list_retry"
         style="@style/Widget.STOG.Button.Text"

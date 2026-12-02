@@ -57,7 +57,12 @@ public final class PostListFragment extends Fragment {
         social.feed(key).observe(getViewLifecycleOwner(), feed -> {
             posts.submit(feed.posts());
             boolean empty = feed.posts().isEmpty();
-            binding.postListStatus.setVisibility(empty ? View.VISIBLE : View.GONE);
+            boolean none = empty && feed.kind() == SocialViewModel.Kind.CONTENT;
+            binding.postListStatus.setVisibility(empty && !none ? View.VISIBLE : View.GONE);
+            boolean liked = SocialViewModel.LIKED.equals(key);
+            if (none) EmptyState.show(binding.postListEmpty, liked ? R.drawable.ic_favorite_border_24 : R.drawable.ic_camera_24,
+                    liked ? R.string.liked_posts_empty : R.string.posts_empty, liked ? R.string.liked_posts_empty_body : R.string.posts_empty_body);
+            else EmptyState.hide(binding.postListEmpty);
             binding.postListStatus.setText(switch (feed.kind()) {
                 case LOADING -> getString(R.string.posts_loading);
                 case ERROR, AUTH_ENDED -> getString(R.string.posts_error);

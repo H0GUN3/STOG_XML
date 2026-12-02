@@ -13,4 +13,5 @@ public interface RecordSampleDao {
     @Query("SELECT * FROM record_sample ORDER BY sessionId, seq LIMIT :limit") List<RecordSample> pending(int limit);
     @Query("DELETE FROM record_sample WHERE id IN (:ids)") void delete(List<Long> ids);
     @Query("SELECT count(*) FROM record_sample") int count();
+    @Query("DELETE FROM record_sample") void clear();
 }

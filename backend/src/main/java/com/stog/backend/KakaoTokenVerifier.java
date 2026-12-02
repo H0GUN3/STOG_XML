@@ -42,7 +42,7 @@ final class KakaoTokenVerifier {
             .followRedirects(HttpClient.Redirect.NEVER).build();
     }
 
-    VerifiedIdentity verify(String token) {
+    ProviderIdentity verify(String token) {
         if (!enabled || !isCanonicalPositiveDecimal(expectedAppId)
                 || !areTrustedDestinations(fixtureMode, tokenInfoUri, userInfoUri)) {
             throw AuthException.unavailable();
@@ -60,9 +60,12 @@ final class KakaoTokenVerifier {
         ProviderResponse userInfo = get(userInfoUri, token);
         if (userInfo.status() == 401 || userInfo.status() == 403) throw AuthException.required();
         if (userInfo.status() != 200) throw AuthException.unavailable();
-        String userSubject = canonicalInteger(parse(userInfo.body()).get("id"));
+        JsonNode user = parse(userInfo.body());
+        String userSubject = canonicalInteger(user.get("id"));
         if (!subject.equals(userSubject)) throw AuthException.required();
-        return new VerifiedIdentity(subject, expiresIn);
+        JsonNode nickname = user.path("kakao_account").path("profile").path("nickname");
+        if (!nickname.isString()) nickname = user.path("properties").path("nickname");
+        return new ProviderIdentity(subject, expiresIn, nickname.isString() ? nickname.asString() : null, null);
     }
 
     private ProviderResponse get(URI uri, String token) {
@@ -134,6 +137,5 @@ final class KakaoTokenVerifier {
         catch (NumberFormatException exception) { return false; }
     }
 
-    record VerifiedIdentity(String subject, long credentialExpiresIn) {}
     private record ProviderResponse(int status, String body) {}
 }

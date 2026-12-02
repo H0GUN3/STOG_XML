@@ -78,6 +78,13 @@
                     app:icon="@drawable/adetail_plus_bold" app:iconTint="?attr/colorPrimary" app:iconSize="@dimen/adetail_add_icon" />
             </LinearLayout>
             <com.google.android.material.textview.MaterialTextView android:id="@+id/trip_basket_status" style="@style/adetail_feedback" />
+
+            <include
+                android:id="@+id/trip_basket_empty"
+                layout="@layout/view_empty_state"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_small" />
             <LinearLayout android:id="@+id/trip_basket_rows" android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:layout_marginStart="@dimen/adetail_gutter" android:layout_marginEnd="@dimen/adetail_gutter" android:layout_marginBottom="@dimen/aform_space_16" android:divider="@drawable/adetail_divider" android:showDividers="middle" android:orientation="vertical" />
             <FrameLayout android:id="@+id/trip_map_frame" android:layout_width="match_parent" android:layout_height="@dimen/adetail_map_height"

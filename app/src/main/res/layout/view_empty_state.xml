@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_horizontal"
+    android:orientation="vertical"
+    android:paddingHorizontal="@dimen/empty_state_padding"
+    android:paddingVertical="@dimen/empty_state_padding"
+    android:visibility="gone">
+    <ImageView
+        android:id="@+id/empty_icon"
+        android:layout_width="@dimen/empty_state_icon_circle"
+        android:layout_height="@dimen/empty_state_icon_circle"
+        android:background="@drawable/empty_state_circle"
+        android:importantForAccessibility="no"
+        android:padding="@dimen/empty_state_icon_padding"
+        android:scaleType="fitCenter"
+        app:tint="?attr/colorPrimary" />
+    <com.google.android.material.textview.MaterialTextView
+        android:id="@+id/empty_title"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_medium"
+        android:gravity="center"
+        android:textAppearance="?attr/textAppearanceTitleMedium"
+        android:textColor="?attr/colorOnSurface" />
+    <com.google.android.material.textview.MaterialTextView
+        android:id="@+id/empty_body"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_small"
+        android:gravity="center"
+        android:textAppearance="?attr/textAppearanceBodyMedium"
+        android:textColor="?attr/colorOnSurfaceVariant" />
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/empty_action"
+        style="@style/aform_primary"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_medium"
+        android:minWidth="@dimen/empty_state_action_min_width"
+        android:visibility="gone" />
+</LinearLayout>
