@@ -20,7 +20,7 @@ import java.util.UUID;
 
 public final class TripScheduleViewModel extends AndroidViewModel {
     public enum Kind { IDLE, LOADING, CONTENT, ERROR }
-    public enum Notice { NONE, CONFLICT, FAILED, ALREADY_IN_BASKET }
+    public enum Notice { NONE, CONFLICT, FAILED, ALREADY_IN_BASKET, TRIP_ENDED }
     public record Item(String tripItemId, String placeId, String date, long sortOrder, String name, Double latitude, Double longitude) {}
     public record State(Kind kind, long planVersion, List<Item> items, boolean busy, Notice notice) {}
 
@@ -95,7 +95,8 @@ public final class TripScheduleViewModel extends AndroidViewModel {
             Notice notice = switch (result.outcome()) {
                 case SUCCESS -> Notice.NONE;
                 case REJECTED -> "PLAN_VERSION_CONFLICT".equals(result.errorCode()) || "SCHEDULE_DAY_CHANGED".equals(result.errorCode()) ? Notice.CONFLICT
-                    : "ALREADY_IN_BASKET".equals(result.errorCode()) ? Notice.ALREADY_IN_BASKET : Notice.FAILED;
+                    : "ALREADY_IN_BASKET".equals(result.errorCode()) ? Notice.ALREADY_IN_BASKET
+                    : "TRIP_NOT_ELIGIBLE".equals(result.errorCode()) ? Notice.TRIP_ENDED : Notice.FAILED;
                 default -> Notice.FAILED;
             };
             state.setValue(new State(now.kind(), now.planVersion(), now.items(), false, notice));

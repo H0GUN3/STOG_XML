@@ -65,7 +65,7 @@ public final class PlaceSearchFragment extends Fragment {
             if (params.height != bottom - top) { params.height = bottom - top; binding.placeSearchSubmit.setLayoutParams(params); }
         });
         binding.placeSearchRetry.setOnClickListener(ignored -> model.submitPlaceSearch());
-        binding.placeImportEntry.setOnClickListener(ignored -> requireParentFragment().getChildFragmentManager().beginTransaction().replace(R.id.trip_product_container, new PlaceImportFragment()).addToBackStack(null).commit());
+        binding.placeImportEntry.setOnClickListener(ignored -> { model.receiveSharedText(""); requireParentFragment().getChildFragmentManager().beginTransaction().replace(R.id.trip_product_container, new PlaceImportFragment()).addToBackStack(null).commit(); });
         binding.placeQueryInput.setOnEditorActionListener((text, action, event) -> { if (action == EditorInfo.IME_ACTION_SEARCH) { submit(); return true; } return false; });
         model.placeSearch().observe(getViewLifecycleOwner(), this::render);
         ViewCompat.setOnApplyWindowInsetsListener(view, (root, insets) -> {

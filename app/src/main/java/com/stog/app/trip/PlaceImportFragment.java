@@ -43,6 +43,9 @@ public final class PlaceImportFragment extends Fragment {
 
     @Override public void onViewCreated(@NonNull View view, @Nullable Bundle state) {
         model = new ViewModelProvider(requireParentFragment()).get(TripViewModel.class);
+        boolean fromShare = model.importFromShare();
+        binding.importForm.setVisibility(fromShare ? View.GONE : View.VISIBLE);
+        if (fromShare) ((ViewGroup.MarginLayoutParams) binding.importResultTitle.getLayoutParams()).topMargin = 0;
         binding.importLinkInput.setText(model.importLink());
         binding.importLinkInput.addTextChangedListener(linkWatcher);
         binding.importLinkInput.setOnEditorActionListener((v, action, event) -> { if (action == EditorInfo.IME_ACTION_GO) { model.submitImport(); return true; } return false; });
@@ -65,6 +68,7 @@ public final class PlaceImportFragment extends Fragment {
         List<AuthApiClient.Trip> open = new ArrayList<>();
         for (AuthApiClient.Trip trip : state.trips()) if (!"PAST".equals(trip.status())) open.add(trip);
         openTrips = open;
+        if (model.selectedTripId() == null) for (AuthApiClient.Trip trip : open) if ("ONGOING".equals(trip.status())) { model.select(trip.tripId()); break; }
         List<String> names = new ArrayList<>();
         for (AuthApiClient.Trip trip : open) names.add(trip.name() == null ? getString(R.string.trip_title_missing) : trip.name());
         binding.importTripInput.setAdapter(new ArrayAdapter<>(requireContext(), android.R.layout.simple_list_item_1, names));
@@ -76,7 +80,6 @@ public final class PlaceImportFragment extends Fragment {
         TripViewModel.DetailState detail = model.detail().getValue();
         boolean selected = tripReady();
         binding.importTripInput.setText(selected ? detail.trip().name() : "", false);
-        binding.importTripLayout.setHelperText(selected ? null : getString(R.string.place_import_no_trip));
         if (selected) binding.importTripLayout.setError(null);
     }
 
@@ -91,12 +94,17 @@ public final class PlaceImportFragment extends Fragment {
             case RETRYABLE_ERROR -> getString(R.string.place_import_retry);
             case AUTH_ENDED -> getString(R.string.place_search_auth_ended);
             case EMPTY -> getString(R.string.place_import_empty);
-            case CONTENT -> getString(R.string.place_import_found, state.job().candidates().size());
+            case CONTENT -> "";
             case FAILED -> getString(failure(state.job().failureCode()));
             case IDLE -> "";
         };
+        boolean content = state.kind() == TripViewModel.ImportKind.CONTENT;
         binding.importStatus.setText(status);
-        adapter.submit(state.kind() == TripViewModel.ImportKind.CONTENT ? state.job().candidates() : List.of());
+        binding.importStatus.setVisibility(status.isEmpty() ? View.GONE : View.VISIBLE);
+        binding.importResultTitle.setVisibility(content ? View.VISIBLE : View.GONE);
+        if (content) binding.importResultTitle.setText(getString(R.string.place_import_result_title, state.job().candidates().size()));
+        binding.importTripLayout.setVisibility(content ? View.VISIBLE : View.GONE);
+        adapter.submit(content ? state.job().candidates() : List.of());
     }
 
     private static int failure(String code) {
@@ -195,17 +203,24 @@ public final class PlaceImportFragment extends Fragment {
         CandidateHolder(ItemImportCandidateBinding binding) { super(binding.getRoot()); this.binding = binding; }
         void bind(AuthApiClient.ImportCandidate candidate, Opened opened, Opened save, boolean saved, boolean saving) {
             android.content.Context context = binding.getRoot().getContext();
+            int badgeColor = androidx.core.content.ContextCompat.getColor(context, switch (candidate.matchStatus()) {
+                case "MATCHED" -> R.color.schedule_day_teal; case "AMBIGUOUS" -> R.color.schedule_day_ochre; default -> R.color.stog_on_surface_variant; });
             binding.importCandidateBadge.setText(switch (candidate.matchStatus()) {
                 case "MATCHED" -> R.string.place_import_matched; case "AMBIGUOUS" -> R.string.place_import_ambiguous; default -> R.string.place_import_unmatched; });
-            binding.importCandidateName.setText(candidate.name() == null ? context.getString(R.string.place_import_unnamed) : candidate.name());
-            binding.importCandidateAddress.setText(candidate.address());
+            android.graphics.drawable.GradientDrawable pill = new android.graphics.drawable.GradientDrawable();
+            pill.setCornerRadius(context.getResources().getDimension(R.dimen.import_badge_padding) * 2);
+            pill.setColor(androidx.core.graphics.ColorUtils.blendARGB(androidx.core.content.ContextCompat.getColor(context, R.color.stog_surface), badgeColor, 0.16f));
+            binding.importCandidateBadge.setBackground(pill);
+            binding.importCandidateBadge.setTextColor(badgeColor);
             AuthApiClient.Place place = candidate.place();
-            binding.importCandidatePlaceRow.setVisibility(place == null ? View.GONE : View.VISIBLE);
-            if (place != null) {
-                String detail = place.address() == null ? place.regionLabel() : place.address();
-                binding.importCandidatePlace.setText(context.getString(R.string.place_import_place_line, place.name(), detail == null ? "" : detail));
-                PlaceImageLoader.bind(binding.importCandidateImage, place.imageUrl(), 256);
-            }
+            String name = place != null ? place.name() : candidate.name();
+            binding.importCandidateName.setText(name == null ? context.getString(R.string.place_import_unnamed) : name);
+            String meta = place == null ? candidate.address()
+                : place.category() == null ? place.regionLabel() : place.regionLabel() == null ? place.category() : context.getString(R.string.place_import_place_line, place.category(), place.regionLabel());
+            binding.importCandidateAddress.setText(meta);
+            binding.importCandidateAddress.setVisibility(meta == null ? View.GONE : View.VISIBLE);
+            if (place == null) { binding.importCandidateImage.setTag(null); binding.importCandidateImage.setVisibility(View.GONE); }
+            else PlaceImageLoader.bind(binding.importCandidateImage, place.imageUrl(), 256);
             binding.getRoot().setOnClickListener(ignored -> opened.open(candidate));
             boolean searchOnly = place == null && candidate.name() == null;
             binding.importCandidateAction.setText(searchOnly ? R.string.place_import_search : place == null ? R.string.place_import_add

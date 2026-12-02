@@ -35,6 +35,7 @@
     <color name="schedule_day_olive">#6F8A3A</color>
     <color name="schedule_day_sky">#3A87B8</color>
     <color name="schedule_day_rose">#C25B7A</color>
+    <color name="trip_map_filter_checked">#E4E6E8</color>
     <array name="schedule_day_colors">
         <item>@color/schedule_day_teal</item>
         <item>@color/schedule_day_indigo</item>

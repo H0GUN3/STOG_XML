@@ -4,4 +4,5 @@
     <dimen name="place_field_icon">20dp</dimen>
     <dimen name="place_field_label_width">84dp</dimen>
     <dimen name="place_field_row_padding">6dp</dimen>
+    <integer name="place_overview_lines">3</integer>
 </resources>

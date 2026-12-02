@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** SOCIAL-001 in-app notification list, unread count and mark-all-read. No push delivery. */
+/** SOCIAL-001 in-app notification list, unread count and mark-read. No push delivery. */
 @RestController
 final class NotificationController {
     private final NotificationService notifications;
@@ -32,10 +32,12 @@ final class NotificationController {
         return PostController.json(new UnreadResponse(notifications.unreadCount(ProfileController.principal(authentication))));
     }
 
+    /** Without {@code import_job_id} marks the list read; with it, only that finished link import, once its result is opened. */
     @PostMapping("/api/notifications/read")
-    ResponseEntity<UnreadResponse> read(Authentication authentication) {
-        notifications.markAllRead(ProfileController.principal(authentication));
-        return PostController.json(new UnreadResponse(0));
+    ResponseEntity<UnreadResponse> read(@RequestParam(name = "import_job_id", required = false) UUID importJobId, Authentication authentication) {
+        UUID me = ProfileController.principal(authentication);
+        if (importJobId == null) notifications.markAllRead(me); else notifications.markImportRead(me, importJobId);
+        return PostController.json(new UnreadResponse(notifications.unreadCount(me)));
     }
 
     private static ItemResponse item(NotificationService.Item n) {

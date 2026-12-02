@@ -98,7 +98,13 @@ final class NotificationService {
         return count == null ? 0 : count;
     }
 
+    /** Opening the list reads everything except finished link imports: those stay unread until their result is opened. */
     void markAllRead(UUID me) {
-        jdbc.update("UPDATE notification SET read_at=clock_timestamp() WHERE recipient_user_id=? AND read_at IS NULL", me);
+        jdbc.update("UPDATE notification SET read_at=clock_timestamp() WHERE recipient_user_id=? AND read_at IS NULL AND type<>'PLACE_IMPORTED'", me);
+    }
+
+    void markImportRead(UUID me, UUID importJobId) {
+        jdbc.update("UPDATE notification SET read_at=clock_timestamp() WHERE recipient_user_id=? AND type='PLACE_IMPORTED' AND import_job_id=? AND read_at IS NULL",
+            me, importJobId);
     }
 }

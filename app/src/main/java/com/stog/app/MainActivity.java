@@ -32,6 +32,8 @@ public final class MainActivity extends AppCompatActivity {
         if (intent == null) return;
         androidx.fragment.app.Fragment fragment = getSupportFragmentManager().findFragmentById(R.id.fragment_container);
         if (!(fragment instanceof MainFragment main)) return;
+        String importJob = intent.getStringExtra(ImportNotifier.EXTRA_IMPORT_JOB);
+        if (importJob != null) { intent.removeExtra(ImportNotifier.EXTRA_IMPORT_JOB); main.openImportJob(importJob); return; }
         if (android.content.Intent.ACTION_SEND.equals(intent.getAction()) && "text/plain".equals(intent.getType())) {
             CharSequence text = intent.getCharSequenceExtra(android.content.Intent.EXTRA_TEXT);
             if (text != null && com.stog.app.trip.InvitationInput.containsLink(text.toString())) main.receiveInvitation(text.toString());

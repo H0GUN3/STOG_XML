@@ -5,82 +5,81 @@
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:paddingHorizontal="@dimen/screen_padding_horizontal"
-    android:paddingTop="@dimen/space_large"
-    android:paddingBottom="@dimen/page_scroll_end_clearance">
+    android:paddingTop="@dimen/space_large">
 
-    <ScrollView
+    <LinearLayout
+        android:id="@+id/import_form"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:clipToPadding="false">
-        <LinearLayout
+        android:orientation="vertical">
+        <com.google.android.material.textfield.TextInputLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical">
-            <com.google.android.material.textview.MaterialTextView
-                style="@style/b3form_intro"
+            android:hint="@string/place_import_link_label"
+            app:helperText="@string/place_import_link_help"
+            app:shapeAppearance="@style/ShapeAppearance.STOG"
+            app:startIconDrawable="@drawable/b3form_link">
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/import_link_input"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:drawableStart="@drawable/b3form_map"
-                android:text="@string/place_import_intro" />
+                android:imeOptions="actionGo"
+                android:inputType="textUri" />
+        </com.google.android.material.textfield.TextInputLayout>
 
-            <com.google.android.material.textfield.TextInputLayout
-                android:id="@+id/import_trip_layout"
-                style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/aform_space_16"
-                android:hint="@string/place_import_trip_label"
-                app:boxBackgroundColor="?attr/colorSurface"
-                app:shapeAppearance="@style/ShapeAppearance.STOG"
-                app:startIconDrawable="@drawable/ashell_trips">
-                <com.google.android.material.textfield.MaterialAutoCompleteTextView
-                    android:id="@+id/import_trip_input"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:inputType="none" />
-            </com.google.android.material.textfield.TextInputLayout>
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/import_submit"
+            style="@style/aform_primary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_medium"
+            android:minHeight="@dimen/control_min_height"
+            android:text="@string/place_import_submit" />
+    </LinearLayout>
 
-            <com.google.android.material.textfield.TextInputLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/space_small"
-                android:hint="@string/place_import_link_label"
-                app:startIconDrawable="@drawable/b3form_link">
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/import_link_input"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:imeOptions="actionGo"
-                    android:inputType="textUri" />
-            </com.google.android.material.textfield.TextInputLayout>
+    <com.google.android.material.progressindicator.LinearProgressIndicator
+        android:id="@+id/import_progress"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_medium"
+        android:contentDescription="@string/place_import_working"
+        android:indeterminate="true"
+        android:visibility="gone" />
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/import_submit"
-                style="@style/aform_primary"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/aform_space_16"
-                android:minHeight="@dimen/control_min_height"
-                android:text="@string/place_import_submit" />
+    <com.google.android.material.textview.MaterialTextView
+        android:id="@+id/import_result_title"
+        style="@style/TextAppearance.Material3.TitleMedium"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_large"
+        android:textColor="?attr/colorOnSurface"
+        android:visibility="gone" />
 
-            <com.google.android.material.progressindicator.LinearProgressIndicator
-                android:id="@+id/import_progress"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/space_small"
-                android:contentDescription="@string/place_import_working"
-                android:indeterminate="true"
-                android:visibility="gone" />
+    <com.google.android.material.textview.MaterialTextView
+        android:id="@+id/import_status"
+        style="@style/aplace_meta"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_small"
+        android:accessibilityLiveRegion="polite" />
 
-            <com.google.android.material.textview.MaterialTextView
-                android:id="@+id/import_status"
-                style="@style/aplace_meta"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/space_small"
-                android:accessibilityLiveRegion="polite" />
-        </LinearLayout>
-    </ScrollView>
+    <com.google.android.material.textfield.TextInputLayout
+        android:id="@+id/import_trip_layout"
+        style="@style/Widget.Material3.TextInputLayout.OutlinedBox.Dense.ExposedDropdownMenu"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_medium"
+        android:hint="@string/place_import_trip_label"
+        android:visibility="gone"
+        app:boxBackgroundColor="?attr/colorSurface"
+        app:shapeAppearance="@style/ShapeAppearance.STOG"
+        app:startIconDrawable="@drawable/ashell_trips">
+        <com.google.android.material.textfield.MaterialAutoCompleteTextView
+            android:id="@+id/import_trip_input"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:inputType="none" />
+    </com.google.android.material.textfield.TextInputLayout>
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/import_candidates"
@@ -88,5 +87,6 @@
         android:layout_height="0dp"
         android:layout_marginTop="@dimen/space_small"
         android:layout_weight="1"
-        android:clipToPadding="false" />
+        android:clipToPadding="false"
+        android:paddingBottom="@dimen/page_scroll_end_clearance" />
 </LinearLayout>

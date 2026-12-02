@@ -26,18 +26,28 @@ final class AiGateway {
     private final String baseUrl;
     private final String apiKey;
     private final String model;
+    private final String fallbackModel;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).followRedirects(HttpClient.Redirect.NEVER).build();
     private final ObjectMapper json = JsonMapper.builder().build();
 
     AiGateway(@Value("${stog.ai.base-url:}") String baseUrl, @Value("${stog.ai.api-key:}") String apiKey,
-            @Value("${stog.ai.model:gpt-6.2-sol}") String model) {
-        this.baseUrl = baseUrl.strip(); this.apiKey = apiKey.strip(); this.model = model.strip();
+            @Value("${stog.ai.model:gpt-6-luna}") String model, @Value("${stog.ai.fallback-model:claude-haiku-5-5}") String fallbackModel) {
+        this.baseUrl = baseUrl.strip(); this.apiKey = apiKey.strip(); this.model = model.strip(); this.fallbackModel = fallbackModel.strip();
     }
 
     boolean enabled() { return baseUrl.startsWith("https://") && !apiKey.isEmpty() && !model.isEmpty(); }
 
     /** The reply text, or null when disabled, interrupted, or the gateway fails or answers oversized. */
     String chat(String instruction, List<Message> conversation, int maxTokens, double temperature) {
+        return send(model, instruction, conversation, maxTokens, temperature);
+    }
+
+    /** The same request to the backup model, for one retry when the main model's answer cannot be used; null without a backup. */
+    String chatFallback(String instruction, List<Message> conversation, int maxTokens, double temperature) {
+        return fallbackModel.isEmpty() ? null : send(fallbackModel, instruction, conversation, maxTokens, temperature);
+    }
+
+    private String send(String model, String instruction, List<Message> conversation, int maxTokens, double temperature) {
         if (!enabled()) return null;
         try {
             ObjectNode body = json.createObjectNode().put("model", model).put("max_tokens", maxTokens).put("temperature", temperature);

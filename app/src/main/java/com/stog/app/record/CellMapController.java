@@ -73,14 +73,25 @@ public final class CellMapController {
         int generation = ++photoGeneration;
         if (cells.isEmpty()) { StogMap.center(map, 36.3, 127.8, 5.5); return; }
         StogMap.fit(map, centres, blankTap != null);
+        List<RecordViewModel.Cell> pictured = new ArrayList<>();
+        List<String> recordIds = new ArrayList<>();
         for (int index = 0; index < cells.size() && index < MAX_MAP_PHOTOS; index++) {
             RecordViewModel.Cell cell = cells.get(index);
             if (cell.latestRecordId() == null) continue;
-            records.api().recordImage(cell.latestRecordId(), true, result -> {
-                if (map == null || generation != photoGeneration || result.bitmap() == null) return;
-                StogMap.showCellPhoto(map, cell.cellId(), cell.ring(), result.bitmap());
-            });
+            pictured.add(cell); recordIds.add(cell.latestRecordId());
         }
+        if (recordIds.isEmpty()) return;
+        records.api().recordPreviews(recordIds, previews -> {
+            for (RecordViewModel.Cell cell : pictured) {
+                android.graphics.Bitmap preview = previews.get(cell.latestRecordId());
+                if (map == null || generation != photoGeneration) { if (preview != null) preview.recycle(); continue; }
+                if (preview != null) { StogMap.showCellPhoto(map, cell.cellId(), cell.ring(), preview); continue; }
+                records.api().recordImage(cell.latestRecordId(), true, result -> {
+                    if (map == null || generation != photoGeneration || result.bitmap() == null) return;
+                    StogMap.showCellPhoto(map, cell.cellId(), cell.ring(), result.bitmap());
+                });
+            }
+        });
     }
 
     private void renderSheet(@Nullable RecordViewModel.CellRecords cell) {

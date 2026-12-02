@@ -250,7 +250,7 @@ public final class MainFragment extends Fragment {
         else if (current instanceof com.stog.app.trip.TripPhotosFragment) title = R.string.trip_photos_title;
         else if (current instanceof com.stog.app.trip.TripMapFragment) title = R.string.trip_map_title;
         else if (current instanceof NotificationsFragment) title = R.string.notifications_title;
-        else if (current instanceof PostComposeFragment compose) title = compose.forTrip() ? R.string.post_trip_title : R.string.post_compose_title;
+        else if (current instanceof PostComposeFragment) title = R.string.post_compose_title;
         else if (current instanceof PhotoLocationFragment) title = R.string.photo_location_title;
         else if (current instanceof MyMapFragment) title = R.string.record_my_map;
         else if (current instanceof ProfileEditFragment) title = R.string.profile_edit_title;
@@ -260,6 +260,11 @@ public final class MainFragment extends Fragment {
         binding.productToolbarLogo.setVisibility(showLogo ? View.VISIBLE : View.GONE);
         if (showLogo) binding.productToolbar.setTitle(null);
         else binding.productToolbar.setTitle(title);
+        binding.productToolbar.setTitleCentered(current instanceof com.stog.app.trip.TripMapFragment);
+        if (current instanceof com.stog.app.trip.TripMapFragment) {
+            TripViewModel.DetailState detail = trips.detail().getValue();
+            if (detail != null && detail.trip() != null && detail.trip().name() != null) binding.productToolbar.setTitle(detail.trip().name());
+        }
         photoChrome = null;
         syncPhotoChrome();
     }
@@ -403,7 +408,7 @@ public final class MainFragment extends Fragment {
     void openPhotoLocation(double latitude, double longitude) { open(PhotoLocationFragment.create(latitude, longitude)); }
     void openProfileEdit() { open(new ProfileEditFragment()); }
     void openTrip(String tripId) { trips.select(tripId); open(new TripDetailFragment()); }
-    void openImportJob(String jobId) { trips.openImportJob(jobId); open(new PlaceImportFragment()); }
+    void openImportJob(String jobId) { trips.openImportJob(jobId); social.markImportRead(jobId); open(new PlaceImportFragment()); }
 
     /**
      * There is no push channel, so the bell is refreshed on return and then every {@link #UNREAD_POLL_MILLIS} while the app is in

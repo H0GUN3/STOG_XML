@@ -181,13 +181,20 @@ final class PlaceWebImageService {
             try (InputStream body = response.body()) { bytes = body.readNBytes(MAX_SOURCE_BYTES + 1); }
             String type = response.headers().firstValue("Content-Type").orElse("").toLowerCase(Locale.ROOT);
             if (response.statusCode() != 200 || bytes.length > MAX_SOURCE_BYTES || !type.startsWith("image/")) return null;
-            return JpegImages.scaled(bytes, edge, maxBytes);
+            byte[] jpeg = JpegImages.scaled(bytes, edge, maxBytes);
+            return jpeg == null && webp(bytes) && bytes.length <= maxBytes ? bytes : jpeg;
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             return null;
         } catch (Exception failure) {
             return null;
         }
+    }
+
+    /** Java cannot read WebP, which many food sites serve; the phone can, so a small enough WebP is relayed unchanged. */
+    static boolean webp(byte[] bytes) {
+        return bytes.length >= 12 && bytes[0] == 'R' && bytes[1] == 'I' && bytes[2] == 'F' && bytes[3] == 'F'
+            && bytes[8] == 'W' && bytes[9] == 'E' && bytes[10] == 'B' && bytes[11] == 'P';
     }
 
     private static boolean publicAddress(InetAddress address) {

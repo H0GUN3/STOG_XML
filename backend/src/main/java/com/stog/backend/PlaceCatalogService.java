@@ -79,7 +79,7 @@ final class PlaceCatalogService {
         if (tokens != null) { sql.append("WHEN "); appendTokenMatch(sql, arguments, tokens); sql.append(" THEN 3 "); }
         sql.append("ELSE 4 END AS base_class,public.similarity(p.normalized_name,?) AS match_score,")
             .append(CATEGORY_RANK).append(" AS category_rank "
-            + "FROM place p WHERE p.name IS NOT NULL AND p.normalized_name IS NOT NULL "
+            + "FROM place p WHERE p.name IS NOT NULL AND p.normalized_name IS NOT NULL AND p.duplicate_of IS NULL "
             + "AND (p.normalized_name LIKE ? ESCAPE '\\'");
         arguments.add(query); arguments.add("%" + escaped + "%");
         if (similarity) sql.append(" OR p.normalized_name OPERATOR(public.%) "

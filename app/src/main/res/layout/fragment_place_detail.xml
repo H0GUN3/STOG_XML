@@ -95,6 +95,50 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_medium"
                 android:textColor="@color/stog_on_surface" />
+            <LinearLayout
+                android:id="@+id/place_tour_info"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_medium"
+                android:orientation="vertical"
+                android:visibility="gone">
+                <View style="@style/aplace_rule" />
+                <com.google.android.material.textview.MaterialTextView
+                    android:id="@+id/place_overview_title"
+                    style="@style/TextAppearance.Material3.TitleSmall"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_medium"
+                    android:text="@string/place_overview_title"
+                    android:textColor="@color/stog_on_surface" />
+                <com.google.android.material.textview.MaterialTextView
+                    android:id="@+id/place_overview"
+                    style="@style/TextAppearance.Material3.BodyMedium"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_small"
+                    android:ellipsize="end"
+                    android:lineSpacingMultiplier="1.35"
+                    android:maxLines="@integer/place_overview_lines"
+                    android:textColor="@color/stog_on_surface" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/place_overview_toggle"
+                    style="@style/Widget.STOG.Button.Text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="0dp"
+                    android:text="@string/place_overview_more"
+                    android:visibility="gone" />
+                <include android:id="@+id/place_field_period" layout="@layout/item_place_field" />
+                <include android:id="@+id/place_field_hours" layout="@layout/item_place_field" />
+                <include android:id="@+id/place_field_closed" layout="@layout/item_place_field" />
+                <include android:id="@+id/place_field_fee" layout="@layout/item_place_field" />
+                <include android:id="@+id/place_field_contact" layout="@layout/item_place_field" />
+                <include android:id="@+id/place_field_homepage" layout="@layout/item_place_field" />
+            </LinearLayout>
             <com.google.android.material.textview.MaterialTextView
                 android:id="@+id/place_coordinate_status"
                 style="@style/aplace_meta"

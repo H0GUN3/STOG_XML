@@ -22,6 +22,7 @@ import com.stog.app.databinding.FragmentPlaceDetailBinding;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.stog.app.databinding.ItemPlaceFieldBinding;
 
@@ -52,8 +53,10 @@ public final class PlaceDetailFragment extends Fragment {
         field(binding.placeFieldCategory, R.string.place_field_category, fallback(place.category(), R.string.place_category_missing));
         field(binding.placeFieldRegion, R.string.place_field_region, fallback(place.regionLabel(), R.string.place_region_missing));
         field(binding.placeFieldRoad, R.string.place_field_road, place.roadAddress());
-        field(binding.placeFieldAddress, R.string.place_field_address, place.roadAddress() == null ? fallback(place.address(), R.string.place_address_missing) : place.address());
+        boolean repeated = place.roadAddress() != null && place.address() != null && place.roadAddress().contains(place.address());
+        field(binding.placeFieldAddress, place.roadAddress() == null ? R.string.place_field_address_only : R.string.place_field_address, place.roadAddress() == null ? fallback(place.address(), R.string.place_address_missing) : repeated ? null : place.address());
         binding.placeDetailDescription.setVisibility(place.description() == null ? View.GONE : View.VISIBLE); binding.placeDetailDescription.setText(place.description() == null ? "" : place.description());
+        renderTourInfo(place.info());
         boolean located = place.latitude() != null && place.longitude() != null;
         binding.placeCoordinateStatus.setVisibility(located ? View.GONE : View.VISIBLE); if (!located) binding.placeCoordinateStatus.setText(R.string.place_coordinates_missing); renderMap(place); updateSaveEnabled();
     }
@@ -73,6 +76,50 @@ public final class PlaceDetailFragment extends Fragment {
         if (place.imageLink() == null) return;
         Uri link = Uri.parse(place.imageLink());
         binding.placeImageSource.setOnClickListener(ignored -> { try { startActivity(new Intent(Intent.ACTION_VIEW, link)); } catch (ActivityNotFoundException ignoredMissing) { } });
+    }
+    private void renderTourInfo(@Nullable AuthApiClient.PlaceInfo info) {
+        binding.placeTourInfo.setVisibility(info == null ? View.GONE : View.VISIBLE);
+        binding.placeOverviewToggle.setOnClickListener(null); binding.placeFieldHomepage.getRoot().setOnClickListener(null); binding.placeFieldHomepage.fieldValue.setOnClickListener(null);
+        if (info == null) return;
+        int collapsed = getResources().getInteger(R.integer.place_overview_lines);
+        binding.placeOverview.setVisibility(info.overview() == null ? View.GONE : View.VISIBLE);
+        binding.placeOverviewTitle.setVisibility(info.overview() == null ? View.GONE : View.VISIBLE);
+        binding.placeOverview.setText(info.overview() == null ? null : paragraphs(info.overview()));
+        binding.placeOverview.setMaxLines(collapsed);
+        binding.placeOverviewToggle.setVisibility(View.GONE); binding.placeOverviewToggle.setText(R.string.place_overview_more);
+        if (info.overview() != null) binding.placeOverview.post(() -> {
+            if (binding == null || binding.placeOverview.getLayout() == null) return;
+            boolean cut = binding.placeOverview.getLayout().getEllipsisCount(binding.placeOverview.getLineCount() - 1) > 0;
+            binding.placeOverviewToggle.setVisibility(cut ? View.VISIBLE : View.GONE);
+        });
+        binding.placeOverviewToggle.setOnClickListener(ignored -> {
+            boolean expand = binding.placeOverview.getMaxLines() != Integer.MAX_VALUE;
+            binding.placeOverview.setMaxLines(expand ? Integer.MAX_VALUE : collapsed);
+            binding.placeOverviewToggle.setText(expand ? R.string.place_overview_less : R.string.place_overview_more);
+        });
+        field(binding.placeFieldPeriod, R.string.place_field_period, info.period());
+        field(binding.placeFieldHours, R.string.place_field_hours, info.hours());
+        field(binding.placeFieldClosed, R.string.place_field_closed, info.closed());
+        field(binding.placeFieldFee, R.string.place_field_fee, info.fee());
+        field(binding.placeFieldContact, R.string.place_field_contact, info.contact());
+        field(binding.placeFieldHomepage, R.string.place_field_homepage, info.homepage());
+        binding.placeFieldHomepage.fieldValue.setTextIsSelectable(false);
+        binding.placeFieldHomepage.fieldValue.setTextColor(MaterialColors.getColor(binding.placeFieldHomepage.fieldValue, androidx.appcompat.R.attr.colorPrimary));
+        if (info.homepage() == null) return;
+        Uri link = Uri.parse(info.homepage());
+        View.OnClickListener open = ignored -> { try { startActivity(new Intent(Intent.ACTION_VIEW, link)); } catch (ActivityNotFoundException ignoredMissing) { } };
+        binding.placeFieldHomepage.getRoot().setOnClickListener(open); binding.placeFieldHomepage.fieldValue.setOnClickListener(open);
+    }
+    /** TourAPI descriptions often come as one unbroken block; break it into paragraphs of two sentences for reading. */
+    static String paragraphs(String text) {
+        if (text.indexOf('\n') >= 0) return text;
+        StringBuilder out = new StringBuilder(text.length() + 16); int sentences = 0;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i); out.append(c);
+            boolean end = c == '.' && i > 0 && (text.charAt(i - 1) == '\ub2e4' || text.charAt(i - 1) == '\uc694') && i + 1 < text.length() && text.charAt(i + 1) == ' ';
+            if (end && ++sentences % 2 == 0) { out.append("\n\n"); i++; }
+        }
+        return out.toString();
     }
     private void field(ItemPlaceFieldBinding row, int label, @Nullable String value) {
         row.getRoot().setVisibility(value == null ? View.GONE : View.VISIBLE);
@@ -99,5 +146,5 @@ public final class PlaceDetailFragment extends Fragment {
         binding.placeSaveStatus.setText(message == 0 ? "" : getString(message)); updateSaveEnabled();
     }
     private void updateSaveEnabled() { if (binding == null) return; TripViewModel.PlaceSaveState save = model.placeSave().getValue(); TripViewModel.DetailState trip = model.detail().getValue(); boolean saving = save != null && save.kind() == TripViewModel.PlaceSaveKind.SAVING; binding.placeSaveAction.setEnabled(!saving && (model.placePicksTrip() || trip != null && trip.kind() == TripViewModel.DetailKind.CONTENT && trip.trip() != null)); }
-    @Override public void onDestroyView() { binding.placeDetailMap.removeAllViews(); map = null; binding.placeDetailRetry.setOnClickListener(null); binding.placeSaveAction.setOnClickListener(null); binding.placeImageSource.setOnClickListener(null); binding = null; super.onDestroyView(); }
+    @Override public void onDestroyView() { binding.placeDetailMap.removeAllViews(); map = null; binding.placeDetailRetry.setOnClickListener(null); binding.placeSaveAction.setOnClickListener(null); binding.placeImageSource.setOnClickListener(null); binding.placeOverviewToggle.setOnClickListener(null); binding.placeFieldHomepage.getRoot().setOnClickListener(null); binding.placeFieldHomepage.fieldValue.setOnClickListener(null); binding = null; super.onDestroyView(); }
 }

@@ -111,6 +111,16 @@ final class RecordController {
         return privateJson(session(sessions.change(principal(authentication), TripProductController.canonicalUuid(sessionId), target)));
     }
 
+    @GetMapping("/api/records/previews")
+    ResponseEntity<PreviewsResponse> previews(@RequestParam("ids") String ids, Authentication authentication) {
+        List<UUID> recordIds = java.util.Arrays.stream(ids.split(",")).map(String::strip).filter(id -> !id.isEmpty())
+            .map(TripProductController::canonicalUuid).distinct().toList();
+        if (recordIds.isEmpty() || recordIds.size() > RecordService.MAX_PREVIEWS) throw RecordService.invalid();
+        java.util.Map<String, String> encoded = new java.util.LinkedHashMap<>();
+        records.previews(principal(authentication), recordIds).forEach((id, bytes) -> encoded.put(id.toString(), java.util.Base64.getEncoder().encodeToString(bytes)));
+        return privateJson(new PreviewsResponse(encoded));
+    }
+
     private ResponseEntity<byte[]> photo(String recordId, Authentication authentication, boolean thumbnail) {
         byte[] bytes = records.photo(principal(authentication), TripProductController.canonicalUuid(recordId), thumbnail).bytes();
         return ResponseEntity.ok().contentType(MediaType.IMAGE_JPEG).header("Cache-Control", "private, no-store")
@@ -142,6 +152,7 @@ final class RecordController {
         @JsonProperty("cell_activated") boolean cellActivated, @JsonProperty("cell_count") long cellCount) {}
     record SummaryResponse(@JsonProperty("cell_count") long cellCount, @JsonProperty("region_count") long regionCount) {}
     record CellsResponse(List<CellResponse> cells) {}
+    record PreviewsResponse(java.util.Map<String, String> previews) {}
     record CellResponse(@JsonProperty("cell_id") String cellId, List<List<Double>> boundary, @JsonProperty("latest_record_id") UUID latestRecordId,
         @JsonProperty("record_count") long recordCount, String source) {}
     record CellRecordsResponse(@JsonProperty("cell_id") String cellId, List<EntryResponse> records) {}

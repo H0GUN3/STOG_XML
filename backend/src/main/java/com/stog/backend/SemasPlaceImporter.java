@@ -23,6 +23,12 @@ import java.util.UUID;
 /** Source-specific, bounded SEMAS CSV importer for the common Place table (V6 columns plus V9 enrichment). */
 final class SemasPlaceImporter {
     static final String SOURCE_TYPE = "SEMAS_STORE";
+    /** V26: one row per shop name and road address stays visible (photo first, then the newest store number); see the migration. */
+    private static final String CLEAR_DUPLICATES = "UPDATE place SET duplicate_of=NULL WHERE source_type='" + SOURCE_TYPE + "' AND duplicate_of IS NOT NULL";
+    private static final String MARK_DUPLICATES = "WITH ranked AS (SELECT p.id,first_value(p.id) OVER same AS keep,row_number() OVER same AS position FROM place p "
+        + "WHERE p.source_type='" + SOURCE_TYPE + "' AND p.road_address IS NOT NULL AND p.normalized_name IS NOT NULL WINDOW same AS (PARTITION BY p.normalized_name,p.road_address "
+        + "ORDER BY EXISTS (SELECT 1 FROM place_image i WHERE i.place_id=p.id) DESC,p.source_key DESC)) "
+        + "UPDATE place p SET duplicate_of=r.keep FROM ranked r WHERE p.id=r.id AND r.position>1";
     static final int BATCH_SIZE = 500;
     static final int FIELD_LIMIT = 8_192;
     static final int RECORD_LIMIT = 32_768;
@@ -88,6 +94,9 @@ final class SemasPlaceImporter {
                 affected = upsert.executeUpdate();
             }
             if (affected != accepted) throw new SQLException("Unexpected upsert count");
+            try (PreparedStatement reset = connection.prepareStatement(CLEAR_DUPLICATES); PreparedStatement mark = connection.prepareStatement(MARK_DUPLICATES)) {
+                reset.executeUpdate(); mark.executeUpdate();
+            }
             connection.commit();
             return new ImportReport(entryName, accepted, excluded, accepted - existing, existing, branchRows, categoryCodes, reviewGroups);
         } catch (InvalidRow exception) {

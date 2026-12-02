@@ -27,7 +27,7 @@ final class TourApiPlaceImporter {
     static final java.util.Set<String> MERGE_TYPES = java.util.Set.of("32", "38", "39");
 
     record Item(String contentId, String contentTypeId, String title, String addr1, String addr2, String mapx, String mapy,
-            String regionCode, String sigunguCode, String image, String thumbnail, String license) {}
+            String regionCode, String sigunguCode, String image, String thumbnail, String license, String detailCode) {}
     record ImportReport(long rows, long skipped, long inserted, long updated, long images, long merged) {}
     record Region(String label, String normalizedLabel, String sigunguName) {}
 
@@ -83,13 +83,13 @@ final class TourApiPlaceImporter {
 
     private static final String UPSERT_PLACE = "INSERT INTO place(id,source_type,source_key,name,normalized_name,category,normalized_category,"
         + "region_label,normalized_region_label,address,road_address,description,latitude,longitude,branch_name,source_category_code,"
-        + "stog_category,sido_code,sigungu_code,sigungu_name,source_snapshot) VALUES (?,'" + SOURCE_TYPE + "',?,?,?,?,?,?,?,?,NULL,NULL,?,?,NULL,?,?,?,?,?,?) "
+        + "stog_category,sido_code,sigungu_code,sigungu_name,source_snapshot,source_detail_code) VALUES (?,'" + SOURCE_TYPE + "',?,?,?,?,?,?,?,?,NULL,NULL,?,?,NULL,?,?,?,?,?,?,?) "
         + "ON CONFLICT (source_type,source_key) WHERE source_type IS NOT NULL AND source_key IS NOT NULL DO UPDATE SET "
         + "name=EXCLUDED.name,normalized_name=EXCLUDED.normalized_name,category=EXCLUDED.category,normalized_category=EXCLUDED.normalized_category,"
         + "region_label=EXCLUDED.region_label,normalized_region_label=EXCLUDED.normalized_region_label,address=EXCLUDED.address,"
         + "latitude=EXCLUDED.latitude,longitude=EXCLUDED.longitude,source_category_code=EXCLUDED.source_category_code,"
         + "stog_category=EXCLUDED.stog_category,sido_code=EXCLUDED.sido_code,sigungu_code=EXCLUDED.sigungu_code,"
-        + "sigungu_name=EXCLUDED.sigungu_name,source_snapshot=EXCLUDED.source_snapshot";
+        + "sigungu_name=EXCLUDED.sigungu_name,source_snapshot=EXCLUDED.source_snapshot,source_detail_code=EXCLUDED.source_detail_code";
     private static final String UPSERT_IMAGE = "INSERT INTO place_image(place_id,original_url,thumbnail_url,source,license_code,checked_at) "
         + "SELECT id,?,?,?,?,now() FROM place WHERE source_type=? AND source_key=? "
         + "ON CONFLICT (place_id) DO UPDATE SET original_url=EXCLUDED.original_url,thumbnail_url=EXCLUDED.thumbnail_url,"
@@ -143,7 +143,7 @@ final class TourApiPlaceImporter {
         String searchName = withoutRegionPrefix(withoutAnnotations(name), region);
         return new Mapped(UUID.randomUUID(), contentId, name, SemasPlaceImporter.searchKey(searchName), category, SemasPlaceImporter.searchKey(category),
             region.label(), region.normalizedLabel(), address, latitude, longitude, item.contentTypeId(), stogCategory, regionCode, sigunguCode,
-            region.sigunguName(), https(item.image()), https(item.thumbnail()), text(item.license(), 20));
+            region.sigunguName(), https(item.image()), https(item.thumbnail()), text(item.license(), 20), text(item.detailCode(), 20));
     }
 
     /** Fallback when the code is new to SEMAS: "경기도 수원시 장안구 ..." becomes 경기도 / 수원시 장안구. */
@@ -203,6 +203,7 @@ final class TourApiPlaceImporter {
         statement.setString(8, row.normalizedRegion); statement.setString(9, row.address); statement.setBigDecimal(10, row.latitude);
         statement.setBigDecimal(11, row.longitude); statement.setString(12, row.contentTypeId); statement.setString(13, row.stogCategory);
         statement.setString(14, row.sidoCode); statement.setString(15, row.sigunguCode); statement.setString(16, row.sigunguName); statement.setString(17, snapshot);
+        statement.setString(18, row.detailCode);
     }
     private static long count(Connection connection) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement("SELECT count(*) FROM place WHERE source_type='" + SOURCE_TYPE + "'");
@@ -211,5 +212,5 @@ final class TourApiPlaceImporter {
 
     record Mapped(UUID id, String sourceKey, String name, String normalizedName, String category, String normalizedCategory, String region,
             String normalizedRegion, String address, BigDecimal latitude, BigDecimal longitude, String contentTypeId, String stogCategory,
-            String sidoCode, String sigunguCode, String sigunguName, String image, String thumbnail, String license) {}
+            String sidoCode, String sigunguCode, String sigunguName, String image, String thumbnail, String license, String detailCode) {}
 }

@@ -334,6 +334,9 @@ public final class TripViewModel extends ViewModel {
 
     public void updateImportLink(String text) { importLink = value(text); saved.set(IMPORT_LINK, importLink); }
 
+    /** A job opened from a notification or share carries no typed link: the import screen then shows only its result. */
+    public boolean importFromShare() { return importJobId != null && importLink.isEmpty(); }
+
     /** Shared text may carry other words; keep only the first Instagram link and start from a clean result. */
     public void receiveSharedText(String text) {
         String url = instagramUrl(text);
@@ -344,11 +347,13 @@ public final class TripViewModel extends ViewModel {
 
     public void submitImport() {
         String url = instagramUrl(importLink);
+        String shareText = null;
+        if (url == null) { url = mapShareUrl(importLink); shareText = url == null ? null : importLink; }
         if (url == null) { placeImport.setValue(new ImportState(ImportKind.INVALID_LINK, null)); return; }
         if (api == null) return;
         long generation = ++importGeneration; importPolls = 0; importHandler.removeCallbacksAndMessages(null);
         placeImport.setValue(new ImportState(ImportKind.SUBMITTING, null));
-        api.createPlaceImport(url, java.util.UUID.randomUUID().toString(), result -> handleImport(result, generation));
+        api.createPlaceImport(url, shareText, java.util.UUID.randomUUID().toString(), result -> handleImport(result, generation));
     }
 
     /** After recreation the job id survives; resume polling instead of submitting again. */
@@ -431,6 +436,15 @@ public final class TripViewModel extends ViewModel {
         api.placeImport(importJobId, result -> handleImport(result, generation));
     }
 
+    private static final java.util.regex.Pattern MAP_SHARE_URL = java.util.regex.Pattern.compile("https://(?:kko\\.to|naver\\.me)/[A-Za-z0-9_-]{4,32}");
+
+    /** LINK-IMPORT-004: the short link of a Kakao Map or Naver Map share; the whole share text goes to the server with it. */
+    public static String mapShareUrl(String text) {
+        if (text == null || !(text.contains("[카카오맵]") || text.contains("[네이버지도]"))) return null;
+        java.util.regex.Matcher matcher = MAP_SHARE_URL.matcher(text);
+        return matcher.find() ? matcher.group() : null;
+    }
+
     public static String instagramUrl(String text) {
         if (text == null) return null;
         java.util.regex.Matcher matcher = INSTAGRAM_URL.matcher(text);
@@ -505,6 +519,8 @@ public final class TripViewModel extends ViewModel {
         DetailState current = detail.getValue();
         if (current == null || current.trip() == null) return;
         AuthApiClient.Trip trip = current.trip();
+        // A finished earlier save (or member action) leaves SUCCESS behind; the edit screen would read it and close at once.
+        if (editRequestId == null && collaboration.getValue() != null && collaboration.getValue().kind() == CollaborationKind.SUCCESS) collaboration.setValue(new CollaborationState(CollaborationKind.IDLE));
         if (editRequestId == null && editDraft.name().isEmpty() && editDraft.regionLabel().isEmpty()) {
             editDraft = new EditDraft(value(trip.name()), value(trip.regionLabel()), trip.startDate(), trip.endDate()); saveEdit();
         }

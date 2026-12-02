@@ -10,7 +10,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 class TripRecommendationServiceTest {
-    private final TripRecommendationService service = new TripRecommendationService(null, new AiGateway("", "", ""), new PlaceWebImageService(""));
+    private final TripRecommendationService service = new TripRecommendationService(null, new AiGateway("", "", "", ""), new PlaceWebImageService(""),
+        new TripWeatherService(""));
     private final List<TripRecommendationService.Candidate> candidates = List.of(candidate("c1", "해변 카페"), candidate("c2", "시장 국밥"), candidate("c3", "전망대"));
 
     @Test
@@ -31,6 +32,16 @@ class TripRecommendationServiceTest {
     }
 
     @Test
+    void replacesOutsideClaimsWithDataAndDropsOneComplexTwice() {
+        List<TripRecommendationService.Candidate> complex = List.of(candidate("c1", "신세계센텀시티"), candidate("c2", "센텀시티"), candidate("c3", "해변 카페"));
+        TripRecommendationService.Answer answer = service.answer("{\"reply\":\"현지인 맛집이에요.\",\"picks\":[{\"key\":\"c1\",\"reason\":\"실내예요\"},"
+            + "{\"key\":\"c2\",\"reason\":\"실내\"},{\"key\":\"c3\",\"reason\":\"스페셜티 커피로 유명해요\"}]}", complex);
+        assertEquals(List.of("신세계센텀시티", "해변 카페"), answer.picks().stream().map(TripRecommendationService.Pick::name).toList());
+        assertEquals("음식점 · 여행 장소에서 500m", answer.picks().get(1).reason());
+        assertEquals("후보의 분류와 거리를 기준으로 골랐어요.", answer.reply());
+    }
+
+    @Test
     void unreadableAnswerIsUnavailable() {
         SocialException failure = assertThrows(SocialException.class, () -> service.answer("추천할게요!", candidates));
         assertEquals("AI_UNAVAILABLE", failure.code());
@@ -38,6 +49,6 @@ class TripRecommendationServiceTest {
 
     private static TripRecommendationService.Candidate candidate(String key, String name) {
         return new TripRecommendationService.Candidate(key, UUID.randomUUID(), name, "음식점", "부산광역시 해운대구", "주소",
-            new BigDecimal("35.1"), new BigDecimal("129.1"), null, 500);
+            new BigDecimal("35.1"), new BigDecimal("129.1"), null, 500, null);
     }
 }

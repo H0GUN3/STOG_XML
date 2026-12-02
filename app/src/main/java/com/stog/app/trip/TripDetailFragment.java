@@ -308,6 +308,7 @@ public final class TripDetailFragment extends Fragment {
             ItemTripRowBinding row = ItemTripRowBinding.inflate(getLayoutInflater(), binding.tripBasketRows, false);
             row.tripRowName.setText(item.placeName() == null ? getString(R.string.trip_basket_item) : item.placeName());
             row.tripRowName.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_place_24, 0, 0, 0);
+            row.tripRowName.setOnClickListener(ignored -> openPlace(item.placeId()));
             row.tripRowAction.setText(R.string.schedule_add);
             row.tripRowAction.setVisibility(editable ? View.VISIBLE : View.GONE);
             row.tripRowAction.setOnClickListener(ignored -> pickDay(item.tripItemId()));
@@ -372,6 +373,7 @@ public final class TripDetailFragment extends Fragment {
             case CONFLICT -> getString(R.string.schedule_conflict);
             case FAILED -> getString(R.string.schedule_failed);
             case ALREADY_IN_BASKET -> getString(R.string.schedule_already_in_basket);
+            case TRIP_ENDED -> getString(R.string.schedule_trip_ended);
             case NONE -> state.kind() == TripScheduleViewModel.Kind.LOADING ? getString(R.string.schedule_loading)
                 : state.kind() == TripScheduleViewModel.Kind.ERROR ? getString(R.string.schedule_error) : "";
         });
@@ -412,6 +414,7 @@ public final class TripDetailFragment extends Fragment {
                 row.adetailLineDown.setVisibility(position + 1 < items.size() ? View.VISIBLE : View.INVISIBLE);
                 row.tripRowName.setText(name);
                 row.tripRowName.setContentDescription(getString(R.string.schedule_row, target, name));
+                row.tripRowName.setOnClickListener(ignored -> openPlace(item.placeId()));
                 boolean movable = editable && items.size() > 1;
                 row.tripRowDrag.setVisibility(movable ? View.VISIBLE : View.GONE);
                 if (movable) enableDrag(row.getRoot(), row.tripRowDrag, position, items.size(), item.tripItemId(), date, state.planVersion());
@@ -487,8 +490,9 @@ public final class TripDetailFragment extends Fragment {
         if (basketMap == null) basketMap = StogMap.attach(binding.tripBasketMap);
         if (basketMap == null) { binding.tripMapFrame.setVisibility(View.GONE); return; }
         binding.tripMapFrame.setVisibility(View.VISIBLE);
-        mapContent.show(basketMap, places, model, planned, placeId -> { model.selectPlace(placeId); open(new PlaceDetailFragment()); });
+        mapContent.show(basketMap, places, model, planned, this::openPlace);
     }
+    private void openPlace(String placeId) { model.selectPlace(placeId); open(new PlaceDetailFragment()); }
     private void open(Fragment fragment) { requireParentFragment().getChildFragmentManager().beginTransaction().replace(R.id.trip_product_container, fragment).addToBackStack(null).commit(); }
     @Override public void onDestroyView() { binding.getRoot().getViewTreeObserver().removeOnScrollChangedListener(basketSpacing); binding.tripRecordPrimary.setOnClickListener(null); binding.tripRecordEnd.setOnClickListener(null); binding.tripPostPhotos.setOnClickListener(null); pendingRecordAction = null; binding.tripBasketMap.removeAllViews(); basketMap = null; mapContent.cancel(); binding.tripMapExpand.setOnClickListener(null); invalidateAndClearDisplayedCover(); selectionGeneration++; binding.tripDetailRetry.setOnClickListener(null); binding.tripAddPlace.setOnClickListener(null); binding.tripDetailShare.setOnClickListener(null); if (moreDialog != null) moreDialog.dismiss(); moreDialog = null; binding = null; super.onDestroyView(); }
     @Override public void onDestroy() { coverWorker.shutdownNow(); super.onDestroy(); }

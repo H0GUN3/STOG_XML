@@ -76,7 +76,7 @@ public final class TourApiPlaceImportCommand {
     private static TourApiPlaceImporter.Item item(JsonNode node) {
         return new TourApiPlaceImporter.Item(field(node, "contentid"), field(node, "contenttypeid"), field(node, "title"), field(node, "addr1"),
             field(node, "addr2"), field(node, "mapx"), field(node, "mapy"), field(node, "lDongRegnCd"), field(node, "lDongSignguCd"),
-            field(node, "firstimage"), field(node, "firstimage2"), field(node, "cpyrhtDivCd"));
+            field(node, "firstimage"), field(node, "firstimage2"), field(node, "cpyrhtDivCd"), field(node, "lclsSystm3"));
     }
     private static String field(JsonNode node, String name) { JsonNode value = node.get(name); return value == null || value.isNull() ? null : value.asString(); }
     private static String requiredEnv(String name) { String value = System.getenv(name); if (value == null || value.isBlank()) throw new IllegalArgumentException("Missing " + name); return value.strip(); }

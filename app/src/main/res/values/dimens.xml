@@ -80,7 +80,14 @@
     <dimen name="trip_photo_gap">2dp</dimen>
     <dimen name="schedule_day_stripe">4dp</dimen>
     <dimen name="adetail_add_icon">22dp</dimen>
-    <dimen name="trip_map_sheet_peek">160dp</dimen>
+    <dimen name="trip_map_sheet_peek">240dp</dimen>
+    <dimen name="trip_map_filter_dot">10dp</dimen>
+    <dimen name="import_card_radius">16dp</dimen>
+    <dimen name="import_badge_padding">8dp</dimen>
+    <dimen name="trip_map_controls_top">56dp</dimen>
+    <dimen name="trip_map_controls_bottom">56dp</dimen>
+    <!-- Room after the last day so a picked day's header can scroll to the top of the sheet. -->
+    <dimen name="trip_map_days_tail">360dp</dimen>
     <dimen name="trip_map_sheet_height">420dp</dimen>
     <dimen name="trip_photo_preview_height">360dp</dimen>
     <dimen name="recommend_bubble_max_width">260dp</dimen>

@@ -130,6 +130,28 @@ final class RecordService {
         return new Photo(photos.read((UUID) row[0], thumbnail, (Long) (thumbnail ? row[2] : row[1])));
     }
 
+    /** Map previews: the map's small cell pictures in one call, each the record thumbnail scaled to a 192px JPEG; records the viewer may not see are left out. */
+    java.util.Map<UUID, byte[]> previews(UUID viewer, List<UUID> recordIds) {
+        java.util.Map<UUID, byte[]> found = new java.util.LinkedHashMap<>();
+        if (recordIds.isEmpty()) return found;
+        String marks = String.join(",", java.util.Collections.nCopies(recordIds.size(), "?"));
+        List<Object> arguments = new java.util.ArrayList<>(recordIds);
+        arguments.add(viewer); arguments.add(viewer);
+        List<Object[]> rows = jdbc.query("SELECT r.id,r.storage_key,r.thumbnail_byte_size FROM record_entry r WHERE r.id IN (" + marks + ") AND (r.owner_user_id=? OR r.visibility='PUBLIC' "
+                + "OR (r.trip_id IS NOT NULL AND EXISTS (SELECT 1 FROM trip_member m WHERE m.trip_id=r.trip_id AND m.user_id=?)))",
+            (rs, row) -> new Object[] {rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getLong(3)}, arguments.toArray());
+        for (Object[] row : rows) {
+            try {
+                byte[] small = JpegImages.scaled(photos.read((UUID) row[1], true, (Long) row[2]), PREVIEW_EDGE, PREVIEW_MAX_BYTES);
+                if (small != null) found.put((UUID) row[0], small);
+            } catch (java.io.IOException | RuntimeException unreadable) {
+                // One unreadable picture must not hide the others; that cell simply keeps its plain badge.
+            }
+        }
+        return found;
+    }
+    static final int PREVIEW_EDGE = 192, PREVIEW_MAX_BYTES = 24_000, MAX_PREVIEWS = 50;
+
     void requireMember(UUID user, UUID tripId) {
         Boolean member = jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM trip_member m JOIN trip t ON t.id=m.trip_id WHERE m.trip_id=? AND m.user_id=? AND t.deleted_at IS NULL)",
             Boolean.class, tripId, user);

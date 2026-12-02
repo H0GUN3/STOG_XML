@@ -41,7 +41,6 @@ public final class SocialViewModel extends AndroidViewModel {
     public record DraftImage(File file, Bitmap preview, Uri source) {}
     public record GalleryState(Kind kind, List<Uri> images) {}
     /** My public records of one trip that a trip post can show; private ones are only counted. */
-    public record TripRecordsState(String tripId, Kind kind, List<String> recordIds, int privateCount) {}
 
     public static final int MAX_GALLERY_IMAGES = 600;
     public static final String FEED = "feed", LIKED = "liked", ME = "me", MY_PRIVATE = "private";
@@ -63,8 +62,6 @@ public final class SocialViewModel extends AndroidViewModel {
     private final MutableLiveData<List<DraftImage>> draft = new MutableLiveData<>(List.of());
     private final MutableLiveData<GalleryState> gallery = new MutableLiveData<>(new GalleryState(Kind.LOADING, List.of()));
     private final java.util.Set<Uri> addingImages = new java.util.HashSet<>();
-    private final MutableLiveData<TripRecordsState> tripRecords = new MutableLiveData<>(null);
-    private final MutableLiveData<List<String>> pickedRecords = new MutableLiveData<>(List.of());
     private String postRequestId;
     private String commentRequestId;
 
@@ -385,68 +382,20 @@ public final class SocialViewModel extends AndroidViewModel {
 
     public void startPost() { if (postRequestId == null) postRequestId = UUID.randomUUID().toString(); postSave.setValue(SaveKind.IDLE); }
 
-    public LiveData<TripRecordsState> tripRecords() { return tripRecords; }
-    public LiveData<List<String>> pickedRecords() { return pickedRecords; }
-
-    /** Loads my records of the trip; opening another trip's composer starts a fresh selection, a late answer for another trip is ignored. */
-    public void loadTripRecords(String tripId) {
-        TripRecordsState previous = tripRecords.getValue();
-        if (previous == null || !tripId.equals(previous.tripId())) pickedRecords.setValue(List.of());
-        tripRecords.setValue(new TripRecordsState(tripId, Kind.LOADING, List.of(), 0));
-        api.json("GET", "/api/records?trip_id=" + Uri.encode(tripId), null, result -> {
-            TripRecordsState current = tripRecords.getValue();
-            if (current == null || !tripId.equals(current.tripId())) return;
-            if (result.outcome() != AuthApiClient.JsonOutcome.SUCCESS) {
-                tripRecords.setValue(new TripRecordsState(tripId, result.outcome() == AuthApiClient.JsonOutcome.AUTH_ENDED ? Kind.AUTH_ENDED : Kind.ERROR, List.of(), 0));
-                return;
-            }
-            List<String> visible = new ArrayList<>();
-            int hidden = 0;
-            JSONArray array = result.body().optJSONArray("records");
-            for (int index = 0; array != null && index < array.length(); index++) {
-                JSONObject record = array.optJSONObject(index);
-                if (record == null) continue;
-                if ("PUBLIC".equals(record.optString("visibility"))) visible.add(record.optString("record_id")); else hidden++;
-            }
-            List<String> kept = new ArrayList<>(pickedRecords.getValue());
-            kept.retainAll(visible);
-            pickedRecords.setValue(kept);
-            tripRecords.setValue(new TripRecordsState(tripId, Kind.CONTENT, visible, hidden));
-        });
-    }
-
-    public void toggleRecord(String recordId) {
-        List<String> next = new ArrayList<>(pickedRecords.getValue());
-        if (!next.remove(recordId)) { if (next.size() >= MAX_POST_IMAGES) return; next.add(recordId); }
-        pickedRecords.setValue(next);
-    }
-
     public void submitPost(String caption, boolean onlyMe) {
         List<DraftImage> images = draft.getValue();
         if (images.isEmpty() || postSave.getValue() == SaveKind.SAVING) return;
         List<File> files = new ArrayList<>();
         for (DraftImage image : images) files.add(image.file());
-        sendPost("GENERAL", caption, null, files, onlyMe);
-    }
-
-    public void submitTripPost(String caption, boolean onlyMe) {
-        List<String> records = pickedRecords.getValue();
-        if (records.isEmpty() || postSave.getValue() == SaveKind.SAVING) return;
-        sendPost("TRIP", caption, records, List.of(), onlyMe);
-    }
-
-    private void sendPost(String kind, String caption, @Nullable List<String> recordIds, List<File> files, boolean onlyMe) {
         JSONObject post;
         try {
-            post = new JSONObject().put("request_id", postRequestId).put("kind", kind).put("caption", caption.strip())
+            post = new JSONObject().put("request_id", postRequestId).put("kind", "GENERAL").put("caption", caption.strip())
                 .put("visibility", onlyMe ? "PRIVATE" : "PUBLIC");
-            if (recordIds != null) post.put("record_ids", new JSONArray(recordIds));
         } catch (JSONException invalid) { postSave.setValue(SaveKind.FAILED); return; }
         postSave.setValue(SaveKind.SAVING);
         api.upload("POST", "/api/posts", files, "images", "post", post, result -> {
             if (result.outcome() != AuthApiClient.JsonOutcome.SUCCESS) { postSave.setValue(SaveKind.FAILED); return; }
             clearDraft();
-            pickedRecords.setValue(List.of());
             postRequestId = null;
             postSave.setValue(SaveKind.SAVED);
             loadFeed(FEED, false);
@@ -470,7 +419,10 @@ public final class SocialViewModel extends AndroidViewModel {
         });
     }
 
-    /** Loads the latest notifications, then marks them read on the server; the list keeps showing which ones were new. */
+    /**
+     * Loads the latest notifications, then marks them read on the server; the list keeps showing which ones were new. Finished link
+     * imports stay unread until their result is opened ({@link #markImportRead}).
+     */
     public void loadNotices() {
         notices.setValue(new NoticesState(Kind.LOADING, notices.getValue() == null ? List.of() : notices.getValue().notices()));
         api.json("GET", "/api/notifications?limit=" + MAX_PAGE, null, result -> {
@@ -483,11 +435,17 @@ public final class SocialViewModel extends AndroidViewModel {
                 JSONArray array = result.body().getJSONArray("notifications");
                 for (int index = 0; index < array.length(); index++) list.add(Social.notice(array.getJSONObject(index)));
                 notices.setValue(new NoticesState(Kind.CONTENT, list));
-                if (result.body().optLong("unread_count") > 0) api.json("POST", "/api/notifications/read", null, read -> {
-                    if (read.outcome() == AuthApiClient.JsonOutcome.SUCCESS) unread.setValue(0L);
-                });
+                if (result.body().optLong("unread_count") > 0) api.json("POST", "/api/notifications/read", null, this::applyUnread);
             } catch (JSONException invalid) { notices.setValue(new NoticesState(Kind.ERROR, List.of())); }
         });
+    }
+
+    public void markImportRead(String importJobId) {
+        api.json("POST", "/api/notifications/read?import_job_id=" + importJobId, null, this::applyUnread);
+    }
+
+    private void applyUnread(AuthApiClient.JsonResult read) {
+        if (read.outcome() == AuthApiClient.JsonOutcome.SUCCESS) unread.setValue(read.body().optLong("unread_count"));
     }
 
     @Override protected void onCleared() {

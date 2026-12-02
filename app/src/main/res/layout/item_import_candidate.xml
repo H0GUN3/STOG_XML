@@ -1,69 +1,71 @@
 <?xml version="1.0" encoding="utf-8"?>
-<com.google.android.material.card.MaterialCardView
-    style="@style/aplace_list_row" xmlns:android="http://schemas.android.com/apk/res/android"
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    style="@style/Widget.STOG.Card.Raised"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content">
+    android:layout_height="wrap_content"
+    android:layout_marginVertical="@dimen/space_small"
+    app:cardCornerRadius="@dimen/import_card_radius">
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:paddingHorizontal="@dimen/aform_space_16"
-        android:paddingBottom="@dimen/space_small"
-        android:orientation="vertical">
-        <View style="@style/aplace_rule" />
-        <com.google.android.material.textview.MaterialTextView
-            android:id="@+id/import_candidate_badge"
-            style="@style/TextAppearance.Material3.LabelMedium"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_medium"
-            android:textColor="?attr/colorOnSurfaceVariant" />
-        <com.google.android.material.textview.MaterialTextView
-            android:id="@+id/import_candidate_name"
-            style="@style/aform_section"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/aplace_text_gap" />
-        <com.google.android.material.textview.MaterialTextView
-            android:id="@+id/import_candidate_address"
-            style="@style/aplace_meta"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/aplace_text_gap" />
-        <LinearLayout
-            android:id="@+id/import_candidate_place_row"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_medium"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:visibility="gone">
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="@dimen/space_medium">
+        <FrameLayout
+            android:layout_width="@dimen/import_thumbnail_size"
+            android:layout_height="@dimen/import_thumbnail_size"
+            android:layout_marginEnd="@dimen/space_medium"
+            android:background="@drawable/place_inset_surface"
+            android:clipToOutline="true"
+            android:importantForAccessibility="noHideDescendants">
+            <ImageView
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:src="@drawable/place_row_mark" />
             <ImageView
                 android:id="@+id/import_candidate_image"
-                android:layout_width="@dimen/import_thumbnail_size"
-                android:layout_height="@dimen/import_thumbnail_size"
-                android:layout_marginEnd="@dimen/space_medium"
-                android:background="?attr/colorSurfaceContainer"
-                android:importantForAccessibility="no"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
                 android:scaleType="centerCrop"
                 android:visibility="gone" />
+        </FrameLayout>
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
             <com.google.android.material.textview.MaterialTextView
-                android:id="@+id/import_candidate_place"
-                style="@style/TextAppearance.Material3.BodyMedium"
-                android:layout_width="0dp"
+                android:id="@+id/import_candidate_badge"
+                style="@style/TextAppearance.Material3.LabelSmall"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_weight="1" />
+                android:paddingHorizontal="@dimen/import_badge_padding"
+                android:paddingVertical="2dp" />
+            <com.google.android.material.textview.MaterialTextView
+                android:id="@+id/import_candidate_name"
+                style="@style/aform_section"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/aplace_text_gap"
+                android:ellipsize="end"
+                android:maxLines="1" />
+            <com.google.android.material.textview.MaterialTextView
+                android:id="@+id/import_candidate_address"
+                style="@style/aplace_meta"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/aplace_text_gap"
+                android:ellipsize="end"
+                android:maxLines="2" />
         </LinearLayout>
         <com.google.android.material.button.MaterialButton
             android:id="@+id/import_candidate_action"
-            style="@style/Widget.STOG.Button.Text"
+            style="@style/Widget.Material3.Button.TonalButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_gravity="end"
-            android:layout_marginTop="@dimen/aplace_text_gap"
+            android:layout_marginStart="@dimen/space_small"
             android:minHeight="@dimen/control_min_height"
-            app:icon="@drawable/ic_arrow_forward_24"
-            app:iconGravity="textEnd"
-            app:iconSize="@dimen/trip_date_icon_size" />
+            android:paddingHorizontal="@dimen/space_medium" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

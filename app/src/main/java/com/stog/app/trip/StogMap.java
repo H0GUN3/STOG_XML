@@ -14,6 +14,7 @@ import com.mapbox.geojson.FeatureCollection;
 import com.mapbox.geojson.Point;
 import com.mapbox.geojson.Polygon;
 import com.mapbox.maps.CameraOptions;
+import com.mapbox.maps.EdgeInsets;
 import com.mapbox.maps.MapView;
 import com.mapbox.maps.MapboxMap;
 import com.mapbox.maps.QueriedRenderedFeature;
@@ -469,6 +470,11 @@ public final class StogMap {
     }
 
     /** Centers one place at street zoom, as when a stop is picked from the schedule list. */
+    /** Centers on a point at neighborhood zoom, wide enough to see nearby stops, as for the user's own position. */
+    static void around(MapView map, Point point) {
+        mapboxMap(map).setCamera(new CameraOptions.Builder().center(point).zoom(PLACE_ZOOM).build());
+    }
+
     static void focus(MapView map, Point point) {
         mapboxMap(map).setCamera(new CameraOptions.Builder().center(point).zoom(PLACE_ZOOM + 2).build());
     }
@@ -493,13 +499,20 @@ public final class StogMap {
 
     private static MapboxMap mapboxMap(MapView map) { return map.getMapboxMap(); }
 
+    /** Keeps the top and bottom edges of the map, covered by controls or a sheet, out of fitting and centering. */
+    static void reserve(MapView map, int top, int bottom) {
+        mapboxMap(map).setCamera(new CameraOptions.Builder().padding(new EdgeInsets(top, 0, bottom, 0)).build());
+    }
+
     private static void fitBounds(MapView map, List<Point> points, boolean home) {
         double west = 180, east = -180, south = 90, north = -90;
+        EdgeInsets reserved = mapboxMap(map).getCameraState().getPadding();
         for (Point point : points) { west = Math.min(west, point.longitude()); east = Math.max(east, point.longitude()); south = Math.min(south, point.latitude()); north = Math.max(north, point.latitude()); }
         float density = map.getResources().getDisplayMetrics().density;
         double padding = map.getResources().getDimension(R.dimen.map_bounds_padding) / density;
         double vertical = home ? map.getResources().getDimension(R.dimen.home_map_vertical_padding) / density : padding;
-        double width = Math.max(1, map.getWidth() / density - 2 * padding), height = Math.max(1, map.getHeight() / density - 2 * vertical);
+        double width = Math.max(1, (map.getWidth() - reserved.getLeft() - reserved.getRight()) / density - 2 * padding);
+        double height = Math.max(1, (map.getHeight() - reserved.getTop() - reserved.getBottom()) / density - 2 * vertical);
         double x0 = mercatorX(west), x1 = mercatorX(east), y0 = mercatorY(north), y1 = mercatorY(south);
         double zoom = Math.min(log2(width / (Math.max(x1 - x0, 1e-9) * TILE_SIZE)), log2(height / (Math.max(y1 - y0, 1e-9) * TILE_SIZE)));
         double centerLat = Math.toDegrees(Math.atan(Math.sinh(Math.PI * (1 - (y0 + y1)))));

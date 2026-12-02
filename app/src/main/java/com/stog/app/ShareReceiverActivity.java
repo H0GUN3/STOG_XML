@@ -23,19 +23,24 @@ public final class ShareReceiverActivity extends Activity {
         CharSequence shared = Intent.ACTION_SEND.equals(intent.getAction()) ? intent.getCharSequenceExtra(Intent.EXTRA_TEXT) : null;
         String text = shared == null ? null : shared.toString();
         String url = text == null || InvitationInput.containsLink(text) ? null : TripViewModel.instagramUrl(text);
+        String shareText = null;
+        if (url == null && text != null && !InvitationInput.containsLink(text)) { url = TripViewModel.mapShareUrl(text); shareText = url == null ? null : text; }
         if (url == null) forward(this, text);
-        else submit(getApplicationContext(), url, text, UUID.randomUUID().toString(), true);
+        else submit(getApplicationContext(), url, shareText, text, UUID.randomUUID().toString(), true);
         finish();
     }
 
     /** A cold process has no access token yet, so the first AUTH_ENDED restores the saved session once and retries the same request. */
-    private static void submit(Context app, String url, String text, String requestId, boolean mayRestore) {
+    private static void submit(Context app, String url, String shareText, String text, String requestId, boolean mayRestore) {
         AuthApiClient api = StogApplication.api(app);
-        api.createPlaceImport(url, requestId, result -> {
+        api.createPlaceImport(url, shareText, requestId, result -> {
             switch (result.outcome()) {
-                case SUCCESS -> Toast.makeText(app, R.string.place_import_share_sent, Toast.LENGTH_LONG).show();
+                case SUCCESS -> {
+                    Toast.makeText(app, sentMessage(app, url), Toast.LENGTH_SHORT).show();
+                    ImportNotifier.watch(app, api, result.job());
+                }
                 case AUTH_ENDED -> {
-                    if (mayRestore) api.restore(restored -> { if (restored) submit(app, url, text, requestId, false); else forward(app, text); });
+                    if (mayRestore) api.restore(restored -> { if (restored) submit(app, url, shareText, text, requestId, false); else forward(app, text); });
                     else forward(app, text);
                 }
                 case UNSUPPORTED_LINK -> Toast.makeText(app, R.string.place_import_invalid, Toast.LENGTH_LONG).show();
@@ -43,6 +48,12 @@ public final class ShareReceiverActivity extends Activity {
                 default -> Toast.makeText(app, R.string.place_import_retry, Toast.LENGTH_LONG).show();
             }
         });
+    }
+
+    private static String sentMessage(Context app, String url) {
+        if (url.startsWith("https://kko.to/")) return app.getString(R.string.place_import_share_sent_map, app.getString(R.string.place_import_source_kakao));
+        if (url.startsWith("https://naver.me/")) return app.getString(R.string.place_import_share_sent_map, app.getString(R.string.place_import_source_naver));
+        return app.getString(R.string.place_import_share_sent);
     }
 
     private static void forward(Context context, String text) {

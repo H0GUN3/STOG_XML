@@ -110,7 +110,7 @@
         </LinearLayout>
         <com.google.android.material.card.MaterialCardView
             style="@style/Widget.STOG.Card.Raised"
-            app:cardCornerRadius="0dp" app:cardElevation="0dp" app:strokeWidth="@dimen/card_stroke" app:strokeColor="@color/stog_hairline"
+            app:cardCornerRadius="0dp" app:cardElevation="0dp" app:strokeWidth="0dp"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/space_medium">

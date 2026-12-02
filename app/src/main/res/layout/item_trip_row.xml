@@ -18,6 +18,7 @@
     </FrameLayout>
     <com.google.android.material.textview.MaterialTextView android:id="@+id/trip_row_name"
         android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+        android:background="?attr/selectableItemBackground" android:gravity="center_vertical" android:minHeight="@dimen/control_min_height"
         android:drawablePadding="@dimen/adetail_number_gap"
         android:ellipsize="end" android:fontFamily="@font/pretendard_medium" app:fontFamily="@font/pretendard_medium" android:includeFontPadding="false" android:letterSpacing="-0.01"
         android:maxLines="2" android:textColor="?attr/colorOnSurface" android:textSize="16sp" />

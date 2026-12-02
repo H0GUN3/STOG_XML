@@ -10,15 +10,21 @@
         android:layout_height="match_parent"
         android:contentDescription="@string/trip_basket_map_description" />
 
-    <com.google.android.material.chip.Chip
-        android:id="@+id/trip_map_basket_toggle"
-        style="@style/Widget.Material3.Chip.Filter.Elevated"
-        android:layout_width="wrap_content"
+    <HorizontalScrollView
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_gravity="top|start"
-        android:layout_margin="@dimen/space_small"
-        android:checked="true"
-        android:text="@string/trip_map_basket_toggle" />
+        android:layout_gravity="top"
+        android:clipToPadding="false"
+        android:paddingHorizontal="@dimen/space_small"
+        android:scrollbars="none">
+        <com.google.android.material.chip.ChipGroup
+            android:id="@+id/trip_map_filters"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            app:selectionRequired="true"
+            app:singleLine="true"
+            app:singleSelection="true" />
+    </HorizontalScrollView>
 
     <LinearLayout
         android:id="@+id/trip_map_sheet"
@@ -44,7 +50,23 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
                 android:paddingHorizontal="@dimen/adetail_gutter"
-                android:paddingBottom="@dimen/page_scroll_end_clearance" />
+                android:paddingBottom="@dimen/trip_map_days_tail" />
         </androidx.core.widget.NestedScrollView>
     </LinearLayout>
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/trip_map_my_location"
+        style="@style/Widget.Material3.Button.IconButton.Filled"
+        android:layout_width="@dimen/control_min_height"
+        android:layout_height="@dimen/control_min_height"
+        android:layout_gravity="top|end"
+        android:layout_margin="@dimen/space_small"
+        android:contentDescription="@string/trip_map_my_location"
+        android:elevation="@dimen/card_elevation"
+        android:tooltipText="@string/trip_map_my_location"
+        app:backgroundTint="?attr/colorSurface"
+        app:icon="@drawable/ic_my_location_24"
+        app:iconTint="?attr/colorOnSurface"
+        app:layout_anchor="@id/trip_map_sheet"
+        app:layout_anchorGravity="top|end" />
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

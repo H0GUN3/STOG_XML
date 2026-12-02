@@ -68,9 +68,13 @@ final class PlaceImportService {
     @PreDestroy
     void stop() { worker.shutdownNow(); }
 
-    Job submit(UUID owner, String url, UUID requestId) {
+    Job submit(UUID owner, String url, String text, UUID requestId) {
         String code = InstagramLink.postCode(url);
-        if (code == null) throw new PlaceCatalogException(400, "UNSUPPORTED_LINK", "Only Instagram post links are supported");
+        if (code == null) {
+            MapShareLink.Shared shared = MapShareLink.parse(url, text);
+            if (shared == null) throw new PlaceCatalogException(400, "UNSUPPORTED_LINK", "Only Instagram post links and Kakao or Naver map shares are supported");
+            return submitShared(owner, shared, requestId);
+        }
         UUID[] created = new UUID[1];
         UUID jobId;
         try {
@@ -91,6 +95,30 @@ final class PlaceImportService {
             jobId = jdbc.queryForObject("SELECT id FROM place_import_job WHERE owner_user_id=? AND request_id=?", UUID.class, owner, requestId);
         }
         if (created[0] != null) worker.execute(() -> process(created[0]));
+        return job(owner, jobId);
+    }
+
+    /** LINK-IMPORT-004: the share text already names the place, so the job is matched and finished in one transaction without a fetch. */
+    private Job submitShared(UUID owner, MapShareLink.Shared shared, UUID requestId) {
+        UUID jobId;
+        try {
+            jobId = transaction.execute(status -> {
+                jdbc.update("DELETE FROM place_import_job WHERE expires_at < clock_timestamp()");
+                List<UUID> existing = jdbc.queryForList("SELECT id FROM place_import_job WHERE owner_user_id=? AND request_id=?", UUID.class, owner, requestId);
+                if (!existing.isEmpty()) return existing.get(0);
+                UUID id = UUID.randomUUID();
+                jdbc.update("INSERT INTO place_import_job(id,owner_user_id,request_id,provider,post_code,status,expires_at) "
+                    + "VALUES (?,?,?,?,?,'RUNNING',clock_timestamp()+interval '7 days')", id, owner, requestId, shared.provider(), shared.code());
+                Match match = match(shared.candidate());
+                jdbc.update("INSERT INTO place_import_candidate(id,job_id,ordinal,raw_name,raw_address,match_status,place_id) VALUES (?,?,0,?,?,?,?)",
+                    UUID.randomUUID(), id, shared.candidate().name(), shared.candidate().address(), match.status(), match.placeId());
+                jdbc.update("UPDATE place_import_job SET status='DONE',updated_at=clock_timestamp() WHERE id=?", id);
+                notifications.placeImported(owner, id);
+                return id;
+            });
+        } catch (DuplicateKeyException race) {
+            jobId = jdbc.queryForObject("SELECT id FROM place_import_job WHERE owner_user_id=? AND request_id=?", UUID.class, owner, requestId);
+        }
         return job(owner, jobId);
     }
 
@@ -264,6 +292,11 @@ final class PlaceImportService {
         if (road != null) {
             List<NamedPlace> here = named.stream().filter(place -> InstagramLink.roadKey(place.roadAddress()) != null && road.equals(InstagramLink.roadKey(place.roadAddress()))
                 || road.equals(InstagramLink.roadKey(place.address()))).toList();
+            if (here.size() == 1) return new Match("MATCHED", here.get(0).id());
+            if (!here.isEmpty()) return new Match("AMBIGUOUS", here.get(0).id());
+        } else {
+            String lot = MapShareLink.lotKey(candidate.address());
+            List<NamedPlace> here = lot == null ? List.of() : named.stream().filter(place -> lot.equals(MapShareLink.lotKey(place.address()))).toList();
             if (here.size() == 1) return new Match("MATCHED", here.get(0).id());
             if (!here.isEmpty()) return new Match("AMBIGUOUS", here.get(0).id());
         }

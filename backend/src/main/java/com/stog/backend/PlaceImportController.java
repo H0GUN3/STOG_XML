@@ -26,7 +26,7 @@ final class PlaceImportController {
 
     @PostMapping
     ResponseEntity<JobResponse> create(@Valid @RequestBody CreateRequest request, Authentication authentication) {
-        PlaceImportService.Job job = service.submit(principal(authentication), request.url(), TripProductController.canonicalUuid(request.requestId()));
+        PlaceImportService.Job job = service.submit(principal(authentication), request.url(), request.text(), TripProductController.canonicalUuid(request.requestId()));
         return ResponseEntity.status(202).header("Cache-Control", "private, no-store").body(response(job));
     }
 
@@ -68,7 +68,8 @@ final class PlaceImportController {
         return user.userId();
     }
 
-    record CreateRequest(@NotNull String url, @JsonProperty("request_id") @NotNull String requestId) {}
+    record CreateRequest(@NotNull String url, @JsonProperty("request_id") @NotNull String requestId,
+        @jakarta.validation.constraints.Size(max = MapShareLink.MAX_TEXT) String text) {}
     record JobResponse(@JsonProperty("job_id") UUID jobId, String status, @JsonProperty("failure_code") String failureCode, List<CandidateResponse> candidates) {}
     record CandidateResponse(int ordinal, String name, String address, @JsonProperty("match_status") String matchStatus, PlaceResponse place) {}
     record PlaceResponse(@JsonProperty("place_id") UUID placeId, String name, String category, @JsonProperty("region_label") String regionLabel,

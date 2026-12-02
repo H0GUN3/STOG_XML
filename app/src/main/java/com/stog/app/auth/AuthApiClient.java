@@ -48,6 +48,9 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
     private final Object refreshLock = new Object();
     /** Encoded bytes of immutable protected images (covers by cover id, records, post and trip photos); cleared whenever the signed-in account changes. */
     private final android.util.LruCache<String, byte[]> imageBytes = new android.util.LruCache<>(8 * 1024 * 1024) { @Override protected int sizeOf(String key, byte[] value) { return value.length; } };
+    /** App-private disk copy of the same immutable images so a restarted app shows them at once; emptied whenever the signed-in account changes. */
+    private volatile File imageDiskDir;
+    private static final long DISK_CACHE_MAX_BYTES = 50L * 1024 * 1024, DISK_CACHE_TRIM_TO_BYTES = 40L * 1024 * 1024;
     private final ExecutorService recommendExecutor = Executors.newSingleThreadExecutor();
     private static final int RECOMMEND_TIMEOUT_MILLIS = 60_000;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -176,7 +179,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
 
     @Override public void logout(AuthStateMachine.CompletionCallback callback) {
         synchronized (this) {
-            authGeneration++; imageBytes.evictAll();
+            authGeneration++; imageBytes.evictAll(); wipeImageDisk();
             readGeneration++;
             collaborationGeneration++;
             placeGeneration++;
@@ -414,7 +417,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
             CoverImageResult result;
             try {
                 String token = currentAccess(generation);
-                byte[] cached = cacheKey == null || token == null ? null : imageBytes.get(cacheKey);
+                byte[] cached = cacheKey == null || token == null ? null : cachedBytes(cacheKey);
                 Bitmap hit = cached == null ? null : decodeBounded(cached, 1024);
                 if (token == null) result = CoverImageResult.authEnded();
                 else if (hit != null) result = CoverImageResult.content(hit);
@@ -515,12 +518,13 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         });
     }
 
-    public void createPlaceImport(String url, String requestId, ImportCallback callback) {
-        sendImport("POST", "/api/place-imports", url, requestId, callback);
+    /** {@code shareText} is the whole Kakao/Naver map share (LINK-IMPORT-004) and null for an Instagram link. */
+    public void createPlaceImport(String url, String shareText, String requestId, ImportCallback callback) {
+        sendImport("POST", "/api/place-imports", url, shareText, requestId, callback);
     }
 
     public void placeImport(String jobId, ImportCallback callback) {
-        sendImport("GET", "/api/place-imports/" + jobId, null, null, callback);
+        sendImport("GET", "/api/place-imports/" + jobId, null, null, null, callback);
     }
 
     /** LINK-IMPORT-003: adds an unmatched candidate as a new place; the result candidate then carries that place. */
@@ -544,12 +548,13 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         });
     }
 
-    private void sendImport(String method, String path, String url, String requestId, ImportCallback callback) {
+    private void sendImport(String method, String path, String url, String shareText, String requestId, ImportCallback callback) {
         final long generation; synchronized (this) { generation = authGeneration; }
         serial(() -> {
             ImportResult result;
             try {
                 JSONObject body = url == null ? null : new JSONObject().put("url", url).put("request_id", requestId);
+                if (body != null && shareText != null) body.put("text", shareText);
                 ProtectedResponse response = protectedResponse(method, path, body, generation, MAX_PLACE_RESPONSE_BYTES);
                 result = response.authEnded() ? ImportResult.of(ImportOutcome.AUTH_ENDED) : parseImport(response.response());
             } catch (IOException | JSONException exception) { result = ImportResult.of(ImportOutcome.RETRYABLE_ERROR); }
@@ -581,7 +586,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         if (item.has("place") && !item.isNull("place")) {
             JSONObject summary = item.getJSONObject("place");
             place = new Place(canonicalUuid(requiredString(summary, "place_id")), requiredString(summary, "name"), optionalString(summary, "category"),
-                optionalString(summary, "region_label"), optionalString(summary, "address"), null, null, null, null, optionalString(summary, "image_url"), null, null, null);
+                optionalString(summary, "region_label"), optionalString(summary, "address"), null, null, null, null, optionalString(summary, "image_url"), null, null, null, null);
         }
         return new ImportCandidate(ordinal, optionalString(item, "name"), requiredString(item, "address"), match, place);
     }
@@ -961,7 +966,8 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
     private static Place parsePlace(JSONObject json, boolean detail) throws JSONException {
         boolean image = json.has("image_url");
         boolean webImage = detail && json.has("image_source"), webLink = detail && json.has("image_link"), distance = !detail && json.has("distance_m");
-        int fields = (detail ? 9 : 7) + (image ? 1 : 0) + (webImage ? 1 : 0) + (webLink ? 1 : 0) + (distance ? 1 : 0);
+        boolean info = detail && json.has("info");
+        int fields = (detail ? 9 : 7) + (image ? 1 : 0) + (webImage ? 1 : 0) + (webLink ? 1 : 0) + (distance ? 1 : 0) + (info ? 1 : 0);
         if (json.length() != fields || !json.has("place_id") || !json.has("name") || !json.has("category")
                 || !json.has("region_label") || !json.has("address") || !json.has("latitude") || !json.has("longitude")
                 || (detail && (!json.has("road_address") || !json.has("description")))) throw new JSONException("Unexpected place");
@@ -972,7 +978,12 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
             optionalString(json, "region_label"), optionalString(json, "address"), detail ? optionalString(json, "road_address") : null,
             detail ? optionalString(json, "description") : null, latitude, longitude, image ? optionalString(json, "image_url") : null,
             webImage ? optionalString(json, "image_source") : null, webLink ? webLink(optionalString(json, "image_link")) : null,
-            distance && !json.isNull("distance_m") ? json.getInt("distance_m") : null);
+            distance && !json.isNull("distance_m") ? json.getInt("distance_m") : null, info ? parsePlaceInfo(json.getJSONObject("info")) : null);
+    }
+
+    private static PlaceInfo parsePlaceInfo(JSONObject json) throws JSONException {
+        return new PlaceInfo(optionalString(json, "overview"), optionalString(json, "hours"), optionalString(json, "closed"),
+            optionalString(json, "fee"), optionalString(json, "contact"), webLink(optionalString(json, "homepage")), optionalString(json, "period"));
     }
 
     private static String webLink(String link) {
@@ -1158,7 +1169,8 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
     private Response authenticatedImageRequest(String path, int cap, String bearer) throws IOException {
         if (!path.matches("/api/trips/[0-9a-f-]{36}/covers/[0-9a-f-]{36}/(file|thumbnail)") && !path.matches("/api/records/[0-9a-f-]{36}/(file|thumbnail)")
                 && !path.matches("/api/posts/[0-9a-f-]{36}/photos/[0-9]{1,2}\\?thumbnail=(true|false)") && !path.matches("/api/users/[0-9a-f-]{36}/profile-image\\?thumbnail=(true|false)")
-                && !path.matches("/api/trips/[0-9a-f-]{36}/photos/[0-9a-f-]{36}\\?thumbnail=(true|false)")) throw new IOException("Invalid image path");
+                && !path.matches("/api/trips/[0-9a-f-]{36}/photos/[0-9a-f-]{36}\\?thumbnail=(true|false)")
+                && !path.matches("/api/places/[0-9a-f-]{36}/(web-photo|web-thumb|photo)")) throw new IOException("Invalid image path");
         HttpURLConnection connection = (HttpURLConnection) URI.create(baseUri + path).toURL().openConnection(); activeConnection = connection;
         try { connection.setConnectTimeout(TIMEOUT_MILLIS); connection.setReadTimeout(TIMEOUT_MILLIS); connection.setInstanceFollowRedirects(false); connection.setRequestMethod("GET"); connection.setRequestProperty("Accept", "image/*"); connection.setRequestProperty("Authorization", "Bearer " + bearer); connection.setUseCaches(false); int status = connection.getResponseCode(); InputStream stream = status >= 400 ? connection.getErrorStream() : connection.getInputStream(); return status >= 400 ? new Response(status, stream == null ? "" : readLimited(stream)) : new Response(status, "", stream == null ? null : readLimitedBytes(stream, cap)); }
         finally { activeConnection = null; connection.disconnect(); }
@@ -1253,9 +1265,86 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         if (response.statusCode() == HttpURLConnection.HTTP_CONFLICT && "PLAN_VERSION_CONFLICT".equals(code)) return CoverResult.versionConflict();
         return CoverResult.retryable();
     }
+    public void setImageDiskCache(File directory) { imageDiskDir = directory; }
+    private byte[] cachedBytes(String key) {
+        byte[] bytes = imageBytes.get(key);
+        File directory = imageDiskDir;
+        if (bytes != null || directory == null) return bytes;
+        File file = new File(directory, diskName(key));
+        if (!file.isFile()) return null;
+        try { bytes = java.nio.file.Files.readAllBytes(file.toPath()); } catch (IOException unreadable) { file.delete(); return null; }
+        file.setLastModified(System.currentTimeMillis());
+        imageBytes.put(key, bytes);
+        return bytes;
+    }
+    private void storeBytes(String key, byte[] bytes, long generation) {
+        imageBytes.put(key, bytes);
+        File directory = imageDiskDir;
+        if (directory == null || (!directory.isDirectory() && !directory.mkdirs())) return;
+        File target = new File(directory, diskName(key));
+        try {
+            File part = File.createTempFile("image", ".part", directory);
+            java.nio.file.Files.write(part.toPath(), bytes);
+            if (!part.renameTo(target)) { part.delete(); return; }
+        } catch (IOException full) { return; }
+        if (!currentAuth(generation)) { target.delete(); return; }
+        trimImageDisk(directory);
+    }
+    private static void trimImageDisk(File directory) {
+        File[] files = directory.listFiles();
+        if (files == null) return;
+        long total = 0; for (File file : files) total += file.length();
+        if (total <= DISK_CACHE_MAX_BYTES) return;
+        java.util.Arrays.sort(files, java.util.Comparator.comparingLong(File::lastModified));
+        for (File file : files) { if (total <= DISK_CACHE_TRIM_TO_BYTES) break; total -= file.length(); file.delete(); }
+    }
+    private void wipeImageDisk() {
+        File directory = imageDiskDir;
+        if (directory == null) return;
+        imageExecutor.execute(() -> { File[] files = directory.listFiles(); if (files != null) for (File file : files) file.delete(); });
+    }
+    private static String diskName(String key) {
+        try { byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(key.getBytes(StandardCharsets.UTF_8)); StringBuilder name = new StringBuilder(); for (byte value : digest) name.append(String.format(java.util.Locale.ROOT, "%02x", value)); return name.toString(); }
+        catch (java.security.NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
+    }
+
+    public interface PreviewsCallback { void completed(java.util.Map<String, Bitmap> previews); }
+    /** Small map pictures for many records: cached ones come from memory or disk, the rest in requests of at most 50 instead of one per record. */
+    public void recordPreviews(List<String> recordIds, PreviewsCallback callback) {
+        final long generation; synchronized (this) { generation = authGeneration; }
+        imageExecutor.execute(() -> {
+            java.util.Map<String, Bitmap> found = new java.util.LinkedHashMap<>();
+            List<String> missing = new java.util.ArrayList<>();
+            for (String id : recordIds) {
+                byte[] cached = cachedBytes("preview:" + id);
+                Bitmap bitmap = cached == null ? null : decodeBounded(cached, 256);
+                if (bitmap != null) found.put(id, bitmap); else missing.add(id);
+            }
+            for (int start = 0; start < missing.size() && currentAuth(generation); start += 50) {
+                List<String> chunk = missing.subList(start, Math.min(missing.size(), start + 50));
+                try {
+                    ProtectedResponse response = protectedResponse("GET", "/api/records/previews?ids=" + String.join(",", chunk), null, generation, 2 * 1024 * 1024);
+                    if (response.authEnded() || response.response().statusCode() != HttpURLConnection.HTTP_OK) break;
+                    JSONObject previews = new JSONObject(response.response().body()).optJSONObject("previews");
+                    if (previews == null) break;
+                    for (String id : chunk) {
+                        String encoded = previews.optString(id, "");
+                        if (encoded.isEmpty()) continue;
+                        byte[] bytes = android.util.Base64.decode(encoded, android.util.Base64.DEFAULT);
+                        Bitmap bitmap = decodeBounded(bytes, 256);
+                        if (bitmap == null) continue;
+                        if (currentAuth(generation)) storeBytes("preview:" + id, bytes, generation);
+                        found.put(id, bitmap);
+                    }
+                } catch (IOException | JSONException | IllegalArgumentException failed) { break; }
+            }
+            main.post(() -> callback.completed(found));
+        });
+    }
+
     /** Keeps the encoded bytes of a decoded image for this account only; a sign-out in between drops them. */
     private CoverImageResult cacheImage(String cacheKey, Response response, CoverImageResult result, long generation) {
-        if (cacheKey != null && result.outcome() == CoverImageOutcome.CONTENT) synchronized (this) { if (authGeneration == generation) imageBytes.put(cacheKey, response.bytes()); }
+        if (cacheKey != null && result.outcome() == CoverImageOutcome.CONTENT && currentAuth(generation)) storeBytes(cacheKey, response.bytes(), generation);
         return result;
     }
     private static CoverImageResult parseCoverImage(Response response, int cap) {
@@ -1305,7 +1394,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
 
     private synchronized void clearLocal(long generation) {
         if (authGeneration != generation) return;
-        authGeneration++; imageBytes.evictAll();
+        authGeneration++; imageBytes.evictAll(); wipeImageDisk();
         accessToken = null;
         store.clear();
     }
@@ -1354,7 +1443,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
 
     @Override public void close() {
         synchronized (this) {
-            authGeneration++; imageBytes.evictAll();
+            authGeneration++; imageBytes.evictAll(); wipeImageDisk();
             readGeneration++;
             collaborationGeneration++;
             placeGeneration++;
@@ -1379,7 +1468,9 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
 
     public enum PlaceOutcome { SUCCESS, NOT_FOUND, INVALID_CURSOR, RETRYABLE_ERROR, AUTH_ENDED }
     public record Place(String placeId, String name, String category, String regionLabel, String address,
-            String roadAddress, String description, Double latitude, Double longitude, String imageUrl, String imageSource, String imageLink, Integer distanceMeters) {}
+            String roadAddress, String description, Double latitude, Double longitude, String imageUrl, String imageSource, String imageLink, Integer distanceMeters,
+            PlaceInfo info) {}
+    public record PlaceInfo(String overview, String hours, String closed, String fee, String contact, String homepage, String period) {}
     public record PlacePage(List<Place> items, String nextCursor) {}
     public record PlacePageResult(PlaceOutcome outcome, PlacePage page) {
         static PlacePageResult success(PlacePage page) { return new PlacePageResult(PlaceOutcome.SUCCESS, page); }
