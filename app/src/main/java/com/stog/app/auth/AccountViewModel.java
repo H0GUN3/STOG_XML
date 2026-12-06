@@ -80,6 +80,8 @@ public final class AccountViewModel extends ViewModel {
         api.json("DELETE", "/api/me", null, result -> {
             boolean deleted = result.outcome() == AuthApiClient.JsonOutcome.NO_CONTENT || result.outcome() == AuthApiClient.JsonOutcome.SUCCESS;
             setBusy(false, deleted ? 0 : R.string.account_delete_failed);
+            // The account is gone on the server, so the device copy goes too even if the screen that asked has already closed.
+            if (deleted) api.logout(revoked -> {});
             done.accept(deleted);
         });
     }

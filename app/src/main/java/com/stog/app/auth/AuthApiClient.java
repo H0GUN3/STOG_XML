@@ -47,6 +47,12 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
     /** One refresh at a time: refresh tokens rotate, so two concurrent refreshes would sign the user out. */
     private final Object refreshLock = new Object();
     /** Encoded bytes of immutable protected images (covers by cover id, records, post and trip photos); cleared whenever the signed-in account changes. */
+    /**
+     * Profile thumbnails for this session, memory only: the server does not say when someone changes their picture, so a restart refetches.
+     * A row list repeating one person asks the server once (main thread only).
+     */
+    private final android.util.LruCache<String, Bitmap> avatars = new android.util.LruCache<>(128);
+    private final java.util.Map<String, java.util.List<CoverImageCallback>> avatarWaiters = new java.util.HashMap<>();
     private final android.util.LruCache<String, byte[]> imageBytes = new android.util.LruCache<>(8 * 1024 * 1024) { @Override protected int sizeOf(String key, byte[] value) { return value.length; } };
     /** App-private disk copy of the same immutable images so a restarted app shows them at once; emptied whenever the signed-in account changes. */
     private volatile File imageDiskDir;
@@ -191,7 +197,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
 
     @Override public void logout(AuthStateMachine.CompletionCallback callback) {
         synchronized (this) {
-            authGeneration++; imageBytes.evictAll(); wipeImageDisk();
+            authGeneration++; imageBytes.evictAll(); avatars.evictAll(); wipeImageDisk();
             readGeneration++;
             collaborationGeneration++;
             placeGeneration++;
@@ -400,8 +406,22 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         String path = "/api/posts/" + postId + "/photos/" + index + "?thumbnail=" + thumbnail; image(path, thumbnail, path, callback);
     }
     public void profileImage(String userId, boolean thumbnail, CoverImageCallback callback) {
-        image("/api/users/" + userId + "/profile-image?thumbnail=" + thumbnail, thumbnail, callback);
+        String path = "/api/users/" + userId + "/profile-image?thumbnail=" + thumbnail;
+        Bitmap hit = avatars.get(path);
+        if (hit != null) { callback.completed(CoverImageResult.content(hit)); return; }
+        java.util.List<CoverImageCallback> waiting = avatarWaiters.get(path);
+        if (waiting != null) { waiting.add(callback); return; }
+        java.util.List<CoverImageCallback> started = new java.util.ArrayList<>(java.util.List.of(callback));
+        avatarWaiters.put(path, started);
+        final long generation; synchronized (this) { generation = authGeneration; }
+        image(path, thumbnail, result -> {
+            avatarWaiters.remove(path);
+            if (result.outcome() == CoverImageOutcome.CONTENT && currentAuth(generation)) avatars.put(path, result.bitmap());
+            for (CoverImageCallback each : started) each.completed(result);
+        });
     }
+    /** After my own picture changes; other people's changes show after a restart. */
+    public void forgetProfileImages() { avatars.evictAll(); }
     public void tripPhoto(String tripId, String photoId, boolean thumbnail, CoverImageCallback callback) {
         String path = tripPhotoPath(tripId, photoId, thumbnail); image(path, thumbnail, path, callback);
     }
@@ -453,7 +473,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         CoverImageResult delivered = result; main.post(() -> callback.completed(delivered));
     }
     private JsonResult jsonNow(String method, String path, JSONObject body, long generation) {
-        if (!path.startsWith("/api/records") && !path.startsWith("/api/record-sessions") && !path.startsWith("/api/trips/") && !path.startsWith("/api/me/")
+        if (!path.startsWith("/api/records") && !path.startsWith("/api/record-sessions") && !path.startsWith("/api/trips/") && !path.startsWith("/api/me/") && !path.equals("/api/me")
                 && !path.startsWith("/api/users/") && !path.startsWith("/api/posts") && !path.startsWith("/api/notifications")) throw new IllegalArgumentException("Unsupported JSON path");
         try {
             ProtectedResponse response = protectedResponse(method, path, body, generation);
@@ -1448,14 +1468,14 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
 
     private synchronized void clearLocal(long generation) {
         if (authGeneration != generation) return;
-        authGeneration++; imageBytes.evictAll(); wipeImageDisk();
+        authGeneration++; imageBytes.evictAll(); avatars.evictAll(); wipeImageDisk();
         accessToken = null;
         store.clear();
         notifySessionCleared();
     }
 
     private synchronized void clearLocalUnconditionally() {
-        imageBytes.evictAll(); wipeImageDisk();
+        imageBytes.evictAll(); avatars.evictAll(); wipeImageDisk();
         accessToken = null;
         store.clear();
         notifySessionCleared();
@@ -1510,7 +1530,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
 
     @Override public void close() {
         synchronized (this) {
-            authGeneration++; imageBytes.evictAll(); wipeImageDisk();
+            authGeneration++; imageBytes.evictAll(); avatars.evictAll(); wipeImageDisk();
             readGeneration++;
             collaborationGeneration++;
             placeGeneration++;

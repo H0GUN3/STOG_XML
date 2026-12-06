@@ -1,3 +1,4 @@
 <resources>
     <dimen name="notification_illustration_size">128dp</dimen>
+    <dimen name="notification_delete_width">88dp</dimen>
 </resources>

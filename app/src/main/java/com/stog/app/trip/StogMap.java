@@ -14,8 +14,10 @@ import com.mapbox.geojson.FeatureCollection;
 import com.mapbox.geojson.Point;
 import com.mapbox.geojson.Polygon;
 import com.mapbox.maps.CameraOptions;
-import com.mapbox.maps.extension.style.layers.properties.generated.IconAnchor;
 import com.mapbox.maps.EdgeInsets;
+import com.mapbox.maps.ExtensionUtils;
+import com.mapbox.maps.ImageContent;
+import com.mapbox.maps.ImageStretches;
 import com.mapbox.maps.MapView;
 import com.mapbox.maps.MapboxMap;
 import com.mapbox.maps.QueriedRenderedFeature;
@@ -29,6 +31,7 @@ import com.mapbox.maps.extension.style.expressions.generated.Expression;
 import com.mapbox.maps.extension.style.layers.LayerUtils;
 import com.mapbox.maps.extension.style.layers.generated.RasterLayer;
 import com.mapbox.maps.extension.style.layers.generated.SymbolLayer;
+import com.mapbox.maps.extension.style.layers.properties.generated.IconTextFit;
 import com.mapbox.maps.extension.style.layers.properties.generated.LineJoin;
 import com.mapbox.maps.extension.style.layers.properties.generated.TextAnchor;
 import com.mapbox.maps.extension.style.sources.ImageSourceExtKt;
@@ -73,7 +76,7 @@ public final class StogMap {
     private static final String CELL_FILL_LAYER = "stog-cell-fill", CELL_OUTLINE_LAYER = "stog-cell-outline", CELL_PHOTO_PREFIX = "stog-cell-photo-";
     private static final String CELL_BADGE_SOURCE = "stog-cell-badges", CELL_BADGE_LAYER = "stog-cell-badge", CELL_CLUSTER_LAYER = "stog-cell-cluster",
         CELL_REGION_LAYER = "stog-cell-region", CELL_REGION = "region", CELL_COUNTRY_LAYER = "stog-cell-country", CELL_COUNTRY = "country",
-        REGION_PILL_PREFIX = "stog-region-pill-", CELL_COUNTRY_SOURCE = "stog-cell-countries",
+        NAME_PILL = "stog-name-pill", CELL_COUNTRY_SOURCE = "stog-cell-countries", CELL_REGION_SOURCE = "stog-cell-regions",
         CELL_COUNTRY_BADGE_LAYER = "stog-cell-country-badge", COUNTRY_COUNT = "country_count";
     private static final String[] COUNTRY_BOUNDS = {"west", "east", "south", "north"};
     /** Below this zoom several countries fit on screen, so a group is named after its country instead of its 시·군. */
@@ -82,8 +85,13 @@ public final class StogMap {
     private static final String CELL_ID = "cell_id", BADGE_IMAGE = "badge", POINT_COUNT = "point_count";
     /** Below this zoom a res-10 hexagon is a few pixels wide, so fixed-size badges stand in for it; from here the real hexagons take over. */
     private static final double CELL_BADGE_MAX_ZOOM = 14.0;
-    /** Badges closer than this many screen pixels merge into one counted badge; clustering stops one level before real hexagons appear. */
-    private static final long CELL_CLUSTER_RADIUS = 36L, CELL_CLUSTER_MAX_ZOOM = 13L;
+    /**
+     * Badges closer than this many screen pixels merge into one counted badge; clustering stops one level before real hexagons appear.
+     * The radius is wider than a counted badge (44dp) so two badges that stay apart never overlap.
+     */
+    private static final long CELL_CLUSTER_RADIUS = 52L, CELL_CLUSTER_MAX_ZOOM = 13L;
+    /** The home card is a summary: it never zooms in past city level, so the cells of one city read as one counted badge. */
+    private static final double HOME_MAX_ZOOM = 11.0;
     private static final int CELL_PHOTO_WIDTH_PX = 256;
 
     /** A schedule place carries its day and that day's color; places of one day are joined by a line in visiting order. */
@@ -263,13 +271,11 @@ public final class StogMap {
     private static void showBadges(MapView map, Style style, FeatureCollection badges) {
         for (String layer : List.of(CELL_COUNTRY_LAYER, CELL_COUNTRY_BADGE_LAYER, CELL_REGION_LAYER, CELL_CLUSTER_LAYER, CELL_BADGE_LAYER))
             if (style.styleLayerExists(layer)) style.removeStyleLayer(layer);
-        for (String source : List.of(CELL_BADGE_SOURCE, CELL_COUNTRY_SOURCE)) if (style.styleSourceExists(source)) style.removeStyleSource(source);
+        for (String source : List.of(CELL_BADGE_SOURCE, CELL_COUNTRY_SOURCE, CELL_REGION_SOURCE)) if (style.styleSourceExists(source)) style.removeStyleSource(source);
         SourceUtils.addSource(style, new GeoJsonSource.Builder(CELL_BADGE_SOURCE).featureCollection(badges)
-            .cluster(true).clusterRadius(CELL_CLUSTER_RADIUS).clusterMaxZoom(CELL_CLUSTER_MAX_ZOOM)
-            // A group keeps a region name only while every cell in it has that same region; a mixed or unknown group gets "".
-            .clusterProperty(CELL_REGION, sameOrEmpty(CELL_REGION), Expression.fromRaw("[\"coalesce\",[\"get\",\"" + CELL_REGION + "\"],\"\"]"))
-            .build());
+            .cluster(true).clusterRadius(CELL_CLUSTER_RADIUS).clusterMaxZoom(CELL_CLUSTER_MAX_ZOOM).build());
         SourceUtils.addSource(style, new GeoJsonSource.Builder(CELL_COUNTRY_SOURCE).featureCollection(countryBadges(badges)).build());
+        SourceUtils.addSource(style, new GeoJsonSource.Builder(CELL_REGION_SOURCE).featureCollection(regionNames(badges)).build());
         style.addImage(CELL_CLUSTER_IMAGE, cellBadge(map.getContext(), null, ContextCompat.getColor(map.getContext(), R.color.map_cell_line)));
         int countColor = ContextCompat.getColor(map.getContext(), R.color.map_marker_stroke);
         // Above this zoom the cell's own photo hexagon is large enough; a badge on top of it would draw the cell twice.
@@ -286,29 +292,42 @@ public final class StogMap {
             .iconAllowOverlap(true).iconIgnorePlacement(false)
             .textField(Expression.switchCase(Expression.has(COUNTRY_COUNT), Expression.toString(Expression.get(COUNTRY_COUNT)), Expression.literal("")))
             .textSize(14.0).textAllowOverlap(true).textIgnorePlacement(false).textColor(countColor).maxZoom(CELL_COUNTRY_MAX_ZOOM));
-        java.util.Set<String> names = new java.util.TreeSet<>();
-        for (Feature badge : badges.features()) for (String key : List.of(CELL_REGION, CELL_COUNTRY))
-            if (badge.hasNonNullValueForProperty(key)) names.add(badge.getStringProperty(key));
-        for (String name : names) style.addImage(REGION_PILL_PREFIX + name, regionPill(map.getContext(), name));
-        float below = map.getResources().getDimension(R.dimen.cell_cluster_badge_size) / 2f / map.getResources().getDisplayMetrics().density + 4f;
-        addNameLayer(style, CELL_REGION_LAYER, CELL_BADGE_SOURCE, Expression.has(POINT_COUNT), CELL_REGION, below)
-            .minZoom(CELL_COUNTRY_MAX_ZOOM).maxZoom(CELL_BADGE_MAX_ZOOM);
-        addNameLayer(style, CELL_COUNTRY_LAYER, CELL_COUNTRY_SOURCE, Expression.has(COUNTRY_COUNT), CELL_COUNTRY, below).maxZoom(CELL_COUNTRY_MAX_ZOOM);
+        addNamePill(map.getContext(), style);
+        addNameLayer(map.getContext(), style, CELL_REGION_LAYER, CELL_REGION_SOURCE, CELL_REGION).minZoom(CELL_COUNTRY_MAX_ZOOM).maxZoom(CELL_BADGE_MAX_ZOOM);
+        addNameLayer(map.getContext(), style, CELL_COUNTRY_LAYER, CELL_COUNTRY_SOURCE, CELL_COUNTRY).maxZoom(CELL_COUNTRY_MAX_ZOOM);
+    }
+
+    /** {west, east, south, north, count} of the badges sharing each value of {@code key}; badges without it are skipped. */
+    private static java.util.Map<String, double[]> extents(FeatureCollection badges, String key) {
+        java.util.Map<String, double[]> extents = new java.util.LinkedHashMap<>();
+        for (Feature badge : badges.features()) {
+            if (!badge.hasNonNullValueForProperty(key)) continue;
+            Point point = (Point) badge.geometry();
+            double[] box = extents.computeIfAbsent(badge.getStringProperty(key), ignored -> new double[] {180, -180, 90, -90, 0});
+            box[0] = Math.min(box[0], point.longitude()); box[1] = Math.max(box[1], point.longitude());
+            box[2] = Math.min(box[2], point.latitude()); box[3] = Math.max(box[3], point.latitude()); box[4]++;
+        }
+        return extents;
+    }
+
+    /** One name per region at the middle of its cells, so a region split into several badges is still named once instead of under every badge. */
+    private static FeatureCollection regionNames(FeatureCollection badges) {
+        List<Feature> names = new ArrayList<>();
+        for (java.util.Map.Entry<String, double[]> entry : extents(badges, CELL_REGION).entrySet()) {
+            double[] box = entry.getValue();
+            Feature name = Feature.fromGeometry(Point.fromLngLat((box[0] + box[1]) / 2, (box[2] + box[3]) / 2));
+            name.addStringProperty(CELL_REGION, entry.getKey());
+            name.addNumberProperty(COUNTRY_COUNT, (long) box[4]);
+            names.add(name);
+        }
+        return FeatureCollection.fromFeatures(names);
     }
 
     /** One point per country at the middle of its cells' extent, carrying the count and extent; cells without a country stay single badges. */
     private static FeatureCollection countryBadges(FeatureCollection badges) {
-        // {west, east, south, north, count} per country.
-        java.util.Map<String, double[]> extents = new java.util.LinkedHashMap<>();
         List<Feature> features = new ArrayList<>();
-        for (Feature badge : badges.features()) {
-            Point point = (Point) badge.geometry();
-            if (!badge.hasNonNullValueForProperty(CELL_COUNTRY)) { features.add(badge); continue; }
-            double[] box = extents.computeIfAbsent(badge.getStringProperty(CELL_COUNTRY), ignored -> new double[] {180, -180, 90, -90, 0});
-            box[0] = Math.min(box[0], point.longitude()); box[1] = Math.max(box[1], point.longitude());
-            box[2] = Math.min(box[2], point.latitude()); box[3] = Math.max(box[3], point.latitude()); box[4]++;
-        }
-        for (java.util.Map.Entry<String, double[]> entry : extents.entrySet()) {
+        for (Feature badge : badges.features()) if (!badge.hasNonNullValueForProperty(CELL_COUNTRY)) features.add(badge);
+        for (java.util.Map.Entry<String, double[]> entry : extents(badges, CELL_COUNTRY).entrySet()) {
             double[] box = entry.getValue();
             Feature country = Feature.fromGeometry(Point.fromLngLat((box[0] + box[1]) / 2, (box[2] + box[3]) / 2));
             country.addStringProperty(CELL_COUNTRY, entry.getKey());
@@ -390,45 +409,43 @@ public final class StogMap {
         GesturesUtils.getGestures(map).addOnMapClickListener(listener);
     }
 
-    /** Cluster reducer: keeps the name while every member has the same one, "" as soon as two differ. */
-    private static Expression sameOrEmpty(String property) {
-        return Expression.fromRaw("[\"case\",[\"==\",[\"accumulated\"],[\"get\",\"" + property + "\"]],[\"accumulated\"],\"\"]");
-    }
-
     /**
-     * A name under a group badge, drawn as a white pill so it stays readable. Like the badges it always draws but still reserves its
-     * space, so a base map name that would sit under it is hidden instead of overlapping.
+     * A region or country name in a white pill beside its badge. Mapbox tries below, above, then the sides of the point and takes the
+     * first spot that neither another name nor a badge occupies, so neighbouring names move apart instead of overlapping; a name with
+     * no free spot is left out, the larger group placed first.
      */
-    private static SymbolLayer addNameLayer(Style style, String layerId, String source, Expression group, String property, double below) {
+    private static SymbolLayer addNameLayer(Context context, Style style, String layerId, String source, String property) {
+        float density = context.getResources().getDisplayMetrics().density;
+        double textSize = context.getResources().getDimension(R.dimen.cell_region_text) / density;
+        double clearance = context.getResources().getDimension(R.dimen.cell_cluster_badge_size) / 2 / density + 4;
         SymbolLayer layer = new SymbolLayer(layerId, source)
-            .filter(Expression.all(group, Expression.has(property), Expression.neq(Expression.get(property), Expression.literal(""))))
-            .iconImage(Expression.concat(Expression.literal(REGION_PILL_PREFIX), Expression.get(property)))
-            .iconAnchor(IconAnchor.TOP).iconOffset(List.of(0.0, below)).iconAllowOverlap(true).iconIgnorePlacement(false);
+            .filter(Expression.all(Expression.has(property), Expression.neq(Expression.get(property), Expression.literal(""))))
+            .textField(Expression.get(property)).textSize(textSize).textColor(ContextCompat.getColor(context, R.color.map_cell_line))
+            .textVariableAnchor(List.of("top", "bottom", "left", "right")).textRadialOffset(clearance / textSize)
+            .iconImage(NAME_PILL).iconTextFit(IconTextFit.WIDTH)
+            .symbolSortKey(Expression.product(Expression.literal(-1), Expression.get(COUNTRY_COUNT)));
         LayerUtils.addLayer(style, layer);
         return layer;
     }
 
-    private static android.graphics.Bitmap regionPill(Context context, String name) {
+    /** One pill for every name: only its straight middle stretches to the name's width, so the round ends keep their shape. */
+    private static void addNamePill(Context context, Style style) {
         float density = context.getResources().getDisplayMetrics().density;
-        android.graphics.Paint text = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        text.setTextSize(context.getResources().getDimension(R.dimen.cell_region_text));
-        text.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        text.setColor(ContextCompat.getColor(context, R.color.map_cell_line));
-        android.graphics.Paint.FontMetrics metrics = text.getFontMetrics();
-        float padX = 8 * density, padY = 3 * density, stroke = density;
-        int width = Math.round(text.measureText(name) + 2 * padX), height = Math.round(metrics.descent - metrics.ascent + 2 * padY);
-        android.graphics.Bitmap output = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888);
-        android.graphics.Canvas canvas = new android.graphics.Canvas(output);
-        android.graphics.Paint fill = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        float stroke = density;
+        int height = Math.round(context.getResources().getDimension(R.dimen.cell_region_text) * 1.2f + 6 * density), width = height + Math.round(4 * density);
+        float radius = height / 2f;
+        android.graphics.Bitmap pill = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas canvas = new android.graphics.Canvas(pill);
+        android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         android.graphics.RectF box = new android.graphics.RectF(stroke / 2, stroke / 2, width - stroke / 2, height - stroke / 2);
-        fill.setColor(ContextCompat.getColor(context, R.color.map_marker_stroke));
-        canvas.drawRoundRect(box, height / 2f, height / 2f, fill);
-        fill.setStyle(android.graphics.Paint.Style.STROKE);
-        fill.setStrokeWidth(stroke);
-        fill.setColor(ContextCompat.getColor(context, R.color.map_cell_line));
-        canvas.drawRoundRect(box, height / 2f, height / 2f, fill);
-        canvas.drawText(name, padX, padY - metrics.ascent, text);
-        return output;
+        paint.setColor(ContextCompat.getColor(context, R.color.map_marker_stroke));
+        canvas.drawRoundRect(box, radius, radius, paint);
+        paint.setStyle(android.graphics.Paint.Style.STROKE);
+        paint.setStrokeWidth(stroke);
+        paint.setColor(ContextCompat.getColor(context, R.color.map_cell_line));
+        canvas.drawRoundRect(box, radius, radius, paint);
+        style.addStyleImage(NAME_PILL, density, ExtensionUtils.toMapboxImage(pill), false, List.of(new ImageStretches(radius, width - radius)), List.of(),
+            new ImageContent(radius, 0, width - radius, height));
     }
 
     private static boolean openCellBadge(MapView map, MapboxMap mapbox, CellTaps taps, Feature feature) {
@@ -616,7 +633,7 @@ public final class StogMap {
     public static void fit(MapView map, List<Point> points, boolean home) {
         if (points.isEmpty()) return;
         if (points.size() == 1) {
-            mapboxMap(map).setCamera(new CameraOptions.Builder().center(points.get(0)).zoom(PLACE_ZOOM).build());
+            mapboxMap(map).setCamera(new CameraOptions.Builder().center(points.get(0)).zoom(home ? HOME_MAX_ZOOM : PLACE_ZOOM).build());
             return;
         }
         if (map.getWidth() == 0 || map.getHeight() == 0) {
@@ -654,7 +671,7 @@ public final class StogMap {
         double x0 = mercatorX(west), x1 = mercatorX(east), y0 = mercatorY(north), y1 = mercatorY(south);
         double zoom = Math.min(log2(width / (Math.max(x1 - x0, 1e-9) * TILE_SIZE)), log2(height / (Math.max(y1 - y0, 1e-9) * TILE_SIZE)));
         double centerLat = Math.toDegrees(Math.atan(Math.sinh(Math.PI * (1 - (y0 + y1)))));
-        return new CameraOptions.Builder().center(Point.fromLngLat((west + east) / 2, centerLat)).zoom(Math.min(zoom, PLACE_ZOOM)).build();
+        return new CameraOptions.Builder().center(Point.fromLngLat((west + east) / 2, centerLat)).zoom(Math.min(zoom, home ? HOME_MAX_ZOOM : PLACE_ZOOM)).build();
     }
 
     private static double mercatorX(double longitude) { return (longitude + 180) / 360; }

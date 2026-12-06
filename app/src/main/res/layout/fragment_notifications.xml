@@ -14,7 +14,6 @@
         android:gravity="center"
         android:padding="@dimen/space_large"
         android:textColor="?attr/colorOnSurfaceVariant" />
-
     <include
         android:id="@+id/notifications_empty_state"
         layout="@layout/view_empty_state"

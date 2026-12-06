@@ -36,7 +36,11 @@ public final class SocialViewModel extends AndroidViewModel {
     public record FeedState(Kind kind, List<Social.Post> posts, @Nullable String nextCursor) {}
     public record ProfileState(Kind kind, @Nullable Social.Profile profile) {}
     public record CommentsState(String postId, Kind kind, List<Social.Comment> comments) {}
-    public record NoticesState(Kind kind, List<Social.Notice> notices) {}
+    /** {@code nextCursor} is set while older notifications remain on the server; {@code loadingMore} while they are being fetched. */
+    public record NoticesState(Kind kind, List<Social.Notice> notices, @Nullable String nextCursor, boolean loadingMore) {
+        static NoticesState loading() { return new NoticesState(Kind.LOADING, List.of(), null, false); }
+        NoticesState with(List<Social.Notice> next) { return new NoticesState(kind, next, nextCursor, loadingMore); }
+    }
     /** {@code source} is the device picture it came from, so the in-app gallery can show and undo the selection. */
     public record DraftImage(File file, Bitmap preview, Uri source) {}
     public record GalleryState(Kind kind, List<Uri> images) {}
@@ -55,7 +59,7 @@ public final class SocialViewModel extends AndroidViewModel {
     private final Map<String, MutableLiveData<FeedState>> feeds = new HashMap<>();
     private final Map<String, MutableLiveData<ProfileState>> profiles = new HashMap<>();
     private final MutableLiveData<CommentsState> comments = new MutableLiveData<>(null);
-    private final MutableLiveData<NoticesState> notices = new MutableLiveData<>(new NoticesState(Kind.LOADING, List.of()));
+    private final MutableLiveData<NoticesState> notices = new MutableLiveData<>(NoticesState.loading());
     private final MutableLiveData<Long> unread = new MutableLiveData<>(0L);
     private final MutableLiveData<SaveKind> postSave = new MutableLiveData<>(SaveKind.IDLE);
     private final MutableLiveData<SaveKind> profileSave = new MutableLiveData<>(SaveKind.IDLE);
@@ -63,6 +67,8 @@ public final class SocialViewModel extends AndroidViewModel {
     private final MutableLiveData<GalleryState> gallery = new MutableLiveData<>(new GalleryState(Kind.LOADING, List.of()));
     private final java.util.Set<Uri> addingImages = new java.util.HashSet<>();
     private String postRequestId;
+    /** Changes on every account switch so a late delete failure never puts a previous account's notification back. */
+    private int noticeSession;
     private String commentRequestId;
 
     public SocialViewModel(@NonNull Application application) {
@@ -85,7 +91,8 @@ public final class SocialViewModel extends AndroidViewModel {
     public void resetSession() {
         for (MutableLiveData<FeedState> feed : feeds.values()) feed.setValue(new FeedState(Kind.LOADING, List.of(), null));
         for (MutableLiveData<ProfileState> profile : profiles.values()) profile.setValue(new ProfileState(Kind.LOADING, null));
-        notices.setValue(new NoticesState(Kind.LOADING, List.of()));
+        notices.setValue(NoticesState.loading());
+        noticeSession++;
         unread.setValue(0L);
         comments.setValue(null);
         draft.setValue(List.of());
@@ -289,6 +296,7 @@ public final class SocialViewModel extends AndroidViewModel {
 
     private void profileSaved(AuthApiClient.JsonResult result) {
         if (result.outcome() != AuthApiClient.JsonOutcome.SUCCESS) { profileSave.setValue(SaveKind.FAILED); return; }
+        api.forgetProfileImages();
         try { profileData(ME).setValue(new ProfileState(Kind.CONTENT, Social.profile(result.body()))); profileSave.setValue(SaveKind.SAVED); }
         catch (JSONException invalid) { profileSave.setValue(SaveKind.FAILED); }
     }
@@ -451,11 +459,12 @@ public final class SocialViewModel extends AndroidViewModel {
     }
 
     /**
-     * Loads the latest notifications, then marks them read on the server; the list keeps showing which ones were new. Finished link
-     * imports stay unread until their result is opened ({@link #markImportRead}).
+     * Loads the latest page of notifications, then marks them all read on the server; the list keeps showing which ones were new.
+     * Older pages come only through {@link #loadMoreNotices}. Finished link imports stay unread until their result is opened
+     * ({@link #markImportRead}).
      */
     public void loadNotices() {
-        notices.setValue(new NoticesState(Kind.LOADING, notices.getValue() == null ? List.of() : notices.getValue().notices()));
+        notices.setValue(new NoticesState(Kind.LOADING, notices.getValue().notices(), null, false));
         fetchNotices(true);
     }
 
@@ -463,19 +472,74 @@ public final class SocialViewModel extends AndroidViewModel {
     public void prefetchNotices() { fetchNotices(false); }
 
     private void fetchNotices(boolean markRead) {
-        api.json("GET", "/api/notifications?limit=" + MAX_PAGE, null, result -> {
+        api.json("GET", "/api/notifications?limit=" + PAGE, null, result -> {
             if (!markRead && result.outcome() != AuthApiClient.JsonOutcome.SUCCESS) return;
             if (result.outcome() != AuthApiClient.JsonOutcome.SUCCESS) {
-                notices.setValue(new NoticesState(result.outcome() == AuthApiClient.JsonOutcome.AUTH_ENDED ? Kind.AUTH_ENDED : Kind.ERROR, List.of()));
+                notices.setValue(new NoticesState(result.outcome() == AuthApiClient.JsonOutcome.AUTH_ENDED ? Kind.AUTH_ENDED : Kind.ERROR, List.of(), null, false));
                 return;
             }
             try {
-                List<Social.Notice> list = new ArrayList<>();
-                JSONArray array = result.body().getJSONArray("notifications");
-                for (int index = 0; index < array.length(); index++) list.add(Social.notice(array.getJSONObject(index)));
-                notices.setValue(new NoticesState(Kind.CONTENT, list));
+                notices.setValue(new NoticesState(Kind.CONTENT, parseNotices(result.body()), nextCursor(result.body()), false));
                 if (markRead && result.body().optLong("unread_count") > 0) api.json("POST", "/api/notifications/read", null, this::applyUnread);
-            } catch (JSONException invalid) { notices.setValue(new NoticesState(Kind.ERROR, List.of())); }
+            } catch (JSONException invalid) { notices.setValue(new NoticesState(Kind.ERROR, List.of(), null, false)); }
+        });
+    }
+
+    /**
+     * Appends the next older page. The result is dropped when the list was reloaded or the account changed meanwhile, since its
+     * cursor no longer continues the list on screen. {@code failed} runs when the page could not be loaded.
+     */
+    public void loadMoreNotices(Runnable failed) {
+        NoticesState current = notices.getValue();
+        String cursor = current.nextCursor();
+        if (cursor == null || current.loadingMore()) return;
+        notices.setValue(new NoticesState(current.kind(), current.notices(), cursor, true));
+        api.json("GET", "/api/notifications?limit=" + PAGE + "&cursor=" + Uri.encode(cursor), null, result -> {
+            NoticesState now = notices.getValue();
+            if (!cursor.equals(now.nextCursor())) return;
+            try {
+                if (result.outcome() != AuthApiClient.JsonOutcome.SUCCESS) throw new JSONException("page not loaded");
+                List<Social.Notice> merged = new ArrayList<>(now.notices());
+                java.util.Set<String> shown = new java.util.HashSet<>();
+                for (Social.Notice notice : merged) shown.add(notice.noticeId());
+                for (Social.Notice notice : parseNotices(result.body())) if (shown.add(notice.noticeId())) merged.add(notice);
+                notices.setValue(new NoticesState(now.kind(), merged, nextCursor(result.body()), false));
+            } catch (JSONException notLoaded) {
+                notices.setValue(new NoticesState(now.kind(), now.notices(), cursor, false));
+                failed.run();
+            }
+        });
+    }
+
+    private static List<Social.Notice> parseNotices(JSONObject body) throws JSONException {
+        List<Social.Notice> list = new ArrayList<>();
+        JSONArray array = body.getJSONArray("notifications");
+        for (int index = 0; index < array.length(); index++) list.add(Social.notice(array.getJSONObject(index)));
+        return list;
+    }
+
+    @Nullable private static String nextCursor(JSONObject body) { return body.isNull("next_cursor") ? null : body.optString("next_cursor", null); }
+
+    /**
+     * Removes the notification at once; if the server refuses for a reason other than it being gone, it is put back in order and
+     * {@code failed} runs.
+     */
+    public void deleteNotice(Social.Notice removed, Runnable failed) {
+        NoticesState before = notices.getValue();
+        List<Social.Notice> kept = new ArrayList<>(before.notices());
+        kept.removeIf(notice -> notice.noticeId().equals(removed.noticeId()));
+        notices.setValue(before.with(kept));
+        int session = noticeSession;
+        api.json("DELETE", "/api/notifications/" + removed.noticeId(), null, result -> {
+            if (session != noticeSession) return;
+            if (result.outcome() == AuthApiClient.JsonOutcome.SUCCESS) { applyUnread(result); return; }
+            if (result.status() == 404 || result.outcome() == AuthApiClient.JsonOutcome.AUTH_ENDED) return;
+            NoticesState now = notices.getValue();
+            List<Social.Notice> restored = new ArrayList<>(now.notices());
+            restored.add(removed);
+            restored.sort((a, b) -> java.time.Instant.parse(b.createdAt()).compareTo(java.time.Instant.parse(a.createdAt())));
+            notices.setValue(now.with(restored));
+            failed.run();
         });
     }
 

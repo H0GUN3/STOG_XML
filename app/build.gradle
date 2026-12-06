@@ -22,6 +22,10 @@ String kakaoNativeAppKey = settingValue('stog.kakao.nativeAppKey', 'STOG_KAKAO_N
 String googleWebClientId = settingValue('stog.google.webClientId', 'STOG_GOOGLE_WEB_CLIENT_ID')
 String naverClientId = settingValue('stog.naver.clientId', 'STOG_NAVER_CLIENT_ID')
 String naverClientSecret = settingValue('stog.naver.clientSecret', 'STOG_NAVER_CLIENT_SECRET')
+String firebaseAppId = settingValue('stog.firebase.appId', 'STOG_FIREBASE_APP_ID')
+String firebaseApiKey = settingValue('stog.firebase.apiKey', 'STOG_FIREBASE_API_KEY')
+String firebaseProjectId = settingValue('stog.firebase.projectId', 'STOG_FIREBASE_PROJECT_ID')
+String firebaseSenderId = settingValue('stog.firebase.senderId', 'STOG_FIREBASE_SENDER_ID')
 String inviteHost = settingValue('stog.invite.host', 'STOG_INVITE_HOST') ?: 'invite.genn.club'
 String downloadAbi = providers.gradleProperty('stogAbi').orNull
 boolean localInstrumentationFixture = providers.gradleProperty('stogLocalInstrumentationFixture').orNull == 'true'
@@ -45,6 +49,10 @@ android {
         buildConfigField 'String', 'GOOGLE_WEB_CLIENT_ID', "\"${googleWebClientId}\""
         buildConfigField 'String', 'NAVER_CLIENT_ID', "\"${naverClientId}\""
         buildConfigField 'String', 'NAVER_CLIENT_SECRET', "\"${naverClientSecret}\""
+        buildConfigField 'String', 'FIREBASE_APP_ID', "\"${firebaseAppId}\""
+        buildConfigField 'String', 'FIREBASE_API_KEY', "\"${firebaseApiKey}\""
+        buildConfigField 'String', 'FIREBASE_PROJECT_ID', "\"${firebaseProjectId}\""
+        buildConfigField 'String', 'FIREBASE_SENDER_ID', "\"${firebaseSenderId}\""
         manifestPlaceholders = [inviteHost: inviteHost, kakaoScheme: "kakao${kakaoNativeAppKey}"]
         if (downloadAbi) ndk { abiFilters downloadAbi }
     }
@@ -92,6 +100,7 @@ dependencies {
     implementation 'androidx.credentials:credentials-play-services-auth:1.6.0'
     implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'
     implementation 'com.navercorp.nid:oauth:5.12.0'
+    implementation 'com.google.firebase:firebase-messaging:25.1.3'
 
     testImplementation 'junit:junit:4.13.2'
     androidTestImplementation 'androidx.test.ext:junit:1.3.0'

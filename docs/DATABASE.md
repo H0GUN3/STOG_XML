@@ -140,3 +140,5 @@ runtime acceptance가 만든 신규 row이며 기존 row 수정·삭제가 아�
 ## V15 social (SOCIAL-001)
 
 `stog_user` 프로필 열(bio, 프로필 이미지), `user_cell.sigungu_code`(CELL 중심 3km 안 가장 가까운 `place.sigungu_code`, 기존 행은 마이그레이션에서 채움), `post`·`post_photo`(기록 참조 또는 업로드 이미지 중 하나)·`post_like`·`post_comment`·`notification`(자기 알림 금지, 좋아요 알림은 수신자·행위자·게시물당 하나). 상세는 [SOCIAL-001](tasks/SOCIAL-001.md).
+
+V29 `push_token`: FCM 토큰(PK)을 등록한 `auth_session`과 사용자에 묶는다(둘 다 삭제 시 cascade). 발송은 세션이 폐기·만료되지 않은 토큰에만 한다. 상세는 [PUSH-001](tasks/PUSH-001.md).

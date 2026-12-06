@@ -52,17 +52,22 @@ final class ImportNotifier {
         else if (count == 0) text = app.getString(R.string.notification_place_import_empty);
         else if (count == 1) text = app.getString(R.string.place_import_notice_one, job.candidates().get(0).name());
         else text = app.getString(R.string.place_import_notice_many, job.candidates().get(0).name(), count);
+        show(app, job.jobId(), text);
+    }
+
+    /** One phone notification per import job; the polling result and the server push replace each other instead of doubling. */
+    static void show(Context app, String jobId, String text) {
         NotificationManagerCompat manager = NotificationManagerCompat.from(app);
         if (!manager.areNotificationsEnabled()) { Toast.makeText(app, text, Toast.LENGTH_LONG).show(); return; }
         if (Build.VERSION.SDK_INT >= 26) {
             app.getSystemService(NotificationManager.class).createNotificationChannel(
                 new NotificationChannel(CHANNEL, app.getString(R.string.place_import_channel_name), NotificationManager.IMPORTANCE_DEFAULT));
         }
-        Intent open = new Intent(app, MainActivity.class).putExtra(EXTRA_IMPORT_JOB, job.jobId()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        PendingIntent tap = PendingIntent.getActivity(app, job.jobId().hashCode(), open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        Intent open = new Intent(app, MainActivity.class).putExtra(EXTRA_IMPORT_JOB, jobId).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        PendingIntent tap = PendingIntent.getActivity(app, jobId.hashCode(), open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         try {
-            manager.notify(job.jobId(), 0, new NotificationCompat.Builder(app, CHANNEL).setSmallIcon(R.drawable.ic_cell_24)
-                .setContentTitle(app.getString(R.string.place_import_notification_title)).setContentText(text)
+            manager.notify(jobId, 0, new NotificationCompat.Builder(app, CHANNEL).setSmallIcon(R.drawable.ic_cell_24)
+                .setContentTitle(app.getString(R.string.place_import_notification_title)).setContentText(text).setOnlyAlertOnce(true)
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(text)).setContentIntent(tap).setAutoCancel(true).build());
         } catch (SecurityException denied) {
             Toast.makeText(app, text, Toast.LENGTH_LONG).show();

@@ -149,11 +149,12 @@ class SocialServiceTest {
     @Test
     void nobodyIsNotifiedAboutTheirOwnLikeOrComment() {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
-        NotificationService service = new NotificationService(jdbc, new SocialCursorCodec());
+        PushService push = mock(PushService.class);
+        NotificationService service = new NotificationService(jdbc, new SocialCursorCodec(), push);
         service.postLiked(USER, USER, POST);
         service.postCommented(USER, USER, POST, UUID.randomUUID(), "hi");
         service.userFollowed(USER, USER);
-        verifyNoInteractions(jdbc);
+        verifyNoInteractions(jdbc, push);
     }
 
     @Test

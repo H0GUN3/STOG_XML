@@ -11,6 +11,7 @@ public final class StogApplication extends Application {
 
     @Override public void onCreate() {
         super.onCreate();
+        StogPushService.initialize(this);
         if (!BuildConfig.KAKAO_NATIVE_APP_KEY.isEmpty()) com.kakao.sdk.common.KakaoSdk.init(this, BuildConfig.KAKAO_NATIVE_APP_KEY);
         if (naverConfigured()) {
             com.navercorp.nid.NidOAuth.INSTANCE.initialize(this, BuildConfig.NAVER_CLIENT_ID, BuildConfig.NAVER_CLIENT_SECRET,
@@ -29,7 +30,10 @@ public final class StogApplication extends Application {
             application.api = new AuthApiClient(AppConfig.serverBaseUri(), new SecureRefreshStore(application));
             application.api.setImageDiskCache(new java.io.File(application.getCacheDir(), "images"));
             application.api.setScreenCache(new java.io.File(application.getCacheDir(), "screens"));
-            application.api.setSessionClearedListener(() -> com.stog.app.record.RecordUploadWorker.discardAll(application));
+            application.api.setSessionClearedListener(() -> {
+                com.stog.app.record.RecordUploadWorker.discardAll(application);
+                StogPushService.sessionCleared();
+            });
         }
         return application.api;
     }

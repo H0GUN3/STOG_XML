@@ -26,7 +26,11 @@ public final class ShareReceiverActivity extends Activity {
         String shareText = null;
         if (url == null && text != null && !InvitationInput.containsLink(text)) { url = TripViewModel.mapShareUrl(text); shareText = url == null ? null : text; }
         if (url == null) forward(this, text);
-        else submit(getApplicationContext(), url, shareText, text, UUID.randomUUID().toString(), true);
+        else {
+            // Shown while this activity is still in front, so it appears over Instagram at once instead of after the network round trip.
+            Toast.makeText(getApplicationContext(), sentMessage(getApplicationContext(), url), Toast.LENGTH_SHORT).show();
+            submit(getApplicationContext(), url, shareText, text, UUID.randomUUID().toString(), true);
+        }
         finish();
     }
 
@@ -35,10 +39,7 @@ public final class ShareReceiverActivity extends Activity {
         AuthApiClient api = StogApplication.api(app);
         api.createPlaceImport(url, shareText, requestId, result -> {
             switch (result.outcome()) {
-                case SUCCESS -> {
-                    Toast.makeText(app, sentMessage(app, url), Toast.LENGTH_SHORT).show();
-                    ImportNotifier.watch(app, api, result.job());
-                }
+                case SUCCESS -> ImportNotifier.watch(app, api, result.job());
                 case AUTH_ENDED -> {
                     if (mayRestore) api.restore(restored -> { if (restored) submit(app, url, shareText, text, requestId, false); else forward(app, text); });
                     else forward(app, text);

@@ -80,6 +80,8 @@ public final class MainFragment extends Fragment {
     private final boolean[] signupEdited = new boolean[4];
     private final boolean[] signupValidated = new boolean[4];
     private final androidx.fragment.app.FragmentManager.OnBackStackChangedListener toolbarListener = this::updateToolbar;
+    private final androidx.activity.result.ActivityResultLauncher<String> notificationPermission =
+        registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.RequestPermission(), granted -> { });
 
     @Override public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
             @Nullable Bundle state) {
@@ -381,7 +383,7 @@ public final class MainFragment extends Fragment {
         auth.api().json("POST", "/api/record-sessions/" + open.sessionId() + "/end", null, ignored -> signedOut.logout());
     }
 
-    private void openNotifications() {
+    void openNotifications() {
         if (!(getChildFragmentManager().findFragmentById(R.id.trip_product_container) instanceof NotificationsFragment)) open(new NotificationsFragment());
     }
 
@@ -612,6 +614,11 @@ public final class MainFragment extends Fragment {
                 account.load();
                 social.refreshUnread();
                 social.prefetchNotices();
+                StogPushService.register(requireContext());
+                if (Build.VERSION.SDK_INT >= 33 && StogPushService.configured() && androidx.core.content.ContextCompat.checkSelfPermission(requireContext(),
+                        android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS);
+                }
             } else {
                 account.clear();
             }
