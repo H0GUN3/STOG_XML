@@ -4,7 +4,7 @@
 
 ## 모든 작업의 시작과 인계
 
-작업 시작 전에 다음 순서로 읽는다. 최신 사용자 지시, canonical checklist인 [docs/PLAN.md](docs/PLAN.md), PLAN이 가리키는 현재 TASK, stog-wiki [.omo/stog-wiki/index.md](.omo/stog-wiki/index.md)에서 관련 있는 페이지, 그리고 변경 영역의 domain 문서(`BACKEND.md`, `DATABASE.md`, `API.md`, `ANDROID.md`)다. 긴 문서는 제목을 보고 이번 작업에 필요한 구역만 읽으며, 판단이 서지 않을 때만 전체를 읽는다. 저장소 구조나 절차를 모를 때 `README.md`를, 과거 결정과 증거가 필요할 때 [docs/PLAN_HISTORY.md](docs/PLAN_HISTORY.md)를 읽는다. 위키는 파생 자료이므로 원본 문서와 다르면 원본을 따른다. PLAN의 `[x]`, 상태 용어, evidence link를 먼저 확인하고, 완료된 작업을 다시 만들지 않는다. 현재 TASK가 정한 scope와 exclusions를 지키며, PLAN의 단일 현재 작업 슬롯에 없는 기능이나 provider, policy를 발명하지 않는다.
+작업 시작 전에 다음 순서로 읽는다. 최신 사용자 지시, canonical checklist인 [docs/PLAN.md](docs/PLAN.md), PLAN이 가리키는 현재 TASK, stog-wiki [.omo/stog-wiki/index.md](.omo/stog-wiki/index.md)에서 관련 있는 페이지, 그리고 변경 영역의 domain 문서(`BACKEND.md`, `DATABASE.md`, `API.md`, `ANDROID.md`)다. 긴 문서는 제목을 보고 이번 작업에 필요한 구역만 읽으며, 판단이 서지 않을 때만 전체를 읽는다. 저장소 구조나 절차를 모를 때 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)를(README.md는 앱 소개용), 과거 결정과 증거가 필요할 때 [docs/PLAN_HISTORY.md](docs/PLAN_HISTORY.md)를 읽는다. 위키는 파생 자료이므로 원본 문서와 다르면 원본을 따른다. PLAN의 `[x]`, 상태 용어, evidence link를 먼저 확인하고, 완료된 작업을 다시 만들지 않는다. 현재 TASK가 정한 scope와 exclusions를 지키며, PLAN의 단일 현재 작업 슬롯에 없는 기능이나 provider, policy를 발명하지 않는다.
 
 시작 전에 이전 evidence가 실제 파일과 맞는지 확인한다. `VERIFIED`는 실행 결과가 있는 경우에만 유지하고, 실행하지 않은 명령을 완료로 쓰지 않는다. domain 문서는 각 규칙의 권위 원본이고 PLAN은 상태를, PLAN_HISTORY는 history를 관리하므로, 같은 상세 보고서를 병렬 문서에 복사하지 않는다.
 
