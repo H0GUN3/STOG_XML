@@ -216,7 +216,6 @@ public class TripCollaborationService {
                 }
                 expire(prior, principal, tripId, ISSUE_INVITE, requestId);
                 rateLimitIssue(tripId);
-                jdbc.update("UPDATE trip_invitation SET revoked_at=clock_timestamp() WHERE trip_id=? AND revoked_at IS NULL", tripId);
                 UUID invitationId = UUID.randomUUID();
                 Map<String, Object> times = jdbc.queryForMap("SELECT clock_timestamp() issued_at,clock_timestamp()+INTERVAL '24 hours' expires_at");
                 OffsetDateTime issued = offset(times.get("issued_at"));
