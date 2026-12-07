@@ -449,7 +449,6 @@
     <string name="schedule_already_in_basket">같은 장소가 이미 바구니에 있어요.</string>
     <string name="schedule_row">%1$d. %2$s</string>
     <string name="schedule_map_label">%1$d일차 %2$s</string>
-    <string name="trip_invite_message">[STOG] \'%1$s\' 여행에 초대받았어요 ✈️\n%2$s\n10분 안에 눌러야 참여할 수 있어요.</string>
     <string name="post_more">게시물 더보기</string>
     <string name="post_open_place">장소 보기</string>
     <string name="post_like">좋아요</string>
