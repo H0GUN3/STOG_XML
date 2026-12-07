@@ -5,12 +5,15 @@ import java.nio.charset.StandardCharsets;
 import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class LocalBackendLauncherTest {
     @Test
+    @EnabledOnOs(OS.WINDOWS)
     void privateDirectoryBehaviorPreservesContentRestrictsAclAndRejectsReparse() throws Exception {
         Process process = new ProcessBuilder(
                 "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
