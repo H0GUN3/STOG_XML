@@ -489,7 +489,7 @@ public class TripCollaborationService {
     private void rateLimitIssue(UUID tripId) {
         Long count = jdbc.queryForObject("SELECT count(*) FROM trip_invitation WHERE trip_id=? AND issued_at>clock_timestamp()-INTERVAL '1 hour'",
             Long.class, tripId);
-        if (count < 5) return;
+        if (count < 20) return;
         OffsetDateTime oldest = jdbc.queryForObject("SELECT min(issued_at) FROM trip_invitation WHERE trip_id=? "
             + "AND issued_at>clock_timestamp()-INTERVAL '1 hour'", OffsetDateTime.class, tripId);
         throw rateLimited(secondsUntil(oldest.plusHours(1), 3600));
