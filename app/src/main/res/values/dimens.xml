@@ -73,6 +73,7 @@
     <dimen name="cell_badge_size">36dp</dimen>
     <dimen name="cell_cluster_badge_size">44dp</dimen>
     <dimen name="cell_region_text">12sp</dimen>
+    <dimen name="cell_group_large_size">52dp</dimen>
     <dimen name="space_extra_small">4dp</dimen>
     <dimen name="post_location_size">56dp</dimen>
     <dimen name="comments_list_height">320dp</dimen>

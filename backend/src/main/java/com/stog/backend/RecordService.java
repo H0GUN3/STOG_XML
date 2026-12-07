@@ -34,7 +34,17 @@ final class RecordService {
 
     record Draft(UUID requestId, double latitude, double longitude, Double accuracyM, Instant capturedAt, String memo, String visibility, UUID tripId) {}
     record Saved(UUID recordId, String cellId, boolean cellActivated, long cellCount, boolean created) {}
-    record CellArea(String cellId, List<LatLng> boundary, UUID latestRecordId, long recordCount, String source, String region) {}
+    record CellArea(String cellId, List<LatLng> boundary, UUID latestRecordId, long recordCount, String source, String region, String province) {}
+
+    /** Short 시도 name for map groups: 서울특별시 -> 서울, 전북특별자치도 -> 전북, 경기도 -> 경기, 충청북도 -> 충북. */
+    static String provinceLabel(String sido) {
+        if (sido == null || sido.isBlank()) return null;
+        String name = sido.strip(), stem = name.replaceFirst("(특별자치시|특별자치도|특별시|광역시)$", "");
+        if (!stem.equals(name)) return stem;
+        if (name.length() == 4 && name.endsWith("도")) return "" + name.charAt(0) + name.charAt(2);
+        if (name.length() == 3 && name.endsWith("도")) return name.substring(0, 2);
+        return name;
+    }
 
     /** Short map label: the city for 특별시·광역시·세종 (부산), otherwise the 시·군 without its suffix (군산시 -> 군산, 수원시 팔달구 -> 수원). */
     static String regionLabel(String sido, String sigungu) {
@@ -115,7 +125,7 @@ final class RecordService {
                 + "WHERE p.sigungu_code=c.sigungu_code AND p.sigungu_name IS NOT NULL LIMIT 1) n ON true "
                 + "WHERE c.owner_user_id=? AND c.center_lat BETWEEN ? AND ? AND c.center_lng BETWEEN ? AND ? ORDER BY c.activated_at DESC LIMIT ?",
             (rs, row) -> new CellArea(cells.id(rs.getLong(1)), cells.boundary(rs.getLong(1)), rs.getObject(3, UUID.class), rs.getLong(4), rs.getString(2),
-                regionLabel(rs.getString(5), rs.getString(6))),
+                regionLabel(rs.getString(5), rs.getString(6)), provinceLabel(rs.getString(5))),
             owner, south - margin, north + margin, west - margin, east + margin, MAX_AREA_CELLS);
     }
 

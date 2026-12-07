@@ -2,6 +2,8 @@
 <resources>
     <item name="map_cell_manager" type="id" />
     <item name="map_cell_photos" type="id" />
+    <item name="map_cell_photo_bitmaps" type="id" />
+    <item name="map_cell_group_images" type="id" />
     <item name="map_cell_outline" type="id" />
     <item name="map_cell_tap" type="id" />
     <item name="map_cell_badge_click" type="id" />

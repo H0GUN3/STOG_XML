@@ -23,6 +23,8 @@
 
 ## Latest sequencing decision
 
+2026-12-06 상태: 12-02~12-06 작업(간편 로그인 3종·약관·회원 탈퇴 V27/V28, FCM 푸시 V29 [PUSH-001](tasks/PUSH-001.md), 알림 화면 개편, 셀 지도 묶음 개편)은 main에 반영됐다. 상세와 NOT_RUN은 [PLAN_HISTORY.md](PLAN_HISTORY.md) 작업 이력 끝 항목을 따른다. 다음 작업 슬롯은 사용자 결정 대기(초대 링크 미리보기 이미지, AI 일정)다.
+
 2026-11-02 최신 Lint 상태: signup logo follow-up에서 FAILED였던 API 31 전용 splash theme 항목 4건을 `values-v31`, `values-night-v31`로 옮겨 수정했다. process-local JDK 17 `:app:assembleDebug :app:lintDebug`가 exit 0이다. 시작 화면 자체의 표시와 API 31 미만 실행은 NOT_RUN이다. [TASK](tasks/NATIVE-AUTH-UI-001.md)
 
 2026-11-02 password/copy follow-up: latest explicit minimum is 8 characters.

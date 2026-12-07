@@ -26,7 +26,7 @@ public final class RecordViewModel extends AndroidViewModel {
     public enum SaveKind { IDLE, SAVING, SAVED, TOO_COARSE, FAILED, AUTH_ENDED }
     public record SaveState(SaveKind kind, boolean newCell, long cellCount, boolean posted) {}
     private final MutableLiveData<Long> regionCount = new MutableLiveData<>(null);
-    public record Cell(String cellId, List<Point> ring, String latestRecordId, long recordCount, String region) {}
+    public record Cell(String cellId, List<Point> ring, String latestRecordId, long recordCount, String region, String province) {}
     public record Entry(String recordId, String memo, boolean isPublic, String capturedAt) {}
     public record CellRecords(String cellId, List<Entry> entries) {}
     public enum SessionKind { UNKNOWN, NONE, ACTIVE, PAUSED, ERROR }
@@ -124,7 +124,7 @@ public final class RecordViewModel extends AndroidViewModel {
                 if (ring.size() < 3) continue;
                 ring.add(ring.get(0));
                 parsed.add(new Cell(cell.optString("cell_id"), ring, cell.isNull("latest_record_id") ? null : cell.optString("latest_record_id"), cell.optLong("record_count"),
-                    cell.isNull("region") ? null : cell.optString("region", null)));
+                    cell.isNull("region") ? null : cell.optString("region", null), cell.isNull("province") ? null : cell.optString("province", null)));
             }
             cells.setValue(parsed);
         });

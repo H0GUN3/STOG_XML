@@ -65,21 +65,26 @@ public final class CellMapController {
         List<StogMap.CellShape> shapes = new ArrayList<>();
         List<Point> centres = new ArrayList<>();
         for (RecordViewModel.Cell cell : cells) {
-            shapes.add(new StogMap.CellShape(cell.cellId(), cell.ring(), cell.region()));
+            shapes.add(new StogMap.CellShape(cell.cellId(), cell.ring(), cell.region(), cell.province(), cell.latestRecordId() != null));
             centres.add(StogMap.centroid(cell.ring()));
         }
-        StogMap.showCells(map, shapes, records::openCell, blankTap);
+        StogMap.showCells(map, shapes, records::openCell, blankTap, blankTap == null);
         StogMap.clearCellPhotos(map);
         int generation = ++photoGeneration;
         if (cells.isEmpty()) { StogMap.center(map, 36.3, 127.8, 5.5); return; }
         StogMap.fit(map, centres, blankTap != null);
-        List<RecordViewModel.Cell> pictured = new ArrayList<>();
-        List<String> recordIds = new ArrayList<>();
-        for (int index = 0; index < cells.size() && index < MAX_MAP_PHOTOS; index++) {
-            RecordViewModel.Cell cell = cells.get(index);
+        // A group shows its three newest pictured cells, so each 시군구's three newest load first.
+        List<RecordViewModel.Cell> pictured = new ArrayList<>(), rest = new ArrayList<>();
+        java.util.Map<String, Integer> perRegion = new java.util.HashMap<>();
+        for (RecordViewModel.Cell cell : cells) {
             if (cell.latestRecordId() == null) continue;
-            pictured.add(cell); recordIds.add(cell.latestRecordId());
+            String region = cell.region() == null ? cell.cellId() : cell.province() + "/" + cell.region();
+            (perRegion.merge(region, 1, Integer::sum) <= 3 ? pictured : rest).add(cell);
         }
+        pictured.addAll(rest);
+        if (pictured.size() > MAX_MAP_PHOTOS) pictured.subList(MAX_MAP_PHOTOS, pictured.size()).clear();
+        List<String> recordIds = new ArrayList<>();
+        for (RecordViewModel.Cell cell : pictured) recordIds.add(cell.latestRecordId());
         if (recordIds.isEmpty()) return;
         records.api().recordPreviews(recordIds, previews -> {
             for (RecordViewModel.Cell cell : pictured) {
