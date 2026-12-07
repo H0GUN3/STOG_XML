@@ -30,6 +30,9 @@ dependencies {
 
 tasks.named('test') {
     useJUnitPlatform()
+    if (!System.getenv('STOG_TEST_JDBC_URL')) {
+        exclude '**/*PostgresIntegrationTest*', '**/*HttpIntegrationTest*'
+    }
 }
 
 tasks.register('importTourApiPlaces', JavaExec) {
