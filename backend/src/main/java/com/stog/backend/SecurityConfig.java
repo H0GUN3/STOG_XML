@@ -1,5 +1,7 @@
 package com.stog.backend;
 
+import java.util.List;
+
 import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -10,6 +12,8 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 @Configuration
 public class SecurityConfig {
@@ -18,10 +22,11 @@ public class SecurityConfig {
             ObjectProvider<AuthService> authService) throws Exception {
         http
             .csrf(csrf -> csrf.disable())
+            .cors(cors -> cors.configurationSource(invitePageCors()))
             .authorizeHttpRequests(auth -> auth
                 .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
                 .requestMatchers("/api/auth/signup", "/api/auth/login", "/api/auth/kakao/exchange", "/api/auth/google/exchange", "/api/auth/naver/exchange",
-                    "/api/auth/refresh", "/api/auth/logout").permitAll()
+                    "/api/auth/refresh", "/api/auth/logout", "/api/trip-invitations/preview").permitAll()
                 .anyRequest().authenticated())
             .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(authenticationEntryPoint()))
             .formLogin(form -> form.disable())
@@ -32,6 +37,17 @@ public class SecurityConfig {
         http.addFilterBefore(new AuthRequestSizeFilter(), AnonymousAuthenticationFilter.class);
         if (service != null) http.addFilterBefore(new OpaqueAccessTokenFilter(service), AnonymousAuthenticationFilter.class);
         return http.build();
+    }
+
+    private static UrlBasedCorsConfigurationSource invitePageCors() {
+        CorsConfiguration invitePage = new CorsConfiguration();
+        invitePage.setAllowedOrigins(List.of("https://invite.genn.club"));
+        invitePage.setAllowedMethods(List.of("POST"));
+        invitePage.setAllowedHeaders(List.of("Content-Type"));
+        invitePage.setMaxAge(600L);
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/api/trip-invitations/preview", invitePage);
+        return source;
     }
 
     @Bean
