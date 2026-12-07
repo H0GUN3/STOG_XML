@@ -22,6 +22,8 @@ class RestrictedOwnerConfigurationTest {
         .withBean(JdbcTemplate.class, () -> mock(JdbcTemplate.class))
         .withBean(PlatformTransactionManager.class, () -> mock(PlatformTransactionManager.class))
         .withBean(KakaoTokenVerifier.class, () -> mock(KakaoTokenVerifier.class))
+        .withBean(GoogleTokenVerifier.class, () -> mock(GoogleTokenVerifier.class))
+        .withBean(NaverTokenVerifier.class, () -> mock(NaverTokenVerifier.class))
         .withBean(PasswordEncoder.class, () -> mock(PasswordEncoder.class))
         .withBean(PasswordBlocklist.class, () -> mock(PasswordBlocklist.class))
         .withUserConfiguration(AuthService.class);

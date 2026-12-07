@@ -46,6 +46,7 @@ class SocialControllerTest {
     @MockitoBean ProfileService profiles;
     @MockitoBean PostService posts;
     @MockitoBean NotificationService notifications;
+    @MockitoBean PushService push;
 
     private static final UUID USER = UUID.fromString("00000000-0000-0000-0000-000000000051");
     private static final UUID OTHER = UUID.fromString("00000000-0000-0000-0000-000000000052");
@@ -227,7 +228,7 @@ class SocialControllerTest {
     }
 
     @Test
-    void notificationsOmitAbsentTargetsAndReadAllReturnsZero() throws Exception {
+    void notificationsOmitAbsentTargetsAndReadAllReturnsRemainingUnread() throws Exception {
         NotificationService.Item joined = new NotificationService.Item(NOTE, "TRIP_MEMBER_JOINED", AUTHOR, null, TRIP, "제주", null, null, null, null, AT, false);
         when(notifications.list(USER, null, 20)).thenReturn(new NotificationService.Page(List.of(joined), null, 5));
         mvc.perform(get("/api/notifications").with(auth()))
@@ -243,7 +244,8 @@ class SocialControllerTest {
             .andExpect(jsonPath("$.unread_count").value(5)).andExpect(jsonPath("$.next_cursor").value(nullValue()));
         when(notifications.unreadCount(USER)).thenReturn(5L);
         mvc.perform(get("/api/notifications/unread-count").with(auth())).andExpect(jsonPath("$.unread_count").value(5));
-        mvc.perform(post("/api/notifications/read").with(auth())).andExpect(status().isOk()).andExpect(jsonPath("$.unread_count").value(0));
+        when(notifications.unreadCount(USER)).thenReturn(1L);
+        mvc.perform(post("/api/notifications/read").with(auth())).andExpect(status().isOk()).andExpect(jsonPath("$.unread_count").value(1));
         verify(notifications).markAllRead(USER);
     }
 
