@@ -68,7 +68,7 @@
 - bootstrap 완료에는 단일 app module/Wrapper, 실제 Java/XML 최소 화면, 승인된 ID/SDK/Kotlin 정책, `assembleDebug`·Lint·test, 이름이 기록된 기기 install/launch와 해당되는 recreation/back, dependency·secret 검토, 재현 가능한 절차의 실제 증거가 필요하다.
 - 완료 보고에는 변경 파일, 통과 기준과 증거, 실패/미실행, 보안·데이터·비용 영향, dependency/service/API/schema 변화, blocker, PLAN의 다음 제안 하나를 포함한다.
 - 앱을 바꾼 작업을 보고할 때는 휴대폰 APK(`adb shell dumpsys package com.stog.app`의 lastUpdateTime)와 초대 링크 APK(GitHub `H0GUN3/STOG_XML` latest 릴리스의 STOG.apk)가 최신 빌드인지 함께 확인해 알린다(2026-12-07 사용자 지시). 릴리스 갱신은 공개 배포라 사용자 확인 후 한다.
-- 화면을 바꾼 작업의 전후 비교 이미지는 `.omo/artifacts/<작업명>/`에 원본 캡처와 함께 보관하고, 같은 폴더의 README.md에 무엇을·왜·어떻게·결과(반영 위치)를 남긴다(2026-12-07 사용자 지시).
+- 화면을 바꾼 작업은 이전·이후를 나란히 놓은 비교 이미지 한 장(`compare.png`)을 만들어 `.omo/artifacts/<작업명>/`에 원본 캡처와 함께 보관하고, 같은 폴더의 README.md에 무엇을·왜·어떻게·결과(반영 위치)를 남긴다(2026-12-07 사용자 지시).
 
 ## Graphify code exploration
 
