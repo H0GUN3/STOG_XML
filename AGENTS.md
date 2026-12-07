@@ -67,6 +67,7 @@
 - clean-copy debug APK만 device QA artifact로 취급한다. root APK와 clean-copy APK hash가 다르므로 동일 APK라고 쓰지 않는다. Pixel_8 emulator-5554 API 36.1에서 portrait, landscape/recreation, large-font, Back, warm relaunch와 빈 crash scan을 확인했으며 font scale, rotation, animation 설정은 복원했다. API 23/37 runtime, physical device/instrumentation test, external service는 실행하지 않았다.
 - bootstrap 완료에는 단일 app module/Wrapper, 실제 Java/XML 최소 화면, 승인된 ID/SDK/Kotlin 정책, `assembleDebug`·Lint·test, 이름이 기록된 기기 install/launch와 해당되는 recreation/back, dependency·secret 검토, 재현 가능한 절차의 실제 증거가 필요하다.
 - 완료 보고에는 변경 파일, 통과 기준과 증거, 실패/미실행, 보안·데이터·비용 영향, dependency/service/API/schema 변화, blocker, PLAN의 다음 제안 하나를 포함한다.
+- 앱을 바꾼 작업을 보고할 때는 휴대폰 APK(`adb shell dumpsys package com.stog.app`의 lastUpdateTime)와 초대 링크 APK(GitHub `H0GUN3/STOG_XML` latest 릴리스의 STOG.apk)가 최신 빌드인지 함께 확인해 알린다(2026-12-07 사용자 지시). 릴리스 갱신은 공개 배포라 사용자 확인 후 한다.
 
 ## Graphify code exploration
 
