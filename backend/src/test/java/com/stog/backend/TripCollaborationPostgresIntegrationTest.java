@@ -131,7 +131,7 @@ class TripCollaborationPostgresIntegrationTest {
     }
 
     @Test
-    void reissueAndStopInvalidateLinksButPreserveMembership() throws Exception {
+    void reissueKeepsEarlierLinksAndStopInvalidatesAllButPreservesMembership() throws Exception {
         try (Fixture f = new Fixture(jdbc)) {
             UUID trip = f.trip(0);
             String oldToken = token();
@@ -154,10 +154,11 @@ class TripCollaborationPostgresIntegrationTest {
             } finally {
                 executor.shutdownNow(); assertTrue(executor.awaitTermination(10, TimeUnit.SECONDS));
             }
-            assertError(join(f.outsider, oldToken, "외부", UUID.randomUUID()), 404, "INVITATION_NOT_FOUND_OR_NOT_USABLE");
+            assertEquals(2, count("SELECT count(*) FROM trip_invitation WHERE trip_id=? AND revoked_at IS NULL", trip));
             assertEquals(1, count("SELECT count(*) FROM trip_member WHERE trip_id=? AND user_id=?", trip, f.member));
             MvcResult stopped = revoke(f.admin, trip, UUID.randomUUID());
             assertEquals("REVOKED", body(stopped).get("result").asText());
+            assertError(join(f.outsider, oldToken, "외부", UUID.randomUUID()), 404, "INVITATION_NOT_FOUND_OR_NOT_USABLE");
             assertError(join(f.outsider, replacement, "외부", UUID.randomUUID()), 404, "INVITATION_NOT_FOUND_OR_NOT_USABLE");
             String restarted = token();
             assertEquals(201, issue(f.admin, trip, restarted, UUID.randomUUID()).getResponse().getStatus());
