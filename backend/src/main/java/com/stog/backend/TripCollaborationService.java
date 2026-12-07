@@ -486,6 +486,16 @@ public class TripCollaborationService {
         catch (Exception exception) { throw new IllegalStateException("Stored result is invalid", exception); }
     }
 
+    public InvitationPreview preview(byte[] tokenHash) {
+        return one("SELECT t.name,t.region_label,t.start_date,t.end_date,u.display_name,"
+            + "(SELECT count(*) FROM trip_member m WHERE m.trip_id=t.id),i.expires_at FROM trip_invitation i "
+            + "JOIN trip t ON t.id=i.trip_id JOIN stog_user u ON u.id=i.created_by_user_id "
+            + "WHERE i.token_hash=? AND i.revoked_at IS NULL AND i.expires_at>clock_timestamp() AND t.deleted_at IS NULL",
+            (rs, ignored) -> new InvitationPreview(rs.getString(1), rs.getString(2), rs.getObject(3, LocalDate.class),
+                rs.getObject(4, LocalDate.class), rs.getString(5), rs.getLong(6), rs.getObject(7, OffsetDateTime.class)),
+            tokenHash);
+    }
+
     private void rateLimitIssue(UUID tripId) {
         Long count = jdbc.queryForObject("SELECT count(*) FROM trip_invitation WHERE trip_id=? AND issued_at>clock_timestamp()-INTERVAL '1 hour'",
             Long.class, tripId);
@@ -655,5 +665,7 @@ public class TripCollaborationService {
     public record RoleResult(String result, UUID memberUserId, String role, long planVersion) {}
     public record InviteResult(String result, String inviteUri, OffsetDateTime expiresAt, boolean created) {}
     public record SimpleResult(String result) {}
+    public record InvitationPreview(String tripName, String regionLabel, LocalDate startDate, LocalDate endDate,
+        String inviterName, long memberCount, OffsetDateTime expiresAt) {}
     public record JoinResult(String result, UUID tripId, String role, String memberLabel, long planVersion, boolean joined) {}
 }
