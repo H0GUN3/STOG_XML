@@ -9,6 +9,9 @@ local.properties
 # IDE-local files
 .idea/
 *.iml
+.project
+.classpath
+.settings/
 
 # OS files
 .DS_Store
