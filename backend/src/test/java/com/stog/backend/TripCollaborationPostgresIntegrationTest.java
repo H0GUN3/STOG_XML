@@ -107,7 +107,7 @@ class TripCollaborationPostgresIntegrationTest {
             MvcResult issued = issue(f.admin, trip, token, issueRequest);
             assertEquals(201, issued.getResponse().getStatus());
             assertEquals("stog://trip-invitations/" + token, body(issued).get("invite_uri").asText());
-            assertEquals(600.0, jdbc.queryForObject("SELECT EXTRACT(EPOCH FROM(expires_at-issued_at)) FROM trip_invitation WHERE trip_id=?", Double.class, trip));
+            assertEquals(86400.0, jdbc.queryForObject("SELECT EXTRACT(EPOCH FROM(expires_at-issued_at)) FROM trip_invitation WHERE trip_id=?", Double.class, trip));
             String recipe = jdbc.queryForObject("SELECT result_json::text FROM trip_command_execution WHERE trip_id=? AND command_type='ISSUE_TRIP_INVITE_V1'", String.class, trip);
             assertFalse(recipe.contains(token));
             assertFalse(recipe.contains("stog://"));

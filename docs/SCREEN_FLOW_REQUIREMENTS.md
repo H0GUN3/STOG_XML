@@ -304,7 +304,7 @@ PLANNED (제품 shell)
 - **전이:** 성공 → S04; 만료/invalid → 복구 가능한 오류; invite가 유효해도 이미 참여한 membership을 취소하지 않는다.
 - **상태:** action은 role에 맞게 숨기거나 비활성화하며 server denial도 동일하게 처리한다.
 - **개인정보:** member UUID를 화면 label/content description에 표시하지 않는다.
-- **검수:** 초대는 10분 신규 참여 제한이며, 비관리자에게 delete/role management와 초대 링크 관리 action을 보여 주지 않는다.
+- **검수:** 초대는 24시간 신규 참여 제한이며(2026-12-07 사용자 결정, 이전 10분), 비관리자에게 delete/role management와 초대 링크 관리 action을 보여 주지 않는다.
 
 ### S06. STOG 자체 장소 검색 — **EXISTING partial**
 

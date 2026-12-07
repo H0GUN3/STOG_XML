@@ -200,6 +200,10 @@
     <string name="trip_join_link_label">초대 링크</string>
     <string name="trip_join_label">여행에서 사용할 이름</string>
     <string name="trip_join_submit">여행 참여하기</string>
+    <string name="invite_clipboard_title">복사된 초대로 참여할까요?</string>
+    <string name="invite_clipboard_body">초대 페이지에서 복사된 여행 초대 링크가 있어요.</string>
+    <string name="invite_clipboard_join">참여하기</string>
+    <string name="invite_clipboard_later">나중에</string>
     <string name="trip_join_invalid">유효한 초대 링크와 이름을 입력해 주세요.</string>
     <string name="trip_share_chooser">여행 초대 공유</string>
 

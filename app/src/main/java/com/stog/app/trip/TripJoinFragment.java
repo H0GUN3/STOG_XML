@@ -24,6 +24,11 @@ public final class TripJoinFragment extends Fragment {
     @Override public void onViewCreated(@NonNull View view, @Nullable Bundle state) {
         model = new ViewModelProvider(requireParentFragment()).get(TripViewModel.class);
         binding.tripJoinSubmit.setOnClickListener(ignored -> submit());
+        // Start from the account nickname so joining is one tap; the field stays editable and restored text wins.
+        model.loadDisplayName();
+        model.displayName().observe(getViewLifecycleOwner(), name -> {
+            if (name != null && state == null && text(binding.tripJoinMemberLabel).isEmpty()) binding.tripJoinMemberLabel.setText(name);
+        });
         model.collaboration().observe(getViewLifecycleOwner(), value -> {
             binding.tripJoinSubmit.setEnabled(value.kind() != TripViewModel.CollaborationKind.LOADING);
             binding.tripJoinStatus.setText(message(value.kind()));

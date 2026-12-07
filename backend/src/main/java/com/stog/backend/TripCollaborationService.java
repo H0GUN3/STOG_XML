@@ -218,9 +218,9 @@ public class TripCollaborationService {
                 rateLimitIssue(tripId);
                 jdbc.update("UPDATE trip_invitation SET revoked_at=clock_timestamp() WHERE trip_id=? AND revoked_at IS NULL", tripId);
                 UUID invitationId = UUID.randomUUID();
-                Map<String, Object> times = jdbc.queryForMap("SELECT clock_timestamp() issued_at,clock_timestamp()+INTERVAL '10 minutes' expires_at");
+                Map<String, Object> times = jdbc.queryForMap("SELECT clock_timestamp() issued_at,clock_timestamp()+INTERVAL '24 hours' expires_at");
                 OffsetDateTime issued = offset(times.get("issued_at"));
-                OffsetDateTime expires = issued.plusMinutes(10);
+                OffsetDateTime expires = issued.plusHours(24);
                 jdbc.update("INSERT INTO trip_invitation(id,trip_id,token_hash,created_by_user_id,issued_at,expires_at) VALUES (?,?,?,?,?,?)",
                     invitationId, tripId, tokenHash, principal, issued, expires);
                 insertExecution(principal, tripId, ISSUE_INVITE, requestId, input, 201,

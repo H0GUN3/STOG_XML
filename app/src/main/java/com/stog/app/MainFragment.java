@@ -77,6 +77,10 @@ public final class MainFragment extends Fragment {
     private Boolean photoChrome;
     private final int[] chromeLocation = new int[2];
     private final ViewTreeObserver.OnPreDrawListener chromeListener = this::syncPhotoChrome;
+    /** Android lets only the focused app read the clipboard, so the copied-invite check waits for window focus. */
+    private final ViewTreeObserver.OnWindowFocusChangeListener clipboardListener = focused -> { if (focused) offerCopiedInvitation(); };
+    private static final String INVITE_CLIPBOARD_PREFS = "invite_clipboard";
+    private static final String INVITE_CLIPBOARD_OFFERED = "offered_sha256";
     private final boolean[] signupEdited = new boolean[4];
     private final boolean[] signupValidated = new boolean[4];
     private final androidx.fragment.app.FragmentManager.OnBackStackChangedListener toolbarListener = this::updateToolbar;
@@ -172,6 +176,7 @@ public final class MainFragment extends Fragment {
             return insets;
         });
         view.getViewTreeObserver().addOnPreDrawListener(chromeListener);
+        view.getViewTreeObserver().addOnWindowFocusChangeListener(clipboardListener);
         ViewCompat.requestApplyInsets(view);
         binding.productToolbar.setOnMenuItemClickListener(item -> {
             if (item.getItemId() == R.id.action_search) {
@@ -358,7 +363,45 @@ public final class MainFragment extends Fragment {
         open(new PlaceImportFragment());
     }
 
+    /**
+     * A friend who installs the APK from the invite page loses the link on the way; the page copies it, so after sign-in the app
+     * offers a copied invite link once per link (only a hash of the token is kept, never the token).
+     */
+    private void offerCopiedInvitation() {
+        if (binding == null || !signedIn || pendingInvitationInput != null) return;
+        android.content.ClipboardManager clipboard = requireContext().getSystemService(android.content.ClipboardManager.class);
+        android.content.ClipDescription description = clipboard == null ? null : clipboard.getPrimaryClipDescription();
+        if (description == null || !description.hasMimeType("text/*")) return;
+        android.content.ClipData clip = clipboard.getPrimaryClip();
+        CharSequence copied = clip == null || clip.getItemCount() == 0 ? null : clip.getItemAt(0).getText();
+        String raw = copied == null ? null : copied.toString();
+        String token = com.stog.app.trip.InvitationInput.containsLink(raw) ? com.stog.app.trip.InvitationInput.parse(raw) : null;
+        if (token == null) return;
+        String key = sha256(token);
+        android.content.SharedPreferences prefs = requireContext().getSharedPreferences(INVITE_CLIPBOARD_PREFS, Context.MODE_PRIVATE);
+        if (key.equals(prefs.getString(INVITE_CLIPBOARD_OFFERED, null))) return;
+        prefs.edit().putString(INVITE_CLIPBOARD_OFFERED, key).apply();
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.invite_clipboard_title).setMessage(R.string.invite_clipboard_body)
+            .setPositiveButton(R.string.invite_clipboard_join, (dialog, which) -> { if (binding != null) receiveInvitation(raw); })
+            .setNegativeButton(R.string.invite_clipboard_later, null).show();
+    }
+
+    private static String sha256(String value) {
+        try {
+            byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(value.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder hex = new StringBuilder(digest.length * 2);
+            for (byte item : digest) hex.append(String.format(java.util.Locale.ROOT, "%02x", item));
+            return hex.toString();
+        } catch (java.security.NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
+    }
+
     public void receiveInvitation(String raw) {
+        // The invite page also copies this link; mark it offered so the clipboard check does not ask about it again.
+        String token = com.stog.app.trip.InvitationInput.parse(raw);
+        Context context = getContext();
+        if (token != null && context != null)
+            context.getSharedPreferences(INVITE_CLIPBOARD_PREFS, Context.MODE_PRIVATE).edit().putString(INVITE_CLIPBOARD_OFFERED, sha256(token)).apply();
         pendingInvitationInput = raw;
         if (!signedIn) auth.rememberInvitation(raw);
         if (signedIn && trips.prepareJoin(raw)) {
@@ -637,6 +680,7 @@ public final class MainFragment extends Fragment {
                 openJoin();
             }
             if (pendingSharedText != null) openSharedLink();
+            if (binding.getRoot().hasWindowFocus()) offerCopiedInvitation();
             return;
         }
         getChildFragmentManager().popBackStack(null, androidx.fragment.app.FragmentManager.POP_BACK_STACK_INCLUSIVE);
@@ -749,6 +793,7 @@ public final class MainFragment extends Fragment {
     @Override public void onDestroyView() {
         getChildFragmentManager().removeOnBackStackChangedListener(toolbarListener);
         binding.getRoot().getViewTreeObserver().removeOnPreDrawListener(chromeListener);
+        binding.getRoot().getViewTreeObserver().removeOnWindowFocusChangeListener(clipboardListener);
         ViewCompat.setOnApplyWindowInsetsListener(binding.getRoot(), null);
         binding.authSwitchMode.setOnClickListener(null);
         binding.authPrimaryAction.setOnClickListener(null);

@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>STOG 여행 초대</title>
-<meta name="description" content="링크를 눌러 함께 여행을 계획해요. 초대는 10분 동안 유효해요.">
+<meta name="description" content="링크를 눌러 함께 여행을 계획해요. 초대는 24시간 동안 유효해요.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="STOG">
 <meta property="og:title" content="STOG 여행 초대">
-<meta property="og:description" content="10분 안에 눌러서 참여해요">
+<meta property="og:description" content="24시간 안에 눌러서 참여해요">
 <meta property="og:image" content="https://invite.genn.club/assets/og-invite-v2.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -38,7 +38,7 @@ h2{margin:0 0 4px;font-size:17px}
   <img src="/assets/stog-mark.png" alt="">
   <small>STOG</small>
   <h1 id="title">여행 초대가 도착했어요</h1>
-  <p id="lead">함께 여행을 계획해요. 초대는 10분 동안 유효해요.</p>
+  <p id="lead">함께 여행을 계획해요. 초대는 24시간 동안 유효해요.</p>
 </header>
 
 <div class="card" id="join">
@@ -53,7 +53,7 @@ h2{margin:0 0 4px;font-size:17px}
   <ol class="steps">
     <li><b>1</b><span>아래 버튼으로 STOG.apk를 내려받아요.</span></li>
     <li><b>2</b><span>내려받은 파일을 열고, &lsquo;출처를 알 수 없는 앱&rsquo;을 물으면 허용해요.</span></li>
-    <li><b>3</b><span>설치·로그인 후 이 페이지로 돌아와 &lsquo;STOG에서 참여하기&rsquo;를 눌러요.</span></li>
+    <li><b>3</b><span>설치하고 로그인하면, 복사해 둔 초대로 참여할지 STOG가 물어봐요.</span></li>
   </ol>
   <a class="btn ghost" id="apk" href="https://github.com/H0GUN3/STOG_XML/releases/latest/download/STOG.apk">최신 STOG 앱 내려받기</a>
 </div>
@@ -70,7 +70,18 @@ h2{margin:0 0 4px;font-size:17px}
     document.getElementById("join").style.display="none";
     return;
   }
-  var android=/Android/i.test(navigator.userAgent);
+  var ua=navigator.userAgent;
+  var android=/Android/i.test(ua);
+  // KakaoTalk's in-app browser often blocks opening other apps; hand the page to the phone's default browser.
+  if(android && /KAKAOTALK/i.test(ua)) location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.href);
+  // The link is copied whenever the visitor heads to the app or the APK, so a fresh install can offer it after sign-in.
+  function remember(){
+    var link=location.origin+"/join#"+token;
+    try{ var box=document.createElement("textarea"); box.value=link; box.setAttribute("readonly",""); box.style.position="fixed"; box.style.opacity="0"; document.body.appendChild(box); box.select(); document.execCommand("copy"); document.body.removeChild(box); }catch(e){}
+    if(navigator.clipboard) navigator.clipboard.writeText(link).catch(function(){});
+  }
+  open.addEventListener("click", remember);
+  document.getElementById("apk").addEventListener("click", remember);
   // Android: opens the app when installed, otherwise Chrome follows the fallback and downloads the APK.
   open.href=android
     ? "intent://trip-invitations/"+token+"#Intent;scheme=stog;package=com.stog.app;S.browser_fallback_url="+encodeURIComponent(APK)+";end"
