@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -28,7 +29,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api")
 public class TripCollaborationController {
+    private static final int PREVIEW_LIMIT_PER_MINUTE = 30;
     private final TripCollaborationService service;
+    private final Map<String, long[]> previewWindows = new ConcurrentHashMap<>();
 
     public TripCollaborationController(TripCollaborationService service) {
         this.service = service;
@@ -137,6 +140,31 @@ public class TripCollaborationController {
         JoinResponse response = new JoinResponse(result.result(), result.tripId(), result.role(),
             result.memberLabel(), result.planVersion());
         return ResponseEntity.status(result.joined() ? 201 : 200).body(response);
+    }
+
+    @PostMapping(value = "/trip-invitations/preview", consumes = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<PreviewResponse> preview(@Valid @RequestBody PreviewRequest request, HttpServletRequest servletRequest) {
+        requireQueries(servletRequest, Set.of());
+        limitPreview(servletRequest);
+        TripCollaborationService.InvitationPreview result = service.preview(
+            TripCollaborationService.tokenHash(joinToken(request.invitationToken())));
+        if (result == null) throw new TripCollaborationException(404,
+            "INVITATION_NOT_FOUND_OR_NOT_USABLE", "The invitation was not found or is not usable");
+        return ResponseEntity.ok().header("Cache-Control", "private, no-store")
+            .header("X-Content-Type-Options", "nosniff")
+            .body(new PreviewResponse(result.tripName(), result.regionLabel(), result.startDate(), result.endDate(),
+                result.inviterName(), result.memberCount(), result.expiresAt().toInstant()));
+    }
+
+    private void limitPreview(HttpServletRequest request) {
+        String forwarded = request.getHeader("CF-Connecting-IP");
+        String client = forwarded == null || forwarded.isBlank() ? request.getRemoteAddr() : forwarded.trim();
+        long minute = System.currentTimeMillis() / 60_000;
+        if (previewWindows.size() > 10_000) previewWindows.clear();
+        long[] window = previewWindows.compute(client, (key, value) ->
+            value == null || value[0] != minute ? new long[] {minute, 1} : new long[] {minute, value[1] + 1});
+        if (window[1] > PREVIEW_LIMIT_PER_MINUTE) throw new TripCollaborationException(429,
+            "INVITATION_PREVIEW_RATE_LIMITED", "Too many invitation previews");
     }
 
     @DeleteMapping(value = "/trips/{tripId}", consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -250,6 +278,11 @@ public class TripCollaborationController {
     record IssueRequest(@JsonProperty("invitation_token") @NotNull String invitationToken,
         @JsonProperty("request_id") @NotNull String requestId) {}
     record RequestOnly(@JsonProperty("request_id") @NotNull String requestId) {}
+    record PreviewRequest(@JsonProperty("invitation_token") @NotNull String invitationToken) {}
+    record PreviewResponse(@JsonProperty("trip_name") String tripName, @JsonProperty("region_label") String regionLabel,
+        @JsonProperty("start_date") LocalDate startDate, @JsonProperty("end_date") LocalDate endDate,
+        @JsonProperty("inviter_name") String inviterName, @JsonProperty("member_count") long memberCount,
+        @JsonProperty("expires_at") java.time.Instant expiresAt) {}
     record JoinRequest(@JsonProperty("invitation_token") @NotNull String invitationToken,
         @JsonProperty("member_label") @NotNull String memberLabel,
         @JsonProperty("request_id") @NotNull String requestId) {}
