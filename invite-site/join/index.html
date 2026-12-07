@@ -19,7 +19,13 @@ main{max-width:420px;margin:0 auto;padding:56px 24px 48px}
 .mark{display:block;height:26px;width:auto}
 h1{margin:40px 0 8px;font-size:28px;line-height:1.3;letter-spacing:-.8px;font-weight:800}
 .lead{margin:0;font-size:15px;color:var(--sub)}
-.primary{display:block;margin-top:32px;padding:16px;border-radius:12px;background:var(--ink);color:#fff;text-align:center;font-size:17px;font-weight:700;text-decoration:none}
+.trip{display:none;margin-top:28px;padding:20px;border-radius:16px;background:#F6F6F5}
+.has-trip .trip{display:block}
+.trip-name{margin:0;font-size:21px;line-height:1.35;font-weight:800;letter-spacing:-.4px}
+.trip-meta{margin:4px 0 0;font-size:14px;color:var(--sub)}
+.trip-members{display:flex;align-items:center;gap:8px;margin:14px 0 0;font-size:14px;font-weight:700}
+.trip-members::before{content:"";width:8px;height:8px;border-radius:50%;background:#DD4F33}
+.primary{display:block;margin-top:24px;padding:16px;border-radius:12px;background:var(--ink);color:#fff;text-align:center;font-size:17px;font-weight:700;text-decoration:none}
 .primary:active{opacity:.85}
 .secondary{display:block;margin-top:10px;padding:15px;border-radius:12px;border:1px solid var(--line);color:var(--ink);text-align:center;font-size:16px;font-weight:700;text-decoration:none}
 .secondary:active{background:#F6F6F5}
@@ -36,6 +42,11 @@ h1{margin:40px 0 8px;font-size:28px;line-height:1.3;letter-spacing:-.8px;font-we
 <h1 id="title">여행에 초대받았어요</h1>
 <p class="lead" id="lead">초대 링크는 24시간 동안 쓸 수 있어요.</p>
 
+<section class="trip" id="trip" aria-live="polite">
+  <p class="trip-name" id="trip-name"></p>
+  <p class="trip-meta" id="trip-meta"></p>
+  <p class="trip-members" id="trip-members"></p>
+</section>
 
 <div id="join">
   <a class="primary" id="open" href="#">STOG에서 참여하기</a>
@@ -59,13 +70,37 @@ h1{margin:40px 0 8px;font-size:28px;line-height:1.3;letter-spacing:-.8px;font-we
   var APK=document.getElementById("apk").href;
   var token=(location.hash||"").replace(/^#/,"");
   var open=document.getElementById("open"), status=document.getElementById("status");
-  if(!/^[A-Za-z0-9_-]{43}$/.test(token)){
+  function unusable(title, lead){
     document.body.className="bad";
-    document.getElementById("title").textContent="초대 링크를 열 수 없어요";
-    document.getElementById("lead").textContent="링크가 잘렸을 수 있어요. 받은 링크를 그대로 열거나, 새 초대를 부탁해 주세요.";
+    document.getElementById("title").textContent=title;
+    document.getElementById("lead").textContent=lead;
     document.getElementById("join").style.display="none";
+  }
+  if(!/^[A-Za-z0-9_-]{43}$/.test(token)){
+    unusable("초대 링크를 열 수 없어요", "링크가 잘렸을 수 있어요. 받은 링크를 그대로 열거나, 새 초대를 부탁해 주세요.");
     return;
   }
+  function day(iso, withYear){
+    var p=iso.split("-"); return (withYear?p[0]+"년 ":"")+Number(p[1])+"월 "+Number(p[2])+"일";
+  }
+  function showTrip(t){
+    var thisYear=String(new Date().getFullYear());
+    var withYear=t.start_date.slice(0,4)!==thisYear||t.end_date.slice(0,4)!==thisYear;
+    var dates=t.start_date===t.end_date?day(t.start_date,withYear):day(t.start_date,withYear)+" – "+day(t.end_date,withYear);
+    var until=new Date(t.expires_at);
+    document.getElementById("title").textContent=t.inviter_name+"님이 여행에 초대했어요";
+    document.getElementById("lead").textContent=(until.getMonth()+1)+"월 "+until.getDate()+"일 "+until.getHours()+":"+String(until.getMinutes()).padStart(2,"0")+"까지 참여할 수 있어요.";
+    document.getElementById("trip-name").textContent=t.trip_name||"이름 없는 여행";
+    document.getElementById("trip-meta").textContent=(t.region_label?t.region_label+" · ":"")+dates;
+    document.getElementById("trip-members").textContent=t.member_count+"명이 함께하고 있어요";
+    document.body.className="has-trip";
+  }
+  fetch("https://api.genn.club/api/trip-invitations/preview",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({invitation_token:token})})
+    .then(function(r){
+      if(r.status===404) unusable("초대가 끝났어요", "유효 시간이 지났거나 꺼진 링크예요. 초대한 사람에게 새 링크를 부탁해 주세요.");
+      else if(r.ok) return r.json().then(showTrip);
+    })
+    .catch(function(){});
   var ua=navigator.userAgent;
   var android=/Android/i.test(ua);
   // KakaoTalk's in-app browser often blocks opening other apps; hand the page to the phone's default browser.
