@@ -13,44 +13,59 @@
 <link rel="icon" href="/assets/stog-mark.png">
 <style>
 *{box-sizing:border-box}
-:root{--ink:#111113;--sub:#6B6E74;--line:#E7E7E5;--bg:#FFFFFF}
+:root{--ink:#111113;--sub:#6B6E74;--line:#ECECEA;--bg:#FFFFFF}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:"Pretendard","Apple SD Gothic Neo","Noto Sans KR",system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased;word-break:keep-all;line-height:1.6}
-main{max-width:420px;margin:0 auto;padding:56px 24px 48px}
-.mark{display:block;height:26px;width:auto}
-h1{margin:40px 0 8px;font-size:28px;line-height:1.3;letter-spacing:-.8px;font-weight:800}
-.lead{margin:0;font-size:15px;color:var(--sub)}
-.trip{display:none;margin-top:28px;padding:20px;border-radius:16px;background:#F6F6F5}
+main{max-width:420px;margin:0 auto;padding:40px 22px 48px}
+.mark{display:block;height:22px;width:auto}
+h1{margin:36px 0 0;font-size:26px;line-height:1.32;letter-spacing:-.7px;font-weight:800}
+.lead{display:flex;align-items:center;gap:6px;margin:14px 0 0;font-size:14px;color:var(--sub)}
+.lead svg{flex:none}
+.trip{display:none;margin-top:24px;border-radius:16px;border:1px solid var(--line);background:#fff;box-shadow:0 4px 16px rgba(17,17,19,.06)}
 .has-trip .trip{display:block}
-.trip-name{margin:0;font-size:21px;line-height:1.35;font-weight:800;letter-spacing:-.4px}
-.trip-meta{margin:4px 0 0;font-size:14px;color:var(--sub)}
-.trip-members{display:flex;align-items:center;gap:8px;margin:14px 0 0;font-size:14px;font-weight:700}
-.trip-members::before{content:"";width:8px;height:8px;border-radius:50%;background:#DD4F33}
-.primary{display:block;margin-top:24px;padding:16px;border-radius:12px;background:var(--ink);color:#fff;text-align:center;font-size:17px;font-weight:700;text-decoration:none}
-.primary:active{opacity:.85}
-.secondary{display:block;margin-top:10px;padding:15px;border-radius:12px;border:1px solid var(--line);color:var(--ink);text-align:center;font-size:16px;font-weight:700;text-decoration:none}
-.secondary:active{background:#F6F6F5}
-.note{margin:12px 0 0;font-size:13px;color:var(--sub)}
-.install{margin-top:36px}
+.trip-top{padding:18px 20px 16px}
+.trip-label{margin:0;font-size:13px;color:var(--sub)}
+.trip-name{margin:2px 0 12px;font-size:23px;line-height:1.3;font-weight:800;letter-spacing:-.5px}
+.trip-row{display:flex;align-items:center;gap:8px;margin:6px 0 0;font-size:14px;color:#3A3C40}
+.trip-row svg{flex:none;color:#9A9DA3}
+.trip-row:empty{display:none}
+.cut{height:1px;background:var(--line);margin:0 20px}
+.trip-bottom{display:flex;align-items:center;gap:8px;padding:13px 20px 15px}
+.trip-bottom svg{flex:none;color:#9A9DA3}
+.trip-members{margin:0;font-size:14px;font-weight:700}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;text-align:center;text-decoration:none;font-weight:700;border-radius:14px;transition:transform .08s}
+.btn:active{transform:translateY(1px)}
+.primary{margin-top:24px;padding:17px;background:var(--ink);color:#fff;font-size:17px;box-shadow:0 8px 20px rgba(17,17,19,.24)}
+.secondary{margin-top:12px;padding:15px;background:#fff;color:var(--ink);font-size:16px;border:1px solid var(--line);box-shadow:0 6px 16px rgba(17,17,19,.10)}
+.note{margin:14px 0 0;font-size:13px;color:var(--sub);text-align:center}
+.install{margin-top:36px;padding-top:20px;border-top:1px solid var(--line)}
 .install h2{margin:0 0 8px;font-size:14px;font-weight:700;color:var(--ink)}
-.install ol{margin:0;padding-left:18px;font-size:14px;line-height:1.7;color:var(--sub)}
-.foot{margin-top:28px;font-size:13px;color:var(--sub)}
+.install ol{margin:0;padding-left:18px;font-size:14px;line-height:1.8;color:var(--sub)}
+.foot{margin-top:24px;font-size:13px;color:var(--sub)}
 .text-btn{background:none;border:0;padding:0;font:inherit;font-weight:700;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .bad .install,.bad .foot{display:none}
 </style></head>
 <body><main>
 <img class="mark" src="/assets/stog-wordmark.png" alt="STOG">
 <h1 id="title">여행에 초대받았어요</h1>
-<p class="lead" id="lead">초대 링크는 24시간 동안 쓸 수 있어요.</p>
+<p class="lead"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span id="lead">초대 링크는 24시간 동안 쓸 수 있어요.</span></p>
 
 <section class="trip" id="trip" aria-live="polite">
-  <p class="trip-name" id="trip-name"></p>
-  <p class="trip-meta" id="trip-meta"></p>
-  <p class="trip-members" id="trip-members"></p>
+  <div class="trip-top">
+    <p class="trip-label">초대받은 여행</p>
+    <p class="trip-name" id="trip-name"></p>
+    <p class="trip-row"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span id="trip-region"></span></p>
+    <p class="trip-row"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span id="trip-dates"></span></p>
+  </div>
+  <div class="cut" aria-hidden="true"></div>
+  <div class="trip-bottom">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.8c1.8.8 3 2.6 3.5 5.2"/></svg>
+    <p class="trip-members" id="trip-members"></p>
+  </div>
 </section>
 
 <div id="join">
-  <a class="primary" id="open" href="#">STOG에서 참여하기</a>
-  <a class="secondary" id="apk" href="https://github.com/H0GUN3/STOG_XML/releases/latest/download/STOG.apk">앱 설치하기</a>
+  <a class="btn primary" id="open" href="#">STOG에서 참여하기</a>
+  <a class="btn secondary" id="apk" href="https://github.com/H0GUN3/STOG_XML/releases/latest/download/STOG.apk"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>앱 설치하기</a>
   <p class="note" id="status">앱이 있으면 바로 열리고, 없으면 설치 파일을 내려받아요.</p>
 </div>
 
@@ -91,7 +106,8 @@ h1{margin:40px 0 8px;font-size:28px;line-height:1.3;letter-spacing:-.8px;font-we
     document.getElementById("title").textContent=t.inviter_name+"님이 여행에 초대했어요";
     document.getElementById("lead").textContent=(until.getMonth()+1)+"월 "+until.getDate()+"일 "+until.getHours()+":"+String(until.getMinutes()).padStart(2,"0")+"까지 참여할 수 있어요.";
     document.getElementById("trip-name").textContent=t.trip_name||"이름 없는 여행";
-    document.getElementById("trip-meta").textContent=(t.region_label?t.region_label+" · ":"")+dates;
+    document.getElementById("trip-region").textContent=t.region_label||"";
+    document.getElementById("trip-dates").textContent=dates;
     document.getElementById("trip-members").textContent=t.member_count+"명이 함께하고 있어요";
     document.body.className="has-trip";
   }
