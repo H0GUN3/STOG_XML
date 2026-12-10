@@ -29,3 +29,6 @@ generated-images/
 graphify-out/
 NUL
 app/src/main/res/values/mapbox_access_token.xml
+
+# Internal work ledger stays local (not published).
+docs/PLAN.md
