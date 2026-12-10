@@ -44,6 +44,8 @@ public final class MainActivity extends AppCompatActivity {
             intent.setAction(null);
             return;
         }
-        if (android.content.Intent.ACTION_VIEW.equals(intent.getAction()) && intent.getData() != null) main.receiveInvitation(intent.getDataString());
+        if (android.content.Intent.ACTION_VIEW.equals(intent.getAction()) && intent.getData() != null) {
+            main.receiveInvitation(intent.getData().toString());
+        }
     }
 }

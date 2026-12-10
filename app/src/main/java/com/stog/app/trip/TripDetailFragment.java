@@ -46,6 +46,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public final class TripDetailFragment extends Fragment {
+    @Nullable private com.google.android.material.bottomsheet.BottomSheetDialog shareSheet;
     private MapView basketMap;
     private TripMapContent mapContent;
     private TripScheduleViewModel schedule;
@@ -487,7 +488,45 @@ public final class TripDetailFragment extends Fragment {
     }
 
     private void shareInvitation(String inviteUri) {
-        // Link only: KakaoTalk shows the text as a bubble and builds the preview card from the link.
+        String token = InvitationInput.parse(inviteUri);
+        boolean kakao = token != null && !BuildConfig.KAKAO_NATIVE_APP_KEY.isEmpty()
+            && com.kakao.sdk.share.ShareClient.getInstance().isKakaoTalkSharingAvailable(requireContext());
+        if (shareSheet != null) shareSheet.dismiss();
+        com.stog.app.databinding.SheetTripShareBinding sheet = com.stog.app.databinding.SheetTripShareBinding.inflate(getLayoutInflater());
+        com.google.android.material.bottomsheet.BottomSheetDialog dialog = new com.google.android.material.bottomsheet.BottomSheetDialog(requireContext());
+        dialog.setContentView(sheet.getRoot());
+        sheet.shareKakao.setVisibility(kakao ? View.VISIBLE : View.GONE);
+        sheet.shareKakao.setOnClickListener(ignored -> { dialog.dismiss(); shareWithKakao(inviteUri); });
+        sheet.shareCopy.setOnClickListener(ignored -> { dialog.dismiss(); copyInvitation(inviteUri, token); });
+        sheet.shareOther.setOnClickListener(ignored -> { dialog.dismiss(); shareWithChooser(inviteUri); });
+        dialog.setOnDismissListener(ignored -> { if (shareSheet == dialog) shareSheet = null; });
+        shareSheet = dialog;
+        dialog.show();
+    }
+
+    private void copyInvitation(String inviteUri, @Nullable String token) {
+        android.content.ClipboardManager clipboard = requireContext().getSystemService(android.content.ClipboardManager.class);
+        if (clipboard == null) return;
+        clipboard.setPrimaryClip(android.content.ClipData.newPlainText(getString(R.string.app_name), inviteUri));
+        // The sender's own link must not come back as a "join this invite?" prompt after the next sign-in.
+        if (token != null) MainFragment.markInvitationOffered(requireContext(), token);
+        android.widget.Toast.makeText(requireContext(), R.string.trip_share_copied, android.widget.Toast.LENGTH_SHORT).show();
+    }
+
+    /**
+     * KakaoTalk scrap of the invite page: the same buttonless preview card a pasted link gets (og image, title, domain),
+     * sent straight to the friend picker. A feed template always carries a button, which the owner found too busy; the
+     * page itself shows who invites to which trip once opened.
+     */
+    private void shareWithKakao(String inviteUri) {
+        com.kakao.sdk.share.ShareClient.getInstance().shareScrap(requireContext(), inviteUri, (result, error) -> {
+            if (isAdded()) { if (result != null) startActivity(result.getIntent()); else shareWithChooser(inviteUri); }
+            return kotlin.Unit.INSTANCE;
+        });
+    }
+
+    private void shareWithChooser(String inviteUri) {
+        // Link only: KakaoTalk hides the bubble for a bare URL and shows just the preview card.
         Intent chooser = Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain")
             .putExtra(Intent.EXTRA_TEXT, inviteUri), getString(R.string.trip_share_chooser));
         if (android.os.Build.VERSION.SDK_INT >= 24)
@@ -507,6 +546,6 @@ public final class TripDetailFragment extends Fragment {
     }
     private void openPlace(String placeId) { model.selectPlace(placeId); open(new PlaceDetailFragment()); }
     private void open(Fragment fragment) { requireParentFragment().getChildFragmentManager().beginTransaction().replace(R.id.trip_product_container, fragment).addToBackStack(null).commit(); }
-    @Override public void onDestroyView() { binding.getRoot().getViewTreeObserver().removeOnScrollChangedListener(basketSpacing); binding.tripRecordPrimary.setOnClickListener(null); binding.tripRecordEnd.setOnClickListener(null); binding.tripPostPhotos.setOnClickListener(null); pendingRecordAction = null; binding.tripBasketMap.removeAllViews(); basketMap = null; mapContent.cancel(); binding.tripMapExpand.setOnClickListener(null); invalidateAndClearDisplayedCover(); selectionGeneration++; binding.tripDetailRetry.setOnClickListener(null); binding.tripAddPlace.setOnClickListener(null); binding.tripDetailShare.setOnClickListener(null); if (moreDialog != null) moreDialog.dismiss(); moreDialog = null; binding = null; super.onDestroyView(); }
+    @Override public void onDestroyView() { if (shareSheet != null) { shareSheet.dismiss(); shareSheet = null; } binding.getRoot().getViewTreeObserver().removeOnScrollChangedListener(basketSpacing); binding.tripRecordPrimary.setOnClickListener(null); binding.tripRecordEnd.setOnClickListener(null); binding.tripPostPhotos.setOnClickListener(null); pendingRecordAction = null; binding.tripBasketMap.removeAllViews(); basketMap = null; mapContent.cancel(); binding.tripMapExpand.setOnClickListener(null); invalidateAndClearDisplayedCover(); selectionGeneration++; binding.tripDetailRetry.setOnClickListener(null); binding.tripAddPlace.setOnClickListener(null); binding.tripDetailShare.setOnClickListener(null); if (moreDialog != null) moreDialog.dismiss(); moreDialog = null; binding = null; super.onDestroyView(); }
     @Override public void onDestroy() { coverWorker.shutdownNow(); super.onDestroy(); }
 }

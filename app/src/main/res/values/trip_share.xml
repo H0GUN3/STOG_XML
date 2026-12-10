@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="share_neutral_container">#F1F2F4</color>
+    <dimen name="share_row_height">64dp</dimen>
+    <dimen name="share_row_icon_size">44dp</dimen>
+    <dimen name="share_row_icon_padding">11dp</dimen>
+    <dimen name="share_row_text_gap">16dp</dimen>
+
+    <style name="Widget.STOG.ShareRow" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">@dimen/share_row_height</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:paddingStart">@dimen/screen_padding_horizontal</item>
+        <item name="android:paddingEnd">@dimen/screen_padding_horizontal</item>
+        <item name="android:background">?attr/selectableItemBackground</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+    <style name="Widget.STOG.ShareRowIcon" parent="">
+        <item name="android:layout_width">@dimen/share_row_icon_size</item>
+        <item name="android:layout_height">@dimen/share_row_icon_size</item>
+        <item name="android:padding">@dimen/share_row_icon_padding</item>
+        <item name="android:importantForAccessibility">no</item>
+    </style>
+    <style name="Widget.STOG.ShareRowText" parent="">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_marginStart">@dimen/share_row_text_gap</item>
+        <item name="android:textAppearance">?attr/textAppearanceBodyLarge</item>
+    </style>
+</resources>

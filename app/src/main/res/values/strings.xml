@@ -206,6 +206,12 @@
     <string name="invite_clipboard_later">나중에</string>
     <string name="trip_join_invalid">유효한 초대 링크와 이름을 입력해 주세요.</string>
     <string name="trip_share_chooser">여행 초대 공유</string>
+    <string name="trip_share_kakao">카카오톡으로 보내기</string>
+    <string name="trip_share_other">다른 앱으로 보내기</string>
+    <string name="trip_share_copy">링크 복사</string>
+    <string name="trip_share_copied">초대 링크를 복사했어요.</string>
+    <string name="trip_share_sheet_title">여행에 초대하기</string>
+    <string name="trip_share_sheet_body">이 초대 링크는 24시간 동안 열려 있어요.</string>
 
     <string name="trip_add_place_action">장소 추가</string>
     <string name="place_search_title">장소 찾기</string>

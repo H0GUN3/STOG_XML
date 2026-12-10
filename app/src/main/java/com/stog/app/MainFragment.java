@@ -387,6 +387,11 @@ public final class MainFragment extends Fragment {
             .setNegativeButton(R.string.invite_clipboard_later, null).show();
     }
 
+    /** Records an invite token (hash only) as already handled so the clipboard check stays quiet about it. */
+    public static void markInvitationOffered(Context context, String token) {
+        context.getSharedPreferences(INVITE_CLIPBOARD_PREFS, Context.MODE_PRIVATE).edit().putString(INVITE_CLIPBOARD_OFFERED, sha256(token)).apply();
+    }
+
     private static String sha256(String value) {
         try {
             byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(value.getBytes(java.nio.charset.StandardCharsets.UTF_8));
@@ -400,8 +405,7 @@ public final class MainFragment extends Fragment {
         // The invite page also copies this link; mark it offered so the clipboard check does not ask about it again.
         String token = com.stog.app.trip.InvitationInput.parse(raw);
         Context context = getContext();
-        if (token != null && context != null)
-            context.getSharedPreferences(INVITE_CLIPBOARD_PREFS, Context.MODE_PRIVATE).edit().putString(INVITE_CLIPBOARD_OFFERED, sha256(token)).apply();
+        if (token != null && context != null) markInvitationOffered(context, token);
         pendingInvitationInput = raw;
         if (!signedIn) auth.rememberInvitation(raw);
         if (signedIn && trips.prepareJoin(raw)) {

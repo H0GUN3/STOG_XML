@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingTop="@dimen/asocial_space_16"
+    android:paddingBottom="@dimen/space_large">
+    <com.google.android.material.textview.MaterialTextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingHorizontal="@dimen/screen_padding_horizontal"
+        android:text="@string/trip_share_sheet_title"
+        android:textAppearance="?attr/textAppearanceTitleMedium" />
+    <com.google.android.material.textview.MaterialTextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_small"
+        android:layout_marginBottom="@dimen/space_small"
+        android:paddingHorizontal="@dimen/screen_padding_horizontal"
+        android:text="@string/trip_share_sheet_body"
+        android:textAppearance="?attr/textAppearanceBodySmall"
+        android:textColor="?attr/colorOnSurfaceVariant" />
+    <LinearLayout
+        android:id="@+id/share_kakao"
+        style="@style/Widget.STOG.ShareRow">
+        <ImageView
+            style="@style/Widget.STOG.ShareRowIcon"
+            android:background="@drawable/social_circle_kakao"
+            android:src="@drawable/ic_social_kakao" />
+        <com.google.android.material.textview.MaterialTextView
+            style="@style/Widget.STOG.ShareRowText"
+            android:text="@string/trip_share_kakao" />
+    </LinearLayout>
+    <LinearLayout
+        android:id="@+id/share_copy"
+        style="@style/Widget.STOG.ShareRow">
+        <ImageView
+            style="@style/Widget.STOG.ShareRowIcon"
+            android:background="@drawable/share_circle_neutral"
+            android:src="@drawable/ic_link_24"
+            app:tint="?attr/colorOnSurface" />
+        <com.google.android.material.textview.MaterialTextView
+            style="@style/Widget.STOG.ShareRowText"
+            android:text="@string/trip_share_copy" />
+    </LinearLayout>
+    <LinearLayout
+        android:id="@+id/share_other"
+        style="@style/Widget.STOG.ShareRow">
+        <ImageView
+            style="@style/Widget.STOG.ShareRowIcon"
+            android:background="@drawable/share_circle_neutral"
+            android:src="@drawable/ic_share_24"
+            app:tint="?attr/colorOnSurface" />
+        <com.google.android.material.textview.MaterialTextView
+            style="@style/Widget.STOG.ShareRowText"
+            android:text="@string/trip_share_other" />
+    </LinearLayout>
+</LinearLayout>
