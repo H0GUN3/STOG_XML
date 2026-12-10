@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ic_place_24 scaled to the trip detail meta rows (layer-list item size needs API 23 = minSdk). -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:width="@dimen/trip_meta_icon" android:height="@dimen/trip_meta_icon" android:drawable="@drawable/ic_place_24" />
+</layer-list>

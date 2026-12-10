@@ -152,7 +152,7 @@ public final class TripDetailFragment extends Fragment {
         if (state.kind() == TripViewModel.DetailKind.IDLE && model.selectedTripId() == null) { requireParentFragment().getChildFragmentManager().popBackStack(null, androidx.fragment.app.FragmentManager.POP_BACK_STACK_INCLUSIVE); return; }
         boolean loading = state.kind() == TripViewModel.DetailKind.LOADING; binding.tripDetailProgress.setVisibility(loading ? View.VISIBLE : View.GONE); binding.tripDetailRetry.setVisibility(state.kind() == TripViewModel.DetailKind.ERROR ? View.VISIBLE : View.GONE);
         binding.tripAddPlace.setVisibility(state.kind() == TripViewModel.DetailKind.CONTENT && state.trip() != null ? View.VISIBLE : View.GONE);
-        if (state.trip() == null) { invalidateAndClearDisplayedCover(); binding.tripDetailName.setText(loading ? R.string.trip_detail_loading : R.string.trips_error); binding.tripDetailMeta.setText(""); binding.tripDetailStatus.setVisibility(View.GONE); notice(binding.tripBasketStatus, ""); binding.tripDetailShare.setVisibility(View.GONE); return; }
+        if (state.trip() == null) { invalidateAndClearDisplayedCover(); binding.tripDetailName.setText(loading ? R.string.trip_detail_loading : R.string.trips_error); setMeta("", "", ""); binding.tripDetailStatus.setVisibility(View.GONE); notice(binding.tripBasketStatus, ""); binding.tripDetailShare.setVisibility(View.GONE); return; }
          AuthApiClient.Trip trip = state.trip(); binding.tripDetailName.setText(trip.name() == null ? getString(R.string.trip_title_missing) : trip.name());
         binding.tripDetailStatus.setVisibility(View.VISIBLE); binding.tripDetailStatus.setText(status(trip.status()));
         binding.tripDetailStatus.setBackgroundTintList(android.content.res.ColorStateList.valueOf(ContextCompat.getColor(requireContext(), !"UPCOMING".equals(trip.status()) && !"PAST".equals(trip.status()) ? R.color.stog_accent : R.color.stog_on_surface_variant)));
@@ -183,7 +183,10 @@ public final class TripDetailFragment extends Fragment {
             long rest = members.page().memberCount() - names.size();
             if (rest > 0) people += getString(R.string.trip_member_more, rest);
         }
-        binding.tripDetailMeta.setText(getString(R.string.trip_detail_meta, region, longDate(trip.startDate()), longDate(trip.endDate()), people));
+        setMeta(region, getString(R.string.trip_detail_dates, longDate(trip.startDate()), longDate(trip.endDate())), people);
+    }
+    private void setMeta(String region, String dates, String people) {
+        binding.tripDetailRegion.setText(region); binding.tripDetailDates.setText(dates); binding.tripDetailPeople.setText(people);
     }
     private static String longDate(String isoDate) {
         try { return java.time.LocalDate.parse(isoDate).format(java.time.format.DateTimeFormatter.ofPattern("yyyy년 M월 d일(E)", java.util.Locale.KOREAN)); }

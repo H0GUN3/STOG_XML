@@ -141,7 +141,7 @@
     <string name="trip_region_missing">지역 미정</string>
     <string name="trip_card_cover_error">사진을 불러오지 못했어요</string>
     <string name="trip_detail_loading">여행 정보를 불러오는 중</string>
-    <string name="trip_detail_meta">%1$s\n%2$s ~ %3$s\n%4$s</string>
+    <string name="trip_detail_dates">%1$s ~ %2$s</string>
     <string name="trip_member_count">%1$d명</string>
     <string name="trip_member_unnamed">이름 없음</string>
     <string name="trip_member_more"> 외 %1$d명</string>

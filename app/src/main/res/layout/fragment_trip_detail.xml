@@ -33,11 +33,17 @@
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:layout_marginHorizontal="@dimen/adetail_gutter" android:layout_marginTop="@dimen/aform_space_16"
                 android:layout_marginBottom="@dimen/space_medium" android:orientation="horizontal" android:baselineAligned="false">
-                <com.google.android.material.textview.MaterialTextView android:id="@+id/trip_detail_meta"
-                    style="@style/TextAppearance.Material3.BodyMedium"
-                    android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-                    android:includeFontPadding="false" android:lineSpacingExtra="@dimen/trip_meta_line_spacing"
-                    android:textColor="?attr/colorOnSurface" />
+                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                    android:orientation="vertical">
+                    <com.google.android.material.textview.MaterialTextView android:id="@+id/trip_detail_region"
+                        style="@style/adetail_meta_row" app:drawableStartCompat="@drawable/trip_meta_place" />
+                    <com.google.android.material.textview.MaterialTextView android:id="@+id/trip_detail_dates"
+                        style="@style/adetail_meta_row" android:layout_marginTop="@dimen/trip_meta_line_spacing"
+                        app:drawableStartCompat="@drawable/trip_meta_date" />
+                    <com.google.android.material.textview.MaterialTextView android:id="@+id/trip_detail_people"
+                        style="@style/adetail_meta_row" android:layout_marginTop="@dimen/trip_meta_line_spacing"
+                        app:drawableStartCompat="@drawable/trip_meta_people" />
+                </LinearLayout>
                 <com.google.android.material.textview.MaterialTextView android:id="@+id/trip_detail_status"
                     style="@style/TextAppearance.Material3.LabelMedium"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"
