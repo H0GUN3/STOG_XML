@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gap between visible social login buttons; hidden buttons take no gap, so the row stays centered. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <size android:width="@dimen/space_large" android:height="1dp" />
+    <solid android:color="@android:color/transparent" />
+</shape>

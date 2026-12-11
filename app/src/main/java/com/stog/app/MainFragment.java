@@ -523,7 +523,6 @@ public final class MainFragment extends Fragment {
 
     private void socialLogin(String provider) {
         if (auth.hasProvider(provider)) auth.login(provider);
-        else providerPending();
     }
 
     private android.widget.CompoundButton[] termsBoxes() {
@@ -546,11 +545,6 @@ public final class MainFragment extends Fragment {
             com.google.android.material.snackbar.Snackbar.make(binding.getRoot(), state.message(),
                     com.google.android.material.snackbar.Snackbar.LENGTH_SHORT).show();
         }
-    }
-
-    private void providerPending() {
-        com.google.android.material.snackbar.Snackbar.make(binding.getRoot(), R.string.auth_social_pending,
-                com.google.android.material.snackbar.Snackbar.LENGTH_SHORT).show();
     }
 
     private void openUrl(int url) {
@@ -708,7 +702,11 @@ public final class MainFragment extends Fragment {
         binding.authPrimaryAction.setEnabled(!submitting && state.kind() != AuthStateMachine.Kind.MISSING_CONFIGURATION);
         binding.authPrimaryAction.setText(signup ? R.string.auth_signup_action : R.string.auth_login_action);
         binding.authSwitchMode.setText(signup ? R.string.auth_signup_login_link : R.string.auth_signup_link);
-        binding.authSocial.setVisibility(signup ? View.GONE : View.VISIBLE);
+        boolean kakao = auth.hasProvider("kakao"), naver = auth.hasProvider("naver"), google = auth.hasProvider("google");
+        binding.authSocialKakao.setVisibility(kakao ? View.VISIBLE : View.GONE);
+        binding.authSocialNaver.setVisibility(naver ? View.VISIBLE : View.GONE);
+        binding.authSocialGoogle.setVisibility(google ? View.VISIBLE : View.GONE);
+        binding.authSocial.setVisibility(!signup && (kakao || naver || google) ? View.VISIBLE : View.GONE);
         LinearLayout.LayoutParams actionParams = (LinearLayout.LayoutParams) binding.authPrimaryAction.getLayoutParams();
         actionParams.topMargin = getResources().getDimensionPixelSize(
                 signup ? R.dimen.space_large : R.dimen.space_extra_large);

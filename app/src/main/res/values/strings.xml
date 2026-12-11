@@ -78,7 +78,6 @@
     <string name="terms_view">보기</string>
     <string name="terms_agree">동의하고 시작하기</string>
     <string name="terms_decline">동의하지 않고 로그아웃</string>
-    <string name="auth_social_pending">곧 연결할 예정이에요</string>
     <string name="auth_provider_login_failed">간편 로그인에 실패했어요. 잠시 후 다시 시도해 주세요</string>
     <string name="auth_terms_url" translatable="false">https://invite.genn.club/terms/</string>
     <string name="auth_privacy_url" translatable="false">https://invite.genn.club/privacy/</string>

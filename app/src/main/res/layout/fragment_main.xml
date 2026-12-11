@@ -199,7 +199,9 @@
                     android:layout_height="wrap_content"
                     android:layout_gravity="center_horizontal"
                     android:layout_marginTop="@dimen/space_medium"
-                    android:orientation="horizontal">
+                    android:divider="@drawable/social_button_gap"
+                    android:orientation="horizontal"
+                    android:showDividers="middle">
                     <ImageButton
                         android:id="@+id/auth_social_kakao"
                         android:layout_width="@dimen/social_button_size"
@@ -213,7 +215,6 @@
                         android:id="@+id/auth_social_naver"
                         android:layout_width="@dimen/social_button_size"
                         android:layout_height="@dimen/social_button_size"
-                        android:layout_marginStart="@dimen/space_large"
                         android:background="@drawable/social_circle_naver"
                         android:contentDescription="@string/auth_social_naver"
                         android:padding="@dimen/social_naver_padding"
@@ -223,7 +224,6 @@
                         android:id="@+id/auth_social_google"
                         android:layout_width="@dimen/social_button_size"
                         android:layout_height="@dimen/social_button_size"
-                        android:layout_marginStart="@dimen/space_large"
                         android:background="@drawable/social_circle_google"
                         android:contentDescription="@string/auth_social_google"
                         android:padding="@dimen/social_icon_padding"
