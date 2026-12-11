@@ -93,7 +93,9 @@ public final class RealBackendTripProductUiTest {
 
             onView(withId(R.id.trip_create_action)).perform(click());
             onView(withId(R.id.trip_create_submit)).perform(scrollTo(), click());
-            onView(withId(R.id.trip_create_status)).check(matches(withText(R.string.trip_create_invalid)));
+            onView(withText(R.string.trip_name_required)).check(matches(isDisplayed()));
+            onView(withText(R.string.trip_region_required)).check(matches(isDisplayed()));
+            onView(withId(R.id.trip_dates_error)).check(matches(isDisplayed()));
 
             LocalDate start = LocalDate.now(ZoneOffset.UTC).plusDays(2);
             scenario.onActivity(activity -> {

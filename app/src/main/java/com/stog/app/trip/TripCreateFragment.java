@@ -38,7 +38,6 @@ public final class TripCreateFragment extends Fragment {
             boolean loading = value.kind() == TripViewModel.CreateKind.LOADING;
             binding.tripCreateSubmit.setEnabled(!loading);
             int message = switch (value.kind()) {
-                case INVALID_INPUT -> R.string.trip_create_invalid;
                 case LOADING -> R.string.trip_create_loading;
                 case REQUEST_ID_REUSED -> R.string.trip_create_request_reused;
                 case RETRYABLE_ERROR -> R.string.trip_create_error;
