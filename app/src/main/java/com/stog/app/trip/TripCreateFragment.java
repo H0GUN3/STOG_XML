@@ -28,6 +28,11 @@ public final class TripCreateFragment extends Fragment {
         binding.tripNameInput.setText(draft.name()); binding.tripRegionInput.setText(draft.regionLabel());
         binding.tripStartInput.setText(draft.startDate()); binding.tripEndInput.setText(draft.endDate());
         dates = new TripDatesController(binding.tripDatesCard, binding.tripStartInput, binding.tripEndInput, state);
+        binding.tripNameInput.addTextChangedListener(afterChange(() -> binding.tripNameLayout.setError(null)));
+        binding.tripRegionInput.addTextChangedListener(afterChange(() -> binding.tripRegionLayout.setError(null)));
+        Runnable clearDates = () -> binding.tripDatesError.setVisibility(View.GONE);
+        binding.tripStartInput.addTextChangedListener(afterChange(clearDates));
+        binding.tripEndInput.addTextChangedListener(afterChange(clearDates));
         binding.tripCreateSubmit.setOnClickListener(ignored -> submit());
         model.create().observe(getViewLifecycleOwner(), value -> {
             boolean loading = value.kind() == TripViewModel.CreateKind.LOADING;
@@ -41,6 +46,7 @@ public final class TripCreateFragment extends Fragment {
                 default -> 0;
             };
             binding.tripCreateStatus.setText(message == 0 ? "" : getString(message));
+            if (value.kind() == TripViewModel.CreateKind.INVALID_INPUT) showFieldErrors();
         });
         model.detail().observe(getViewLifecycleOwner(), value -> {
             if (value.kind() == TripViewModel.DetailKind.CONTENT && value.trip() != null && model.consumeCreatedTrip()) {
@@ -56,6 +62,19 @@ public final class TripCreateFragment extends Fragment {
         model.flow().updateDraft(text(binding.tripNameInput), text(binding.tripRegionInput), text(binding.tripStartInput), text(binding.tripEndInput));
         model.persistDraft();
         model.submitCreate();
+    }
+    /** Points at each field the shared create rules reject, so the summary line is not the only hint. */
+    private void showFieldErrors() {
+        binding.tripNameLayout.setError(TripViewModel.validLabel(text(binding.tripNameInput)) ? null : getString(R.string.trip_name_required));
+        binding.tripRegionLayout.setError(TripViewModel.validLabel(text(binding.tripRegionInput)) ? null : getString(R.string.trip_region_required));
+        binding.tripDatesError.setVisibility(TripViewModel.validDates(text(binding.tripStartInput), text(binding.tripEndInput)) ? View.GONE : View.VISIBLE);
+    }
+    private static android.text.TextWatcher afterChange(Runnable action) {
+        return new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence text, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence text, int start, int before, int count) { }
+            @Override public void afterTextChanged(android.text.Editable text) { action.run(); }
+        };
     }
     private static String text(android.widget.EditText input) { return input.getText() == null ? "" : input.getText().toString(); }
     @Override public void onSaveInstanceState(@NonNull Bundle state) {

@@ -5,6 +5,7 @@ import org.junit.Test;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertTrue;
 
 public final class TripFlowStateTest {
     @Test public void normalizedIntentReusesRequestIdUntilInputChangesOrAuthEnds() {
@@ -31,5 +32,14 @@ public final class TripFlowStateTest {
         assertEquals(pending.requestId(), restored.pendingForSubmit().requestId());
         assertFalse(TripViewModel.valid(new TripFlowState.Draft("제주", "제주", "2026-02-30", "2026-03-01")));
         assertFalse(TripViewModel.valid(new TripFlowState.Draft("제주", "제주", "2026-03-02", "2026-03-01")));
+    }
+
+    @Test public void fieldRulesSingleOutEachRejectedField() {
+        assertFalse(TripViewModel.validLabel("  "));
+        assertTrue(TripViewModel.validLabel("제주"));
+        assertFalse(TripViewModel.validLabel("가".repeat(101)));
+        assertFalse(TripViewModel.validDates("", "2026-03-01"));
+        assertTrue(TripViewModel.validDates("2026-03-01", "2026-03-01"));
+        assertFalse(TripViewModel.valid(new TripFlowState.Draft("제주", " ", "2026-03-01", "2026-03-02")));
     }
 }

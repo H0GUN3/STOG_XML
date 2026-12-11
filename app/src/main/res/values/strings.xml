@@ -134,6 +134,9 @@
     <string name="trip_dates_display_format" translatable="false">M월 d일 (E)</string>
     <string name="trip_create_submit">여행 만들기</string>
     <string name="trip_create_invalid">제목, 지역, 올바른 날짜를 모두 입력해 주세요.</string>
+    <string name="trip_name_required">여행 제목을 입력해 주세요.</string>
+    <string name="trip_region_required">지역을 입력해 주세요.</string>
+    <string name="trip_dates_required">시작일과 종료일을 골라 주세요.</string>
     <string name="trip_create_loading">여행을 만들고 있습니다.</string>
     <string name="trip_create_error">여행을 만들지 못했습니다. 같은 내용으로 다시 시도할 수 있습니다.</string>
     <string name="trip_create_request_reused">이 요청은 다른 내용으로 이미 처리되었습니다. 목록을 새로고침해 주세요.</string>

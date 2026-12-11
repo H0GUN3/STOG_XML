@@ -16,7 +16,19 @@
             layout="@layout/view_trip_dates"
             android:layout_width="match_parent"
             android:layout_height="wrap_content" />
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/trip_dates_error"
+            style="@style/TextAppearance.Material3.BodySmall"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_small"
+            android:paddingHorizontal="@dimen/space_medium"
+            android:accessibilityLiveRegion="polite"
+            android:text="@string/trip_dates_required"
+            android:textColor="?attr/colorError"
+            android:visibility="gone" />
         <com.google.android.material.textfield.TextInputLayout
+            android:id="@+id/trip_region_layout"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/space_medium"
@@ -32,6 +44,7 @@
                 android:saveEnabled="true" />
         </com.google.android.material.textfield.TextInputLayout>
         <com.google.android.material.textfield.TextInputLayout
+            android:id="@+id/trip_name_layout"
             android:layout_marginTop="@dimen/space_medium"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

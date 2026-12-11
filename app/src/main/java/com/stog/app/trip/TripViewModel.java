@@ -780,8 +780,13 @@ public final class TripViewModel extends ViewModel {
     private static String optionalSearch(String value) { String normalized = normalizeSearch(value); return normalized.isEmpty() ? null : normalized; }
 
     static boolean valid(TripFlowState.Draft draft) {
-        if (draft.name().isBlank() || draft.regionLabel().isBlank() || draft.name().codePointCount(0, draft.name().length()) > 100 || draft.regionLabel().codePointCount(0, draft.regionLabel().length()) > 100) return false;
-        java.util.Date start = parseDate(draft.startDate()); java.util.Date end = parseDate(draft.endDate());
+        return validLabel(draft.name()) && validLabel(draft.regionLabel()) && validDates(draft.startDate(), draft.endDate());
+    }
+    static boolean validLabel(String value) {
+        return !value.isBlank() && value.codePointCount(0, value.length()) <= 100;
+    }
+    static boolean validDates(String startDate, String endDate) {
+        java.util.Date start = parseDate(startDate); java.util.Date end = parseDate(endDate);
         return start != null && end != null && !start.after(end);
     }
     private static java.util.Date parseDate(String value) {
