@@ -149,6 +149,30 @@
             android:textColor="?attr/colorOnSurfaceVariant"
             android:visibility="gone" />
 
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/ahome_space_14"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="@dimen/ahome_gutter"
+            android:paddingEnd="@dimen/space_small">
+            <com.google.android.material.textview.MaterialTextView
+                style="@style/ahome_section_title"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:paddingVertical="@dimen/ahome_space_10"
+                android:text="@string/home_section_trips" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/home_create_action"
+                style="@style/Widget.STOG.Button.Text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="@dimen/control_min_height"
+                android:text="@string/home_create_next_action" />
+        </LinearLayout>
+
         <com.google.android.material.progressindicator.LinearProgressIndicator
             android:id="@+id/home_progress"
             android:layout_width="match_parent"
@@ -165,13 +189,6 @@
             android:paddingHorizontal="@dimen/ahome_gutter"
             android:orientation="vertical"
             android:visibility="gone">
-            <com.google.android.material.textview.MaterialTextView
-                style="@style/ahome_section_title"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:paddingTop="@dimen/ahome_space_14"
-                android:paddingBottom="@dimen/ahome_space_10"
-                android:text="@string/home_section_trips" />
             <LinearLayout
                 android:id="@+id/home_trip_cards"
                 android:clipChildren="false"
@@ -214,12 +231,6 @@
                 android:gravity="center"
                 android:textAppearance="?attr/textAppearanceBodyMedium"
                 android:textColor="?attr/colorOnSurfaceVariant" />
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/home_create_action"
-                style="@style/Widget.Material3.Button.TextButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/space_small" />
         </LinearLayout>
 
         <LinearLayout
