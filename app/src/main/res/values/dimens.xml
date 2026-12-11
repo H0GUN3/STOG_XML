@@ -18,7 +18,7 @@
     <dimen name="control_min_height">48dp</dimen>
     <dimen name="trip_date_card_corner">@dimen/corner_radius</dimen>
     <dimen name="banner_height">228dp</dimen>
-    <integer name="banner_flip_interval_ms">3000</integer>
+    <integer name="banner_flip_interval_ms">5500</integer>
     <dimen name="home_banner_text_bottom">52dp</dimen>
     <dimen name="home_stat_overlap">-36dp</dimen>
     <dimen name="card_elevation">2dp</dimen>
