@@ -314,21 +314,6 @@
     <string name="home_trip_dates">%1$s ~ %2$s · %3$s</string>
     <string name="home_trip_place">%1$s · %2$d명</string>
     <string name="home_trip_date_format" translatable="false">M.d</string>
-    <string name="post_author_1">민지</string>
-    <string name="post_author_2">도윤</string>
-    <string name="post_author_3">서연</string>
-    <string name="post_place_1">전주 한옥마을</string>
-    <string name="post_place_2">부산 감천문화마을</string>
-    <string name="post_place_3">제주 오름</string>
-    <string name="post_place_4">경주 동궁과 월지</string>
-    <string name="post_place_5">강릉 바닷가 카페</string>
-    <string name="post_place_6">서울 북촌</string>
-    <string name="post_caption_1">단풍 들 때 다시 오길 잘했어요.</string>
-    <string name="post_caption_2">골목마다 색이 달라서 계속 걷게 돼요.</string>
-    <string name="post_caption_3">해 질 무렵 오름은 꼭 올라가 보세요.</string>
-    <string name="post_caption_4">밤에 물에 비치는 모습이 제일 예뻐요.</string>
-    <string name="post_caption_5">파도 소리 들으면서 한참 앉아 있었어요.</string>
-    <string name="post_caption_6">아침 일찍 와야 조용히 걸을 수 있어요.</string>
     <string name="home_greeting">안녕하세요</string>
     <string name="home_greeting_named">안녕하세요, %1$s님</string>
     <string name="home_greeting_body">이번엔 어디로 떠나볼까요?</string>
@@ -540,6 +525,9 @@
     <string name="posts_error">게시물을 불러오지 못했어요.</string>
     <string name="posts_empty">아직 게시물이 없어요</string>
     <string name="posts_empty_body">여행에서 찍은 사진을 공유해 보세요</string>
+    <string name="discover_empty">아직 올라온 기록이 없어요</string>
+    <string name="discover_empty_body">여행에서 찍은 사진을 가장 먼저 올려 보세요</string>
+    <string name="discover_error_body">잠시 후 다시 시도해 주세요</string>
     <string name="liked_posts_empty">좋아요한 게시물이 없어요</string>
     <string name="liked_posts_empty_body">마음에 드는 게시물에 하트를 눌러 모아 보세요</string>
     <string name="post_submit_failed">게시하지 못했어요. 잠시 후 다시 시도해 주세요.</string>
