@@ -34,7 +34,6 @@ import java.util.List;
 
 public final class TripPhotosFragment extends Fragment {
     private static final String ARG_TRIP_ID = "trip_id";
-    private static final int COLUMNS = 3;
 
     private FragmentTripPhotosBinding binding;
     private TripPhotosViewModel model;
@@ -64,7 +63,7 @@ public final class TripPhotosFragment extends Fragment {
     @Override public void onViewCreated(@NonNull View view, @Nullable Bundle state) {
         model = new ViewModelProvider(this).get(TripPhotosViewModel.class);
         adapter = new PhotoAdapter(StogApplication.api(requireContext()), requireArguments().getString(ARG_TRIP_ID), this::show);
-        binding.tripPhotosGrid.setLayoutManager(new GridLayoutManager(requireContext(), COLUMNS));
+        binding.tripPhotosGrid.setLayoutManager(new GridLayoutManager(requireContext(), getResources().getInteger(R.integer.photo_grid_columns)));
         binding.tripPhotosGrid.setAdapter(adapter);
         binding.tripPhotosAdd.setOnClickListener(ignored -> picker.launch(new PickVisualMediaRequest.Builder()
             .setMediaType(ActivityResultContracts.PickVisualMedia.ImageOnly.INSTANCE).build()));
@@ -162,7 +161,7 @@ public final class TripPhotosFragment extends Fragment {
         @NonNull @Override public PhotoHolder onCreateViewHolder(@NonNull ViewGroup parent, int type) {
             ImageView view = (ImageView) LayoutInflater.from(parent.getContext()).inflate(R.layout.item_trip_photo, parent, false);
             int gap = parent.getResources().getDimensionPixelSize(R.dimen.trip_photo_gap);
-            view.getLayoutParams().height = parent.getWidth() / COLUMNS - 2 * gap;
+            view.getLayoutParams().height = parent.getWidth() / parent.getResources().getInteger(R.integer.photo_grid_columns) - 2 * gap;
             return new PhotoHolder(view);
         }
         @Override public void onBindViewHolder(@NonNull PhotoHolder holder, int position) {

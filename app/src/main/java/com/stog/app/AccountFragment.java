@@ -23,9 +23,8 @@ import com.stog.app.social.SocialViewModel;
 
 import java.util.List;
 
-/** A user's profile (mine when no user id is given): avatar, name, bio, counts and a three-column grid of their posts. */
+/** A user's profile (mine when no user id is given): avatar, name, bio, counts and a grid of their posts (three columns on phones). */
 public final class AccountFragment extends Fragment {
-    private static final int COLUMNS = 3;
     private static final float INACTIVE_TAB = 0.4f;
     private static final String USER = "user";
     private static final String PRIVATE_TAB = "private_tab";
@@ -71,16 +70,17 @@ public final class AccountFragment extends Fragment {
             else social.setFollowing(shown.userId(), !shown.isFollowing());
         }, value -> privateTab = value);
         adapter.select(privateTab);
-        GridLayoutManager layout = new GridLayoutManager(requireContext(), COLUMNS);
+        int columns = getResources().getInteger(R.integer.photo_grid_columns);
+        GridLayoutManager layout = new GridLayoutManager(requireContext(), columns);
         layout.setSpanSizeLookup(new GridLayoutManager.SpanSizeLookup() {
-            @Override public int getSpanSize(int position) { return adapter.getItemViewType(position) == ProfileAdapter.PHOTO ? 1 : COLUMNS; }
+            @Override public int getSpanSize(int position) { return adapter.getItemViewType(position) == ProfileAdapter.PHOTO ? 1 : columns; }
         });
         binding.accountContent.setLayoutManager(layout);
         binding.accountContent.setAdapter(adapter);
         binding.accountContent.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override public void onScrolled(@NonNull RecyclerView list, int dx, int dy) {
                 String feed = shownFeed();
-                if (dy > 0 && feed != null && layout.findLastVisibleItemPosition() >= adapter.getItemCount() - COLUMNS) social.loadFeed(feed, true);
+                if (dy > 0 && feed != null && layout.findLastVisibleItemPosition() >= adapter.getItemCount() - columns) social.loadFeed(feed, true);
             }
         });
         social.profile(profileKey()).observe(getViewLifecycleOwner(), profileState -> {
@@ -124,8 +124,7 @@ public final class AccountFragment extends Fragment {
             Social.Profile shown = state == null ? null : state.profile();
             if (shown == null) return;
             String[] items = {getString(shown.isBlocked() ? R.string.user_unblock : R.string.user_block)};
-            AppWindowBars.show(new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
-                .setItems(items, (dialog, which) -> setBlocked(shown, !shown.isBlocked())).create());
+            ListSheet.show(this, 0, items, new int[] {R.drawable.ic_block_24}, which -> setBlocked(shown, !shown.isBlocked()));
             return;
         }
         SheetAccountMoreBinding sheet = SheetAccountMoreBinding.inflate(getLayoutInflater());
@@ -146,7 +145,7 @@ public final class AccountFragment extends Fragment {
         sheet.sheetInviteApp.setOnClickListener(ignored -> {
             dialog.dismiss();
             moreSheet = InviteShareSheet.show(this, "https://" + BuildConfig.STOG_INVITE_HOST + "/app",
-                R.string.app_invite_sheet_title, R.string.app_invite_sheet_body, null);
+                R.string.app_invite_sheet_title, 0, null);
         });
         sheet.sheetLoginMethods.setOnClickListener(ignored -> {
             dialog.dismiss();
@@ -308,7 +307,7 @@ public final class AccountFragment extends Fragment {
         @NonNull @Override public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int type) {
             LayoutInflater inflater = LayoutInflater.from(parent.getContext());
             View view = inflater.inflate(type == HEADER ? R.layout.item_profile_header : type == EMPTY ? R.layout.item_profile_empty : R.layout.item_profile_photo, parent, false);
-            if (type == PHOTO) view.getLayoutParams().height = parent.getMeasuredWidth() / COLUMNS;
+            if (type == PHOTO) view.getLayoutParams().height = parent.getMeasuredWidth() / parent.getResources().getInteger(R.integer.photo_grid_columns);
             return new RecyclerView.ViewHolder(view) { };
         }
 

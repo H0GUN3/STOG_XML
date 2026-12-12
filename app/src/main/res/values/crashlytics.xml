@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Crashlytics runs without its Gradle plugin (FirebaseApp is built from BuildConfig, not google-services.json), so no
+     build ID is generated; this tells the SDK not to require one. Kept explicitly because R8 would strip it otherwise. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@bool/com_crashlytics_RequireBuildId">
+    <bool name="com.crashlytics.RequireBuildId">false</bool>
+</resources>

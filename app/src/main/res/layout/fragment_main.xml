@@ -19,7 +19,7 @@
             android:orientation="vertical">
 
             <LinearLayout
-                android:layout_width="match_parent"
+                style="@style/content_column"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
                 android:paddingHorizontal="@dimen/screen_padding_horizontal"
@@ -295,7 +295,7 @@
         android:visibility="gone">
 
         <FrameLayout
-            android:layout_width="match_parent"
+            style="@style/content_column"
             android:layout_height="0dp"
             android:layout_weight="1">
 
@@ -378,7 +378,7 @@
         android:focusable="true"
         android:visibility="gone">
         <LinearLayout
-            android:layout_width="match_parent"
+            style="@style/content_column"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="vertical"

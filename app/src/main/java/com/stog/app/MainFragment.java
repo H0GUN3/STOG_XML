@@ -97,6 +97,7 @@ public final class MainFragment extends Fragment {
         super.onViewCreated(view, state);
         auth = new ViewModelProvider(requireActivity(), new AuthViewModel.Factory(requireContext())).get(AuthViewModel.class);
         trips = new ViewModelProvider(this, new TripViewModel.Factory(this, auth.api())).get(TripViewModel.class);
+        if (pendingInvitationInput != null) auth.rememberInvitation(pendingInvitationInput);
         social = new ViewModelProvider(requireActivity()).get(SocialViewModel.class);
         social.unread().observe(getViewLifecycleOwner(), this::showUnread);
         account = new ViewModelProvider(requireActivity(), new com.stog.app.auth.AccountViewModel.Factory(requireContext()))
@@ -407,6 +408,7 @@ public final class MainFragment extends Fragment {
         Context context = getContext();
         if (token != null && context != null) markInvitationOffered(context, token);
         pendingInvitationInput = raw;
+        if (auth == null) return; // view not created yet: onViewCreated and the sign-in render pick it up
         if (!signedIn) auth.rememberInvitation(raw);
         if (signedIn && trips.prepareJoin(raw)) {
             pendingInvitationInput = null;

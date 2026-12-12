@@ -110,6 +110,31 @@ final class PushService {
         }
     }
 
+    /** One update notice to every phone with a live sign-in; the app ignores it when it already runs this version. */
+    void appUpdate(String versionName) {
+        if (signingKey == null) return;
+        sender.execute(() -> {
+            try {
+                List<String> tokens = jdbc.queryForList("SELECT DISTINCT p.token FROM push_token p JOIN auth_session s ON s.id=p.session_id "
+                    + "WHERE s.revoked_at IS NULL AND s.absolute_expires_at>clock_timestamp()", String.class);
+                if (tokens.isEmpty()) return;
+                String bearer = accessToken();
+                Map<String, String> data = Map.of("type", "APP_UPDATE", "version_name", versionName);
+                for (String token : tokens) {
+                    try {
+                        send(bearer, token, data);
+                    } catch (IOException failure) {
+                        logger.warn("Update push failed: {}", failure.getClass().getSimpleName());
+                    }
+                }
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            } catch (Exception failure) {
+                logger.warn("Update push failed: {}", failure.getClass().getSimpleName());
+            }
+        });
+    }
+
     private void deliver(List<UUID> ids) {
         for (UUID id : ids) {
             try {

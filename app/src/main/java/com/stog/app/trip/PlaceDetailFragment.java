@@ -23,7 +23,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.google.android.material.color.MaterialColors;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.stog.app.databinding.ItemPlaceFieldBinding;
 
 public final class PlaceDetailFragment extends Fragment {
@@ -134,8 +133,9 @@ public final class PlaceDetailFragment extends Fragment {
         if (open.isEmpty()) { binding.placeSaveStatus.setText(R.string.place_save_no_trips); return; }
         CharSequence[] names = new CharSequence[open.size()];
         for (int i = 0; i < open.size(); i++) names[i] = open.get(i).name() == null ? getString(R.string.trip_title_missing) : open.get(i).name();
-        new MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.place_save_pick_trip)
-            .setItems(names, (dialog, which) -> model.saveSelectedPlaceTo(open.get(which).tripId())).show();
+        int[] icons = new int[names.length];
+        java.util.Arrays.fill(icons, R.drawable.ic_trips_24);
+        com.stog.app.ListSheet.show(this, R.string.place_save_pick_trip, names, icons, which -> model.saveSelectedPlaceTo(open.get(which).tripId()));
     }
     private String fallback(String value, int resource) { return value == null ? getString(resource) : value; }
     private void renderSave(TripViewModel.PlaceSaveState state) {

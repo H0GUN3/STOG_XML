@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingHorizontal="@dimen/screen_padding_horizontal"
+    android:paddingTop="@dimen/asocial_space_16"
+    android:paddingBottom="@dimen/space_large">
+    <View
+        android:layout_width="@dimen/space_extra_large"
+        android:layout_height="@dimen/ahome_space_4"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginBottom="@dimen/space_medium"
+        android:importantForAccessibility="no"
+        android:background="?attr/colorOutlineVariant" />
+    <com.google.android.material.textview.MaterialTextView
+        android:id="@+id/sheet_list_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="@dimen/space_small"
+        android:textAppearance="?attr/textAppearanceTitleMedium" />
+    <LinearLayout
+        android:id="@+id/sheet_list_items"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical" />
+</LinearLayout>

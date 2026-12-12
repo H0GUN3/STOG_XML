@@ -49,7 +49,6 @@ import java.util.concurrent.Executors;
 public final class PostComposeFragment extends Fragment {
     private static final String STATE_WRITING = "writing";
     private static final String STATE_FOCUS = "focus";
-    private static final int GALLERY_COLUMNS = 4;
     private static final int THUMB_CACHE = 160;
     private static final int PAGE_CACHE = 3;
     private FragmentPostComposeBinding binding;
@@ -102,9 +101,11 @@ public final class PostComposeFragment extends Fragment {
     }
 
     private void bindGallery() {
-        binding.composeHero.getLayoutParams().height = getResources().getDisplayMetrics().widthPixels;
+        // Square preview of the content column: full width on phones, the capped column on wide screens.
+        binding.composeHero.getLayoutParams().height = Math.min(getResources().getDisplayMetrics().widthPixels,
+            getResources().getDimensionPixelSize(R.dimen.content_max_width));
         GalleryAdapter gallery = new GalleryAdapter();
-        binding.composeGallery.setLayoutManager(new GridLayoutManager(requireContext(), GALLERY_COLUMNS));
+        binding.composeGallery.setLayoutManager(new GridLayoutManager(requireContext(), getResources().getInteger(R.integer.gallery_grid_columns)));
         binding.composeGallery.setAdapter(gallery);
         DraftAdapter drafts = new DraftAdapter();
         binding.composeImages.setPadding(0, 0, 0, 0);
@@ -275,7 +276,7 @@ public final class PostComposeFragment extends Fragment {
 
         @NonNull @Override public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int type) {
             ItemGalleryPhotoBinding view = ItemGalleryPhotoBinding.inflate(getLayoutInflater(), parent, false);
-            view.getRoot().getLayoutParams().height = parent.getMeasuredWidth() / GALLERY_COLUMNS;
+            view.getRoot().getLayoutParams().height = parent.getMeasuredWidth() / getResources().getInteger(R.integer.gallery_grid_columns);
             return new RecyclerView.ViewHolder(view.getRoot()) { };
         }
 

@@ -68,6 +68,14 @@ public final class StogPushService extends FirebaseMessagingService {
         Map<String, String> data = message.getData();
         String type = data.get("type");
         if (type == null) return;
+        if ("APP_UPDATE".equals(type)) {
+            String version = data.getOrDefault("version_name", "");
+            if (AppUpdate.newer(version, BuildConfig.VERSION_NAME)) {
+                show("app_update", getString(R.string.notification_app_update, version), 2,
+                    new Intent(this, MainActivity.class).putExtra(AppUpdate.EXTRA_CHECK, true));
+            }
+            return;
+        }
         String actor = data.getOrDefault("actor_name", "");
         if ("PLACE_IMPORTED".equals(type)) {
             String jobId = data.get("import_job_id");
@@ -81,7 +89,8 @@ public final class StogPushService extends FirebaseMessagingService {
             case "TRIP_MEMBER_JOINED" -> getString(R.string.notification_trip_joined, actor, data.getOrDefault("trip_name", ""));
             default -> null;
         };
-        if (text != null) show(data.getOrDefault("notification_id", type), text);
+        if (text != null) show(data.getOrDefault("notification_id", type), text, 1,
+            new Intent(this, MainActivity.class).putExtra(EXTRA_OPEN_NOTIFICATIONS, true));
     }
 
     private String importText(Map<String, String> data) {
@@ -94,16 +103,15 @@ public final class StogPushService extends FirebaseMessagingService {
         return count == 1 ? getString(R.string.place_import_notice_one, first) : getString(R.string.place_import_notice_many, first, count);
     }
 
-    private void show(String tag, String text) {
+    private void show(String tag, String text, int requestCode, Intent open) {
         NotificationManagerCompat manager = NotificationManagerCompat.from(this);
         if (!manager.areNotificationsEnabled()) return;
         if (Build.VERSION.SDK_INT >= 26) {
             getSystemService(NotificationManager.class).createNotificationChannel(
                 new NotificationChannel(CHANNEL, getString(R.string.push_channel_name), NotificationManager.IMPORTANCE_DEFAULT));
         }
-        Intent open = new Intent(this, MainActivity.class).putExtra(EXTRA_OPEN_NOTIFICATIONS, true)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        PendingIntent tap = PendingIntent.getActivity(this, 1, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        PendingIntent tap = PendingIntent.getActivity(this, requestCode, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         try {
             manager.notify(tag, 0, new NotificationCompat.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_cell_24)
                 .setContentTitle(getString(R.string.app_name)).setContentText(text).setStyle(new NotificationCompat.BigTextStyle().bigText(text))

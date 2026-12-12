@@ -45,11 +45,12 @@ final class PostActions implements PostAdapter.Actions {
         boolean mine = me != null && me.profile() != null && me.profile().userId().equals(post.author().userId());
         String[] items = mine ? new String[] {owner.getString(R.string.post_edit), owner.getString(R.string.post_delete)}
             : new String[] {owner.getString(R.string.post_report), owner.getString(R.string.user_block)};
-        AppWindowBars.show(new MaterialAlertDialogBuilder(owner.requireContext()).setItems(items, (dialog, which) -> {
+        int[] icons = mine ? new int[] {R.drawable.profile_edit, R.drawable.adetail_trash} : new int[] {R.drawable.ic_flag_24, R.drawable.ic_block_24};
+        ListSheet.show(owner, 0, items, icons, which -> {
             if (mine) { if (which == 0) edit(post); else confirmDelete(post); }
             else if (which == 0) report(post);
             else block(post.author());
-        }).create());
+        });
     }
 
     private void edit(Social.Post post) {

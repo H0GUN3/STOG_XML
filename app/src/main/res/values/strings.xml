@@ -216,7 +216,6 @@
     <string name="trip_share_sheet_body">이 초대 링크는 24시간 동안 열려 있어요.</string>
     <string name="app_invite_action">STOG 초대하기</string>
     <string name="app_invite_sheet_title">친구를 STOG에 초대하기</string>
-    <string name="app_invite_sheet_body">여행 없이 앱 설치와 가입만 안내하는 링크예요.</string>
 
     <string name="trip_add_place_action">장소 추가</string>
     <string name="place_search_title">장소 찾기</string>
@@ -516,6 +515,14 @@
     <string name="profile_followers">팔로워</string>
     <string name="profile_following">팔로잉</string>
     <string name="push_channel_name">좋아요·댓글·여행 소식</string>
+    <string name="notification_app_update">STOG %1$s 버전이 나왔어요. 눌러서 업데이트해 주세요.</string>
+    <string name="app_update_title">새 버전 %1$s</string>
+    <string name="app_update_body_default">새 버전이 나왔어요. 지금 업데이트할까요?</string>
+    <string name="app_update_now">업데이트</string>
+    <string name="app_update_later">나중에</string>
+    <string name="app_update_downloading">업데이트 파일을 받고 있어요. 다 받으면 설치 화면이 열려요.</string>
+    <string name="app_update_download_title">STOG %1$s 업데이트</string>
+    <string name="app_update_failed">업데이트 파일을 받지 못했어요. 잠시 뒤 다시 시도해 주세요.</string>
     <string name="notification_user_followed">%1$s님이 회원님을 팔로우해요.</string>
     <string name="notification_place_imported">공유한 내용에서 장소 %1$d곳을 찾았어요. 눌러서 여행에 담아 보세요.</string>
     <string name="notification_place_import_empty">공유한 내용에서 장소를 찾지 못했어요.</string>

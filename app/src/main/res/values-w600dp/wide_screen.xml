@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tablets and unfolded foldables: content stays a centered 600dp column. Photo heights keep the phone proportion
+     (phone dimen x 600 / 412dp reference width) and grids add columns so tiles stay near their phone size. -->
+<resources>
+    <dimen name="ahome_hero_height">437dp</dimen>
+    <dimen name="travel_detail_cover_height">524dp</dimen>
+    <integer name="photo_grid_columns">4</integer>
+    <integer name="gallery_grid_columns">6</integer>
+    <style name="content_column" parent="">
+        <item name="android:layout_width">@dimen/content_max_width</item>
+        <item name="android:layout_gravity">center_horizontal</item>
+    </style>
+</resources>

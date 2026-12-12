@@ -12,6 +12,7 @@ public final class StogApplication extends Application {
     @Override public void onCreate() {
         super.onCreate();
         StogPushService.initialize(this);
+        if (StogPushService.configured()) CrashReports.install();
         if (!BuildConfig.KAKAO_NATIVE_APP_KEY.isEmpty()) com.kakao.sdk.common.KakaoSdk.init(this, BuildConfig.KAKAO_NATIVE_APP_KEY);
         if (naverConfigured()) {
             com.navercorp.nid.NidOAuth.INSTANCE.initialize(this, BuildConfig.NAVER_CLIENT_ID, BuildConfig.NAVER_CLIENT_SECRET,

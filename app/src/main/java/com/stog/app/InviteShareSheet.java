@@ -21,16 +21,18 @@ public final class InviteShareSheet {
 
     /**
      * Shows the sheet for {@code link}. {@code tripToken} is set only for a trip invite, so the sender's own copied link is not
-     * offered back as a "join this invite?" prompt. The caller keeps the returned dialog and dismisses it in onDestroyView.
+     * offered back as a "join this invite?" prompt. {@code body} 0 hides the explanation line. The caller keeps the returned
+     * dialog and dismisses it in onDestroyView. The KakaoTalk row shows whenever the app key is set: an install check can miss
+     * an installed KakaoTalk, and a failed share already falls back to the chooser.
      */
     public static BottomSheetDialog show(Fragment fragment, String link, @StringRes int title, @StringRes int body, @Nullable String tripToken) {
         Context context = fragment.requireContext();
-        boolean kakao = !BuildConfig.KAKAO_NATIVE_APP_KEY.isEmpty() && ShareClient.getInstance().isKakaoTalkSharingAvailable(context);
+        boolean kakao = !BuildConfig.KAKAO_NATIVE_APP_KEY.isEmpty();
         SheetTripShareBinding sheet = SheetTripShareBinding.inflate(fragment.getLayoutInflater());
         BottomSheetDialog dialog = new BottomSheetDialog(context);
         dialog.setContentView(sheet.getRoot());
         sheet.shareTitle.setText(title);
-        sheet.shareBody.setText(body);
+        if (body == 0) sheet.shareBody.setVisibility(View.GONE); else sheet.shareBody.setText(body);
         sheet.shareKakao.setVisibility(kakao ? View.VISIBLE : View.GONE);
         sheet.shareKakao.setOnClickListener(ignored -> { dialog.dismiss(); shareWithKakao(fragment, link); });
         sheet.shareCopy.setOnClickListener(ignored -> { dialog.dismiss(); copy(context, link, tripToken); });

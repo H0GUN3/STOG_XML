@@ -115,19 +115,19 @@ public final class TripDetailFragment extends Fragment {
         TripViewModel.DetailState state = model.detail().getValue();
         if (state == null || state.trip() == null) return;
         boolean admin = "ADMIN".equals(state.trip().role());
-        List<CharSequence> labels = new ArrayList<>(); List<Runnable> actions = new ArrayList<>();
-        if (coverSelectEnabled) { labels.add(getText(R.string.trip_cover_select)); actions.add(this::pickCover); }
-        if (coverUploadEnabled) { labels.add(getText(R.string.trip_cover_upload)); actions.add(model::submitCover); }
-        if (coverRemoveEnabled) { labels.add(getText(R.string.trip_cover_remove)); actions.add(() -> confirm(R.string.trip_confirm_cover_remove_title, model::removeCover)); }
-        labels.add(getText(R.string.trip_edit_action)); actions.add(() -> open(new TripEditFragment()));
-        if (admin) { labels.add(getText(R.string.trip_members_action)); actions.add(() -> open(new TripMembersFragment())); }
-        if (admin) { labels.add(getText(R.string.trip_stop_share_action)); actions.add(model::stopInvitation); }
-        if (admin) { labels.add(getText(R.string.trip_delete_action)); actions.add(() -> confirm(R.string.trip_confirm_delete_title, model::deleteTrip)); }
-        else { labels.add(getText(R.string.trip_leave_action)); actions.add(() -> confirm(R.string.trip_confirm_leave_title, model::leaveTrip)); }
+        List<CharSequence> labels = new ArrayList<>(); List<Integer> icons = new ArrayList<>(); List<Runnable> actions = new ArrayList<>();
+        if (coverSelectEnabled) { labels.add(getText(R.string.trip_cover_select)); icons.add(R.drawable.ic_image_24); actions.add(this::pickCover); }
+        if (coverUploadEnabled) { labels.add(getText(R.string.trip_cover_upload)); icons.add(R.drawable.ic_arrow_up_24); actions.add(model::submitCover); }
+        if (coverRemoveEnabled) { labels.add(getText(R.string.trip_cover_remove)); icons.add(R.drawable.ic_close_24); actions.add(() -> confirm(R.string.trip_confirm_cover_remove_title, model::removeCover)); }
+        labels.add(getText(R.string.trip_edit_action)); icons.add(R.drawable.profile_edit); actions.add(() -> open(new TripEditFragment()));
+        if (admin) { labels.add(getText(R.string.trip_members_action)); icons.add(R.drawable.ic_person_24); actions.add(() -> open(new TripMembersFragment())); }
+        if (admin) { labels.add(getText(R.string.trip_stop_share_action)); icons.add(R.drawable.ic_link_off_24); actions.add(model::stopInvitation); }
+        if (admin) { labels.add(getText(R.string.trip_delete_action)); icons.add(R.drawable.adetail_trash); actions.add(() -> confirm(R.string.trip_confirm_delete_title, model::deleteTrip)); }
+        else { labels.add(getText(R.string.trip_leave_action)); icons.add(R.drawable.profile_logout); actions.add(() -> confirm(R.string.trip_confirm_leave_title, model::leaveTrip)); }
         if (moreDialog != null) moreDialog.dismiss();
-        moreDialog = new MaterialAlertDialogBuilder(requireContext())
-            .setItems(labels.toArray(new CharSequence[0]), (dialog, which) -> actions.get(which).run()).create();
-        AppWindowBars.show(moreDialog);
+        int[] iconIds = new int[icons.size()];
+        for (int index = 0; index < iconIds.length; index++) iconIds[index] = icons.get(index);
+        moreDialog = com.stog.app.ListSheet.show(this, 0, labels.toArray(new CharSequence[0]), iconIds, which -> actions.get(which).run());
     }
     private void pickCover() { long selection = ++selectionGeneration; Uri injected = BuildConfig.DEBUG ? debugPickerUri : null; if (injected != null) selectedDocument(injected, selection); else picker.launch(new String[]{"image/*"}); }
     private void selectedDocument(Uri uri) { selectedDocument(uri, selectionGeneration); }
@@ -377,8 +377,10 @@ public final class TripDetailFragment extends Fragment {
         if (days.isEmpty() || state.planVersion() < 0) return;
         String[] labels = new String[days.size()];
         for (int index = 0; index < days.size(); index++) labels[index] = dayLabel(index, days.get(index));
-        AppWindowBars.show(new MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.schedule_pick_day)
-            .setItems(labels, (dialog, which) -> schedule.place(tripItemId, days.get(which).toString(), null, state.planVersion(), model::loadDetail)).create());
+        int[] icons = new int[labels.length];
+        java.util.Arrays.fill(icons, R.drawable.ic_calendar_24);
+        com.stog.app.ListSheet.show(this, R.string.schedule_pick_day, labels, icons,
+            which -> schedule.place(tripItemId, days.get(which).toString(), null, state.planVersion(), model::loadDetail));
     }
 
     private void renderSchedule(TripScheduleViewModel.State state) {

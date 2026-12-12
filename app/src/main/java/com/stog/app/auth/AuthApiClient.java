@@ -474,7 +474,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
     }
     private JsonResult jsonNow(String method, String path, JSONObject body, long generation) {
         if (!path.startsWith("/api/records") && !path.startsWith("/api/record-sessions") && !path.startsWith("/api/trips/") && !path.startsWith("/api/me/") && !path.equals("/api/me")
-                && !path.startsWith("/api/users/") && !path.startsWith("/api/posts") && !path.startsWith("/api/notifications")) throw new IllegalArgumentException("Unsupported JSON path");
+                && !path.startsWith("/api/users/") && !path.startsWith("/api/posts") && !path.startsWith("/api/notifications") && !path.equals("/api/app/latest")) throw new IllegalArgumentException("Unsupported JSON path");
         try {
             ProtectedResponse response = protectedResponse(method, path, body, generation);
             return response.authEnded() ? JsonResult.of(JsonOutcome.AUTH_ENDED) : jsonResult(response.response());

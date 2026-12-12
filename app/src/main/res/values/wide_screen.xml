@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Phone defaults. values-w600dp caps the content column and scales what is sized to that column. -->
+<resources>
+    <dimen name="content_max_width">600dp</dimen>
+    <integer name="photo_grid_columns">3</integer>
+    <integer name="gallery_grid_columns">4</integer>
+    <style name="content_column" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_gravity">center_horizontal</item>
+    </style>
+</resources>
