@@ -484,6 +484,11 @@ public final class MainFragment extends Fragment {
     void openPhotoLocation(double latitude, double longitude) { open(PhotoLocationFragment.create(latitude, longitude)); }
     void openProfileEdit() { open(new ProfileEditFragment()); }
     void openTrip(String tripId) { trips.select(tripId); open(new TripDetailFragment()); }
+    /** After a place is saved, show that trip's basket in place of the search and detail screens that led there. */
+    public void openTripBasket(String tripId) {
+        getChildFragmentManager().popBackStack(null, androidx.fragment.app.FragmentManager.POP_BACK_STACK_INCLUSIVE);
+        openTrip(tripId);
+    }
     void openImportJob(String jobId) { trips.openImportJob(jobId); social.markImportRead(jobId); open(new PlaceImportFragment()); }
 
     /**

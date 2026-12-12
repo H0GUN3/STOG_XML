@@ -30,6 +30,8 @@ public final class PlaceDetailFragment extends Fragment {
     private TripViewModel model;
     private MapView map;
 
+    /** Set when the user presses save here, so the resulting CREATED moves to that trip's basket exactly once. */
+    private boolean leaveOnCreated;
     @Override public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle state) { binding = FragmentPlaceDetailBinding.inflate(inflater, container, false); return binding.getRoot(); }
     @Override public void onViewCreated(@NonNull View view, @Nullable Bundle state) {
         model = new ViewModelProvider(requireParentFragment()).get(TripViewModel.class);
@@ -125,6 +127,7 @@ public final class PlaceDetailFragment extends Fragment {
         row.fieldLabel.setText(label); row.fieldValue.setText(value);
     }
     private void onSave() {
+        leaveOnCreated = true;
         if (!model.placePicksTrip()) { model.saveSelectedPlace(); return; }
         TripViewModel.ListState trips = model.list().getValue();
         if (trips == null || trips.kind() == TripViewModel.ListKind.IDLE || trips.kind() == TripViewModel.ListKind.LOADING) { model.loadTrips(); binding.placeSaveStatus.setText(R.string.place_save_trips_loading); return; }
@@ -141,6 +144,15 @@ public final class PlaceDetailFragment extends Fragment {
     private void renderSave(TripViewModel.PlaceSaveState state) {
         boolean saving = state.kind() == TripViewModel.PlaceSaveKind.SAVING;
         TripViewModel.DetailState trip = model.detail().getValue();
+        if (state.kind() == TripViewModel.PlaceSaveKind.CREATED && leaveOnCreated && model.selectedTripId() != null && requireParentFragment() instanceof com.stog.app.MainFragment main) {
+            // Only the save started here moves on; the stored CREATED state seen again on return must not reopen the basket.
+            leaveOnCreated = false;
+            String done = trip != null && trip.trip() != null && trip.trip().name() != null ? getString(R.string.place_save_created_in, trip.trip().name()) : getString(R.string.place_save_created);
+            android.widget.Toast.makeText(requireContext().getApplicationContext(), done, android.widget.Toast.LENGTH_SHORT).show();
+            main.openTripBasket(model.selectedTripId());
+            return;
+        }
+        if (state.kind() != TripViewModel.PlaceSaveKind.SAVING && state.kind() != TripViewModel.PlaceSaveKind.IDLE) leaveOnCreated = false;
         if (state.kind() == TripViewModel.PlaceSaveKind.CREATED && trip != null && trip.trip() != null && trip.trip().name() != null) { binding.placeSaveStatus.setText(getString(R.string.place_save_created_in, trip.trip().name())); updateSaveEnabled(); return; }
         int message = switch (state.kind()) { case SAVING -> R.string.place_save_saving; case CREATED -> R.string.place_save_created; case ALREADY_EXISTS -> R.string.place_save_exists; case VERSION_CONFLICT -> R.string.place_save_conflict; case TRIP_ENDED -> R.string.place_save_trip_ended; case TRIP_INACCESSIBLE -> R.string.place_save_trip_inaccessible; case RETRYABLE_ERROR -> R.string.place_save_error; case AUTH_ENDED -> R.string.place_search_auth_ended; default -> 0; };
         binding.placeSaveStatus.setText(message == 0 ? "" : getString(message)); updateSaveEnabled();
