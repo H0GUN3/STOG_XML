@@ -580,7 +580,8 @@
     <string name="discover_error_body">잠시 후 다시 시도해 주세요</string>
     <string name="liked_posts_empty">좋아요한 게시물이 없어요</string>
     <string name="liked_posts_empty_body">마음에 드는 게시물에 하트를 눌러 모아 보세요</string>
-    <string name="post_submit_failed">게시하지 못했어요. 잠시 후 다시 시도해 주세요.</string>
+    <string name="post_submit_failed">게시하지 못했어요. 게시를 다시 누르면 고른 사진 그대로 다시 올려요.</string>
+    <string name="post_uploading">사진 %1$d장을 올리는 중이에요</string>
     <string name="post_open_location">사진 위치 보기</string>
     <string name="trip_map_expand">지도 크게 보기</string>
     <string name="trip_map_filter_all">전체</string>

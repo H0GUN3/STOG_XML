@@ -31,6 +31,8 @@ import java.util.concurrent.Executors;
 
 public final class AuthApiClient implements AuthStateMachine.SessionGateway, AutoCloseable {
     private static final int TIMEOUT_MILLIS = 10_000;
+    /** Several photos are stored and resized before the server answers, which can outlast the plain request timeout on a phone line. */
+    private static final int UPLOAD_TIMEOUT_MILLIS = 60_000;
     private static final int MAX_RESPONSE_BYTES = 32_768;
     private static final int MAX_PLACE_RESPONSE_BYTES = 256 * 1024;
     private static final int MAX_DISPLAY_BYTES = 4 * 1024 * 1024;
@@ -1187,7 +1189,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         length += end.length;
         HttpURLConnection connection = (HttpURLConnection) URI.create(baseUri + path).toURL().openConnection(); activeConnection = connection;
         try {
-            connection.setConnectTimeout(TIMEOUT_MILLIS); connection.setReadTimeout(TIMEOUT_MILLIS); connection.setInstanceFollowRedirects(false); connection.setRequestMethod(method); connection.setRequestProperty("Accept", "application/json"); connection.setRequestProperty("Authorization", "Bearer " + bearer); connection.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary); connection.setUseCaches(false); connection.setDoOutput(true);
+            connection.setConnectTimeout(TIMEOUT_MILLIS); connection.setReadTimeout(UPLOAD_TIMEOUT_MILLIS); connection.setInstanceFollowRedirects(false); connection.setRequestMethod(method); connection.setRequestProperty("Accept", "application/json"); connection.setRequestProperty("Authorization", "Bearer " + bearer); connection.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary); connection.setUseCaches(false); connection.setDoOutput(true);
             connection.setFixedLengthStreamingMode(length);
             try (OutputStream output = connection.getOutputStream()) {
                 byte[] buffer = new byte[8192];
