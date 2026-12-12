@@ -265,13 +265,14 @@ public final class StogMap {
     }
 
     /**
-     * CELL maps only: the base map steps back so the cells and groups stand out. Roads and shields appear from city zoom, place names
-     * and POIs give way to the group names until city zoom, and region borders fade.
+     * CELL maps only: the base map steps back so the cells and groups stand out. Roads and shields appear from city zoom, minor place
+     * names and POIs give way to the group names, and region borders fade. 시도 and major city names stay at every zoom, so a zoomed-out
+     * map still says where each group is.
      */
     private static void simplifyBaseMap(Style style) {
         for (com.mapbox.maps.StyleObjectInfo layer : style.getStyleLayers()) {
             String id = layer.getId();
-            if (id.startsWith("road-") || id.startsWith("bridge-") || id.startsWith("tunnel-") || id.equals("settlement-major-label"))
+            if (id.startsWith("road-") || id.startsWith("bridge-") || id.startsWith("tunnel-"))
                 style.setStyleLayerProperty(id, "minzoom", com.mapbox.bindgen.Value.valueOf(9.0));
             if (id.equals("country-label") || id.equals("settlement-minor-label") || id.equals("settlement-subdivision-label") || id.equals("poi-label")
                     || id.endsWith("-shield") || id.equals("road-label") || id.equals("road-number-shield"))
@@ -431,7 +432,8 @@ public final class StogMap {
             Expression level = Expression.eq(Expression.get(GROUP_ZOOM), Expression.literal(zoom));
             // Above this zoom range the cell's own photo hexagon takes over; a marker on top of it would draw the cell twice.
             LayerUtils.addLayer(style, new SymbolLayer(CELL_GROUP_LAYER + step, CELL_GROUP_SOURCE).filter(level)
-                .iconImage(Expression.get(GROUP_IMAGE)).iconAllowOverlap(true).iconIgnorePlacement(true)
+                // Markers always draw but still claim their space, so a base-map place name that would sit under one is dropped.
+                .iconImage(Expression.get(GROUP_IMAGE)).iconAllowOverlap(true).iconIgnorePlacement(false)
                 .symbolSortKey(Expression.get(GROUP_COUNT)).minZoom(zoom).maxZoom(zoom + GROUP_ZOOM_STEP));
             if (named && zoom < CELL_NAME_MAX_ZOOM) addNameLayer(context, style, CELL_GROUP_NAME_LAYER + step, level).minZoom(zoom).maxZoom(zoom + GROUP_ZOOM_STEP);
         }
