@@ -187,7 +187,9 @@ public final class PostAdapter extends RecyclerView.Adapter<PostAdapter.Holder> 
 
         @NonNull @Override public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int type) {
             ImageView image = (ImageView) LayoutInflater.from(parent.getContext()).inflate(R.layout.item_post_photo, parent, false);
-            image.setLayoutParams(new RecyclerView.LayoutParams(parent.getMeasuredWidth(), ViewGroup.LayoutParams.MATCH_PARENT));
+            // Full width from the list's own measure: a holder created before the feed was measured again (after returning from another
+            // app) must not keep a stale or zero width, which squeezed every photo into one page and left the last one showing.
+            image.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             return new RecyclerView.ViewHolder(image) { };
         }
 
