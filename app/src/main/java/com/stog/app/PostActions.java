@@ -22,6 +22,8 @@ import com.stog.app.social.SocialViewModel;
 final class PostActions implements PostAdapter.Actions {
     private final Fragment owner;
     private final SocialViewModel social;
+    /** How long the keyboard takes to finish resizing the sheet before the comment list scrolls to its end. */
+    private static final long KEYBOARD_SETTLE_MILLIS = 250;
     @Nullable private BottomSheetDialog sheet;
     @Nullable private SheetCommentsBinding sheetBinding;
     private boolean scrollToNewest;
@@ -95,6 +97,15 @@ final class PostActions implements PostAdapter.Actions {
             sheetBinding = SheetCommentsBinding.inflate(owner.getLayoutInflater());
             sheet = new BottomSheetDialog(owner.requireContext());
             sheet.setContentView(sheetBinding.getRoot());
+            // The keyboard must push the input up instead of covering it: open fully, resize with the keyboard, and keep the newest
+            // comment in view while typing.
+            sheet.getBehavior().setState(com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED);
+            sheet.getBehavior().setSkipCollapsed(true);
+            if (sheet.getWindow() != null) sheet.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+            SheetCommentsBinding opened = sheetBinding;
+            opened.commentsInput.setOnFocusChangeListener((input, focused) -> {
+                if (focused) opened.commentsScroll.postDelayed(() -> opened.commentsScroll.fullScroll(View.FOCUS_DOWN), KEYBOARD_SETTLE_MILLIS);
+            });
             sheet.setOnDismissListener(ignored -> { sheet = null; sheetBinding = null; social.closeComments(); });
             sheetBinding.commentsSend.setOnClickListener(ignored -> {
                 if (sheetBinding == null) return;
