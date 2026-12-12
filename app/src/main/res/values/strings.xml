@@ -389,6 +389,8 @@
     <string name="record_camera_action">STOG 카메라로 기록하기</string>
     <string name="record_camera_title">STOG 카메라</string>
     <string name="record_shutter">촬영</string>
+    <string name="record_zoom_ratio">%1$.1fx</string>
+    <string name="record_zoom_description">배율. 두 손가락으로 확대하거나 눌러서 1배와 2배를 바꿔요</string>
     <string name="record_permission_needed">촬영하려면 카메라와 위치 권한이 필요해요.</string>
     <string name="record_permission_settings">권한 허용하기</string>
     <string name="record_locating">현재 위치를 확인하고 있어요…</string>

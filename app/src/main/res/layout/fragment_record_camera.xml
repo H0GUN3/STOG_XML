@@ -41,6 +41,20 @@
         android:gravity="center_horizontal"
         android:orientation="vertical">
         <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/camera_zoom"
+            style="@style/TextAppearance.Material3.LabelLarge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/space_small"
+            android:minWidth="@dimen/control_min_height"
+            android:minHeight="@dimen/control_min_height"
+            android:background="@drawable/record_camera_status_surface"
+            android:contentDescription="@string/record_zoom_description"
+            android:gravity="center"
+            android:paddingHorizontal="@dimen/space_small"
+            android:textColor="@color/stog_on_banner"
+            android:visibility="gone" />
+        <com.google.android.material.textview.MaterialTextView
             android:id="@+id/camera_status"
             style="@style/TextAppearance.Material3.BodyMedium"
             android:layout_width="wrap_content"

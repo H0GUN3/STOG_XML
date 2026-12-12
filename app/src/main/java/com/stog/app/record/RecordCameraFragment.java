@@ -51,6 +51,8 @@ public final class RecordCameraFragment extends Fragment {
     private FragmentRecordCameraBinding binding;
     private RecordViewModel model;
     private ImageCapture capture;
+    /** The zoom a tap on the ratio label switches to from 1x, as the stock camera's preset does. */
+    private static final float PRESET_ZOOM = 2f;
     private CancellationTokenSource locationCancel;
     private final ExecutorService encoder = Executors.newSingleThreadExecutor();
     private final ActivityResultLauncher<String[]> permissions = registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), this::onPermissions);
@@ -96,11 +98,41 @@ public final class RecordCameraFragment extends Fragment {
                     .setResolutionSelector(new ResolutionSelector.Builder().setResolutionStrategy(new ResolutionStrategy(new Size(1920, 1440),
                         ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)).build()).build();
                 provider.unbindAll();
-                provider.bindToLifecycle(getViewLifecycleOwner(), CameraSelector.DEFAULT_BACK_CAMERA, preview, capture);
+                bindZoom(provider.bindToLifecycle(getViewLifecycleOwner(), CameraSelector.DEFAULT_BACK_CAMERA, preview, capture));
             } catch (Exception failure) {
                 showStatus(R.string.record_capture_failed);
             }
         }, ContextCompat.getMainExecutor(requireContext()));
+    }
+
+    /** Pinch on the preview zooms within the lens's range, the label shows the ratio, and a tap on it toggles 1x and 2x. */
+    private void bindZoom(androidx.camera.core.Camera bound) {
+        androidx.camera.core.CameraControl control = bound.getCameraControl();
+        androidx.lifecycle.LiveData<androidx.camera.core.ZoomState> zoom = bound.getCameraInfo().getZoomState();
+        zoom.observe(getViewLifecycleOwner(), state -> {
+            boolean zoomable = state.getMaxZoomRatio() > state.getMinZoomRatio();
+            binding.cameraZoom.setVisibility(zoomable ? View.VISIBLE : View.GONE);
+            binding.cameraZoom.setText(getString(R.string.record_zoom_ratio, state.getZoomRatio()));
+        });
+        android.view.ScaleGestureDetector pinch = new android.view.ScaleGestureDetector(requireContext(), new android.view.ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            @Override public boolean onScale(@NonNull android.view.ScaleGestureDetector detector) {
+                androidx.camera.core.ZoomState state = zoom.getValue();
+                if (state == null) return false;
+                float ratio = Math.max(state.getMinZoomRatio(), Math.min(state.getMaxZoomRatio(), state.getZoomRatio() * detector.getScaleFactor()));
+                control.setZoomRatio(ratio);
+                return true;
+            }
+        });
+        binding.cameraPreview.setOnTouchListener((preview, event) -> {
+            pinch.onTouchEvent(event);
+            if (event.getActionMasked() == android.view.MotionEvent.ACTION_UP) preview.performClick();
+            return true;
+        });
+        binding.cameraZoom.setOnClickListener(ignored -> {
+            androidx.camera.core.ZoomState state = zoom.getValue();
+            if (state == null) return;
+            control.setZoomRatio(state.getZoomRatio() > 1f ? 1f : Math.min(PRESET_ZOOM, state.getMaxZoomRatio()));
+        });
     }
 
     private void shoot() {
@@ -173,6 +205,7 @@ public final class RecordCameraFragment extends Fragment {
         if (locationCancel != null) locationCancel.cancel();
         binding.cameraBack.setOnClickListener(null);
         binding.cameraShutter.setOnClickListener(null); binding.cameraPermissionAction.setOnClickListener(null);
+        binding.cameraPreview.setOnTouchListener(null); binding.cameraZoom.setOnClickListener(null);
         capture = null; binding = null; super.onDestroyView();
     }
 
