@@ -30,6 +30,7 @@ import java.util.Map;
  */
 public final class StogPushService extends FirebaseMessagingService {
     static final String EXTRA_OPEN_NOTIFICATIONS = "com.stog.app.OPEN_NOTIFICATIONS";
+    static final String EXTRA_CHECK_UPDATE = "com.stog.app.CHECK_UPDATE";
     private static final String CHANNEL = "activity";
 
     static boolean configured() {
@@ -72,7 +73,7 @@ public final class StogPushService extends FirebaseMessagingService {
             String version = data.getOrDefault("version_name", "");
             if (AppUpdate.newer(version, BuildConfig.VERSION_NAME)) {
                 show("app_update", getString(R.string.notification_app_update, version), 2,
-                    new Intent(this, MainActivity.class).putExtra(AppUpdate.EXTRA_CHECK, true));
+                    new Intent(this, MainActivity.class).putExtra(EXTRA_CHECK_UPDATE, true));
             }
             return;
         }

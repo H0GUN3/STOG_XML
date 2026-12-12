@@ -71,6 +71,7 @@ public final class MainFragment extends Fragment {
     private String pendingInvitationInput;
     private String pendingSharedText;
     private boolean signedIn;
+    private boolean updateTapped;
     private boolean signedOutSeen;
     private boolean heroPage;
     private int heroTitle;
@@ -648,6 +649,11 @@ public final class MainFragment extends Fragment {
         binding.authPasswordConfirmLayout.setErrorEnabled(false);
     }
 
+    /** An update push was tapped: check now, or right after the session is restored when the app was not running. */
+    void checkForUpdate() {
+        if (signedIn) AppUpdate.check(requireActivity(), true); else updateTapped = true;
+    }
+
     private void render(AuthStateMachine.State state) {
         boolean nowSignedIn = state.kind() == AuthStateMachine.Kind.SIGNED_IN;
         if (account.markSignedIn(nowSignedIn)) {
@@ -658,6 +664,8 @@ public final class MainFragment extends Fragment {
                 social.refreshUnread();
                 social.prefetchNotices();
                 StogPushService.register(requireContext());
+                AppUpdate.check(requireActivity(), updateTapped);
+                updateTapped = false;
                 if (Build.VERSION.SDK_INT >= 33 && StogPushService.configured() && androidx.core.content.ContextCompat.checkSelfPermission(requireContext(),
                         android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
                     notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS);

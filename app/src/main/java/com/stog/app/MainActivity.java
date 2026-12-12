@@ -26,18 +26,16 @@ public final class MainActivity extends AppCompatActivity {
         // Recents replays the task's first intent (an invite link, a notification) and a restored activity has no fragment view
         // yet, so only a fresh launch hands the intent on; it was already handled when the task started.
         boolean fromRecents = (getIntent().getFlags() & android.content.Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0;
-        boolean updateTapped = getIntent().getBooleanExtra(AppUpdate.EXTRA_CHECK, false);
         if (savedInstanceState == null && !fromRecents) dispatchInvitationIntent(getIntent());
-        if (savedInstanceState == null && (fromRecents || !updateTapped)) AppUpdate.check(this, false);
     }
     @Override protected void onNewIntent(android.content.Intent intent) {
         super.onNewIntent(intent); setIntent(intent); dispatchInvitationIntent(intent);
     }
     private void dispatchInvitationIntent(android.content.Intent intent) {
         if (intent == null) return;
-        if (intent.getBooleanExtra(AppUpdate.EXTRA_CHECK, false)) { intent.removeExtra(AppUpdate.EXTRA_CHECK); AppUpdate.check(this, true); return; }
         androidx.fragment.app.Fragment fragment = getSupportFragmentManager().findFragmentById(R.id.fragment_container);
         if (!(fragment instanceof MainFragment main)) return;
+        if (intent.getBooleanExtra(StogPushService.EXTRA_CHECK_UPDATE, false)) { intent.removeExtra(StogPushService.EXTRA_CHECK_UPDATE); main.checkForUpdate(); return; }
         String importJob = intent.getStringExtra(ImportNotifier.EXTRA_IMPORT_JOB);
         if (importJob != null) { intent.removeExtra(ImportNotifier.EXTRA_IMPORT_JOB); main.openImportJob(importJob); return; }
         if (intent.getBooleanExtra(StogPushService.EXTRA_OPEN_NOTIFICATIONS, false)) {

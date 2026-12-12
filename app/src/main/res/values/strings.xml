@@ -516,11 +516,11 @@
     <string name="profile_following">팔로잉</string>
     <string name="push_channel_name">좋아요·댓글·여행 소식</string>
     <string name="notification_app_update">STOG %1$s 버전이 나왔어요. 눌러서 업데이트해 주세요.</string>
-    <string name="app_update_title">새 버전 %1$s</string>
-    <string name="app_update_body_default">새 버전이 나왔어요. 지금 업데이트할까요?</string>
+    <string name="app_update_title">새 버전이 나왔어요</string>
+    <string name="app_update_version">STOG %1$s · 설치하는 동안 앱이 잠깐 닫혀요</string>
     <string name="app_update_now">업데이트</string>
     <string name="app_update_later">나중에</string>
-    <string name="app_update_downloading">업데이트 파일을 받고 있어요. 다 받으면 설치 화면이 열려요.</string>
+    <string name="app_update_downloading">업데이트 파일을 받고 있어요. 다 받으면 바로 설치해요.</string>
     <string name="app_update_download_title">STOG %1$s 업데이트</string>
     <string name="app_update_failed">업데이트 파일을 받지 못했어요. 잠시 뒤 다시 시도해 주세요.</string>
     <string name="notification_user_followed">%1$s님이 회원님을 팔로우해요.</string>

@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- APP-UPDATE: only the downloaded update APK folder is shared, and only with the system installer. -->
-<paths>
-    <external-files-path name="updates" path="Download/" />
-</paths>
