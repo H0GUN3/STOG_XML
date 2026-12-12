@@ -23,6 +23,8 @@ public final class ProfileEditFragment extends Fragment {
     private FragmentProfileEditBinding binding;
     private SocialViewModel social;
     private boolean filled;
+    /** Set by the save button: only that save closes the screen, a photo change alone keeps the user here. */
+    private boolean leaveOnSaved;
     private final ActivityResultLauncher<PickVisualMediaRequest> picker = registerForActivityResult(
         new ActivityResultContracts.PickVisualMedia(), this::picked);
 
@@ -42,6 +44,7 @@ public final class ProfileEditFragment extends Fragment {
         binding.editSave.setOnClickListener(ignored -> {
             String name = String.valueOf(binding.editName.getText()).strip();
             if (name.isEmpty()) { binding.editStatus.setText(R.string.profile_name_required); return; }
+            leaveOnSaved = true;
             social.updateProfile(name, String.valueOf(binding.editRealName.getText()).strip(), String.valueOf(binding.editBio.getText()).strip());
         });
         social.profile(SocialViewModel.ME).observe(getViewLifecycleOwner(), profileState -> {
@@ -61,6 +64,12 @@ public final class ProfileEditFragment extends Fragment {
                 case FAILED -> getString(R.string.profile_save_failed);
                 case IDLE -> "";
             });
+            if (save == SocialViewModel.SaveKind.FAILED) leaveOnSaved = false;
+            if (save == SocialViewModel.SaveKind.SAVED && leaveOnSaved) {
+                leaveOnSaved = false;
+                android.widget.Toast.makeText(requireContext().getApplicationContext(), R.string.profile_saved, android.widget.Toast.LENGTH_SHORT).show();
+                getParentFragmentManager().popBackStack();
+            }
         });
         social.reloadProfile(SocialViewModel.ME);
     }
