@@ -184,6 +184,7 @@
             android:layout_marginHorizontal="@dimen/ahome_gutter"
             android:gravity="start|center_vertical"
             android:paddingStart="0dp"
+            android:paddingEnd="0dp"
             android:text="@string/place_import_entry"
             app:icon="@drawable/place_link"
             app:iconGravity="textStart" />

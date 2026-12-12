@@ -85,7 +85,7 @@
             </LinearLayout>
             <com.google.android.material.button.MaterialButton android:id="@+id/trip_import_entry"
                 style="@style/Widget.STOG.Button.Text" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:layout_marginHorizontal="@dimen/adetail_gutter" android:gravity="start|center_vertical" android:paddingStart="0dp"
+                android:layout_marginHorizontal="@dimen/adetail_gutter" android:gravity="start|center_vertical" android:paddingStart="0dp" android:paddingEnd="0dp"
                 android:text="@string/place_import_entry" app:icon="@drawable/place_link" app:iconGravity="textStart" />
             <com.google.android.material.textview.MaterialTextView android:id="@+id/trip_basket_status" style="@style/adetail_feedback" />
 
