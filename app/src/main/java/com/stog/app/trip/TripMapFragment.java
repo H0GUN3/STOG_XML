@@ -127,7 +127,7 @@ public final class TripMapFragment extends Fragment {
                     chip.setChipIconVisible(true);
                     // A picked day wears a pale wash of its own color with text in that color, matching its markers and route.
                     int[][] states = {{android.R.attr.state_checked}, {}};
-                    int surface = ContextCompat.getColor(requireContext(), R.color.stog_surface);
+                    int surface = com.google.android.material.color.MaterialColors.getColor(chip, com.google.android.material.R.attr.colorSurface);
                     chip.setChipBackgroundColor(new ColorStateList(states, new int[] {androidx.core.graphics.ColorUtils.blendARGB(surface, color, 0.24f), surface}));
                     chip.setTextColor(new ColorStateList(states, new int[] {color, ContextCompat.getColor(requireContext(), R.color.stog_on_surface)}));
                 }

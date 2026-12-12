@@ -4,14 +4,8 @@
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:paddingHorizontal="@dimen/screen_padding_horizontal"
-    android:paddingTop="@dimen/space_large"
+    android:paddingTop="@dimen/space_small"
     android:paddingBottom="@dimen/page_scroll_end_clearance">
-
-    <com.google.android.material.textview.MaterialTextView
-        style="@style/aform_intro"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="@string/trip_members_body" />
 
     <com.google.android.material.progressindicator.LinearProgressIndicator
         android:id="@+id/trip_members_progress"
@@ -44,6 +38,5 @@
         android:id="@+id/trip_members_list"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="@dimen/aform_space_16"
         android:layout_weight="1" />
 </LinearLayout>

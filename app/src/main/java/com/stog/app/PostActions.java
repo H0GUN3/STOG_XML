@@ -24,6 +24,7 @@ final class PostActions implements PostAdapter.Actions {
     private final SocialViewModel social;
     @Nullable private BottomSheetDialog sheet;
     @Nullable private SheetCommentsBinding sheetBinding;
+    private boolean scrollToNewest;
 
     PostActions(Fragment owner, SocialViewModel social) {
         this.owner = owner;
@@ -97,8 +98,15 @@ final class PostActions implements PostAdapter.Actions {
             sheet.setOnDismissListener(ignored -> { sheet = null; sheetBinding = null; social.closeComments(); });
             sheetBinding.commentsSend.setOnClickListener(ignored -> {
                 if (sheetBinding == null) return;
-                social.addComment(String.valueOf(sheetBinding.commentsInput.getText()));
-                sheetBinding.commentsInput.setText("");
+                String body = String.valueOf(sheetBinding.commentsInput.getText());
+                sheetBinding.commentsSend.setEnabled(false);
+                social.addComment(body, sent -> {
+                    if (sheetBinding == null) return;
+                    sheetBinding.commentsSend.setEnabled(true);
+                    if (!sent) { notify(R.string.comment_send_failed); return; }
+                    if (body.equals(String.valueOf(sheetBinding.commentsInput.getText()))) sheetBinding.commentsInput.setText("");
+                    scrollToNewest = true;
+                });
             });
             sheet.show();
         }
@@ -118,10 +126,29 @@ final class PostActions implements PostAdapter.Actions {
             row.commentAuthor.setText(comment.author().displayName());
             row.commentAuthor.setOnClickListener(ignored -> { if (sheet != null) sheet.dismiss(); profile(comment.author().userId()); });
             row.commentBody.setText(comment.body());
+            row.commentTime.setText(relativeTime(comment.createdAt()));
             row.commentDelete.setVisibility(comment.canDelete() ? View.VISIBLE : View.GONE);
-            row.commentDelete.setOnClickListener(ignored -> social.deleteComment(comment.commentId()));
+            row.commentDelete.setOnClickListener(ignored -> confirmDelete(comment));
             entries.addView(row.getRoot());
         }
+        if (scrollToNewest && state.kind() == SocialViewModel.Kind.CONTENT) {
+            scrollToNewest = false;
+            view.commentsScroll.post(() -> view.commentsScroll.fullScroll(View.FOCUS_DOWN));
+        }
+    }
+
+    private void confirmDelete(Social.Comment comment) {
+        AppWindowBars.show(new MaterialAlertDialogBuilder(owner.requireContext()).setTitle(R.string.comment_delete_title)
+            .setMessage(R.string.comment_delete_body).setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.comment_delete, (dialog, which) -> social.deleteComment(comment.commentId(),
+                done -> { if (!done) notify(R.string.comment_delete_failed); })).create());
+    }
+
+    private static CharSequence relativeTime(String createdAt) {
+        try {
+            return android.text.format.DateUtils.getRelativeTimeSpanString(java.time.Instant.parse(createdAt).toEpochMilli(),
+                System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS);
+        } catch (RuntimeException malformed) { return ""; }
     }
 
     void release() {

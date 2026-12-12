@@ -1,9 +1,9 @@
 <resources>
     <style name="Base.Theme.STOG" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="colorPrimary">@color/stog_accent_night</item>
+        <item name="colorPrimary">@color/stog_accent</item>
         <item name="colorSecondary">@color/stog_seed_dark</item>
         <item name="colorTertiary">@color/stog_seed_dark</item>
-        <item name="colorOnPrimary">@color/stog_dark_surface</item>
+        <item name="colorOnPrimary">@color/stog_on_banner</item>
         <item name="colorOnSecondary">@color/stog_dark_surface</item>
         <item name="colorOnTertiary">@color/stog_dark_surface</item>
         <item name="colorTertiaryContainer">@color/stog_dark_container</item>

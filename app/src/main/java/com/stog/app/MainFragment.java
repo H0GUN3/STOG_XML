@@ -470,7 +470,7 @@ public final class MainFragment extends Fragment {
         open(new PlaceDetailFragment());
     }
 
-    void openProfile(String userId) {
+    public void openProfile(String userId) {
         com.stog.app.social.SocialViewModel.ProfileState me = social.profile(SocialViewModel.ME).getValue();
         if (me != null && me.profile() != null && me.profile().userId().equals(userId)) {
             binding.productNavigation.setSelectedItemId(R.id.destination_account);

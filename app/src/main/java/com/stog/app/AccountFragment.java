@@ -318,7 +318,7 @@ public final class AccountFragment extends Fragment {
                 ((TextView) view.findViewById(R.id.profile_name)).setText(shown == null ? "" : shown.displayName());
                 TextView realName = view.findViewById(R.id.profile_real_name);
                 realName.setText(shown == null ? "" : shown.realName());
-                realName.setVisibility(shown == null || shown.realName().isEmpty() ? View.GONE : View.VISIBLE);
+                realName.setVisibility(shown == null || shown.realName().isEmpty() || shown.realName().equals(shown.displayName()) ? View.GONE : View.VISIBLE);
                 TextView bio = view.findViewById(R.id.profile_bio);
                 bio.setText(shown == null ? "" : shown.bio());
                 bio.setVisibility(shown == null || shown.bio().isEmpty() ? View.GONE : View.VISIBLE);
@@ -337,12 +337,9 @@ public final class AccountFragment extends Fragment {
                 bindStat(view.findViewById(R.id.profile_stat_trips), R.drawable.ahome_trip_fill, R.string.home_stat_trips, shown == null ? 0 : shown.tripCount());
                 bindStat(view.findViewById(R.id.profile_stat_cells), R.drawable.ahome_cell_fill, R.string.home_stat_cells, shown == null ? 0 : shown.cellCount());
                 bindStat(view.findViewById(R.id.profile_stat_regions), R.drawable.ahome_pin_fill, R.string.home_stat_regions, shown == null ? 0 : shown.regionCount());
-                String name = shown == null ? "" : shown.displayName();
-                ((TextView) view.findViewById(R.id.profile_initial)).setText(name.isEmpty() ? null : name.substring(0, name.offsetByCodePoints(0, 1)));
                 ImageView avatar = view.findViewById(R.id.profile_avatar);
-                boolean photo = shown != null && shown.hasProfileImage();
-                avatar.setVisibility(photo ? View.VISIBLE : View.GONE);
-                if (photo) PostAdapter.bindAvatar(api, avatar, new Social.User(shown.userId(), shown.displayName(), true));
+                avatar.setVisibility(shown == null ? View.INVISIBLE : View.VISIBLE);
+                if (shown != null) PostAdapter.bindAvatar(api, avatar, new Social.User(shown.userId(), shown.displayName(), shown.hasProfileImage()));
                 view.findViewById(R.id.profile_tab_private).setVisibility(shown != null && shown.isMe() ? View.VISIBLE : View.GONE);
                 view.findViewById(R.id.profile_tab_public_line).setVisibility(privateTab ? View.INVISIBLE : View.VISIBLE);
                 view.findViewById(R.id.profile_tab_private_line).setVisibility(privateTab ? View.VISIBLE : View.INVISIBLE);

@@ -19,7 +19,7 @@ import com.stog.app.social.Social;
 import java.util.List;
 
 /** Real discover posts: author, swipeable photos, like/comment/save actions, caption and date. */
-final class PostAdapter extends RecyclerView.Adapter<PostAdapter.Holder> {
+public final class PostAdapter extends RecyclerView.Adapter<PostAdapter.Holder> {
     interface Actions {
         void like(Social.Post post);
         void comments(Social.Post post);
@@ -120,21 +120,55 @@ final class PostAdapter extends RecyclerView.Adapter<PostAdapter.Holder> {
         if (count > 1) view.postPhotoIndex.setText(view.getRoot().getContext().getString(R.string.post_photo_index, Math.max(0, index) + 1, count));
     }
 
-    /** Shows a user's profile thumbnail in a round avatar view, or the person icon; a recycled view ignores late results. */
-    static void bindAvatar(AuthApiClient api, ImageView avatar, Social.User user) {
+    /**
+     * Shows a user's profile thumbnail in a round avatar view; without one (or until it loads) the STOG hexagon with the first letter of
+     * the name, the same badge everywhere a person appears. A recycled view ignores late results.
+     */
+    public static void bindAvatar(AuthApiClient api, ImageView avatar, Social.User user) {
         avatar.setTag(R.id.avatar_user, user.userId());
-        avatar.setImageResource(R.drawable.ic_person_24);
-        int padding = avatar.getContext().getResources().getDimensionPixelSize(R.dimen.avatar_padding);
-        avatar.setPadding(padding, padding, padding, padding);
+        avatar.setPadding(0, 0, 0, 0);
+        avatar.setClipToOutline(false);
+        avatar.setBackgroundResource(R.drawable.profile_badge);
+        avatar.setScaleType(ImageView.ScaleType.FIT_XY);
+        avatar.setImageDrawable(new InitialDrawable(initial(user.displayName()),
+            com.google.android.material.color.MaterialColors.getColor(avatar, com.google.android.material.R.attr.colorSurface)));
         if (!user.hasProfileImage()) return;
         api.profileImage(user.userId(), true, result -> {
             Bitmap bitmap = result.bitmap();
             if (bitmap == null || !user.userId().equals(avatar.getTag(R.id.avatar_user))) return;
-            avatar.setPadding(0, 0, 0, 0);
+            avatar.setBackgroundResource(R.drawable.bg_avatar);
             avatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
             avatar.setClipToOutline(true);
             avatar.setImageBitmap(bitmap);
         });
+    }
+
+    private static String initial(@Nullable String name) {
+        String trimmed = name == null ? "" : name.strip();
+        return trimmed.isEmpty() ? "" : trimmed.substring(0, trimmed.offsetByCodePoints(0, 1));
+    }
+
+    /** The letter drawn over the hexagon background, sized to the view so small rows and the large profile badge match. */
+    private static final class InitialDrawable extends android.graphics.drawable.Drawable {
+        private final String letter;
+        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        InitialDrawable(String letter, int color) {
+            this.letter = letter;
+            paint.setColor(color);
+            paint.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            paint.setTextAlign(android.graphics.Paint.Align.CENTER);
+        }
+        @Override public void draw(@NonNull android.graphics.Canvas canvas) {
+            android.graphics.Rect box = getBounds();
+            paint.setTextSize(box.height() * 0.42f);
+            android.graphics.Paint.FontMetrics metrics = paint.getFontMetrics();
+            // The badge's dark hexagon is centred 1.5/80 above the view centre (its colored edge peeks out below), so the letter follows it.
+            float centreY = box.exactCenterY() - box.height() * 0.01875f;
+            canvas.drawText(letter, box.exactCenterX(), centreY - (metrics.ascent + metrics.descent) / 2f, paint);
+        }
+        @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); }
+        @Override public void setColorFilter(@Nullable android.graphics.ColorFilter filter) { paint.setColorFilter(filter); }
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
     }
 
     static final class Holder extends RecyclerView.ViewHolder {

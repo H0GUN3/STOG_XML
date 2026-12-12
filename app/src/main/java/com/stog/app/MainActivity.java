@@ -27,6 +27,7 @@ public final class MainActivity extends AppCompatActivity {
         // yet, so only a fresh launch hands the intent on; it was already handled when the task started.
         boolean fromRecents = (getIntent().getFlags() & android.content.Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0;
         if (savedInstanceState == null && !fromRecents) dispatchInvitationIntent(getIntent());
+        if (savedInstanceState == null) OnboardingActivity.showOnce(this);
     }
     @Override protected void onNewIntent(android.content.Intent intent) {
         super.onNewIntent(intent); setIntent(intent); dispatchInvitationIntent(intent);

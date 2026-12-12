@@ -1,3 +1,15 @@
 <resources>
-    <dimen name="member_action_max_width">104dp</dimen>
+    <dimen name="member_avatar_size">44dp</dimen>
+    <dimen name="member_row_height">72dp</dimen>
+    <dimen name="onboarding_title_size">27sp</dimen>
+    <dimen name="onboarding_phone_width">248dp</dimen>
+    <dimen name="onboarding_phone_radius">34dp</dimen>
+    <dimen name="onboarding_phone_bezel">6dp</dimen>
+    <dimen name="onboarding_phone_elevation">10dp</dimen>
+    <dimen name="onboarding_phone_overflow">-48dp</dimen>
+    <dimen name="onboarding_callout_radius">16dp</dimen>
+    <dimen name="onboarding_callout_elevation">14dp</dimen>
+    <dimen name="onboarding_callout_icon">36dp</dimen>
+    <dimen name="onboarding_lift">96dp</dimen>
+    <dimen name="onboarding_dot_size">8dp</dimen>
 </resources>

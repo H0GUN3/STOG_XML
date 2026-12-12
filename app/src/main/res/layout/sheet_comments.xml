@@ -19,6 +19,7 @@
         android:layout_marginTop="@dimen/space_small"
         android:textColor="?attr/colorOnSurfaceVariant" />
     <androidx.core.widget.NestedScrollView
+        android:id="@+id/comments_scroll"
         android:layout_width="match_parent"
         android:layout_height="@dimen/comments_list_height">
         <LinearLayout

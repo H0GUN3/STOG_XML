@@ -46,13 +46,14 @@ final class AppUpdate {
     private static final String PREFS = "app_update";
     private static final long SNOOZE_MILLIS = 24L * 60 * 60 * 1000;
     private static final String FILE_NAME = "STOG-update.apk";
+    private static final int MAX_SHOWN_CHANGES = 6;
     private static long downloadId = -1;
 
     private AppUpdate() { }
 
     static void check(FragmentActivity activity, boolean force) {
         Context app = activity.getApplicationContext();
-        StogApplication.api(app).json("GET", "/api/app/latest", null, result -> {
+        StogApplication.api(app).json("GET", "/api/app/latest?current=" + Uri.encode(BuildConfig.VERSION_NAME), null, result -> {
             if (result.outcome() != AuthApiClient.JsonOutcome.SUCCESS || result.body() == null) return;
             String version = result.body().optString("version_name", "");
             String notes = result.body().optString("notes", "");
@@ -71,10 +72,16 @@ final class AppUpdate {
         DialogAppUpdateBinding view = DialogAppUpdateBinding.inflate(activity.getLayoutInflater());
         view.appUpdateVersion.setText(activity.getString(R.string.app_update_version, version));
         List<String> items = changes(notes);
-        for (int index = 0; index < items.size(); index++) {
+        int shown = Math.min(items.size(), MAX_SHOWN_CHANGES);
+        for (int index = 0; index < shown; index++) {
             ItemAppUpdateChangeBinding row = ItemAppUpdateChangeBinding.inflate(activity.getLayoutInflater(), view.appUpdateItems, true);
             row.appUpdateChangeNumber.setText(String.valueOf(index + 1));
             row.appUpdateChangeText.setText(items.get(index));
+        }
+        if (items.size() > shown) {
+            ItemAppUpdateChangeBinding more = ItemAppUpdateChangeBinding.inflate(activity.getLayoutInflater(), view.appUpdateItems, true);
+            more.appUpdateChangeNumber.setText("");
+            more.appUpdateChangeText.setText(activity.getString(R.string.app_update_more, items.size() - shown));
         }
         Runnable snooze = () -> prefs.edit().putString("snoozed_version", version).putLong("snoozed_at", System.currentTimeMillis()).apply();
         AlertDialog card = new MaterialAlertDialogBuilder(activity).setView(view.getRoot()).setOnCancelListener(dialog -> snooze.run()).create();

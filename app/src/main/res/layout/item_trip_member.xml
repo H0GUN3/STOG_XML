@@ -1,76 +1,58 @@
 <?xml version="1.0" encoding="utf-8"?>
-<com.google.android.material.card.MaterialCardView
-    xmlns:android="http://schemas.android.com/apk/res/android"
-    style="@style/aform_flat_card"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content">
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
     <LinearLayout
+        android:id="@+id/trip_member_row"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical">
+        android:background="?attr/selectableItemBackground"
+        android:baselineAligned="false"
+        android:gravity="center_vertical"
+        android:minHeight="@dimen/member_row_height"
+        android:orientation="horizontal">
+        <ImageView
+            android:id="@+id/trip_member_avatar"
+            android:layout_width="@dimen/member_avatar_size"
+            android:layout_height="@dimen/member_avatar_size"
+            android:background="@drawable/bg_avatar"
+            android:importantForAccessibility="no"
+            android:padding="@dimen/avatar_padding"
+            android:src="@drawable/ic_person_24" />
         <LinearLayout
-            android:layout_width="match_parent"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:baselineAligned="false"
-            android:gravity="center_vertical"
-            android:paddingHorizontal="@dimen/space_small"
-            android:paddingVertical="@dimen/space_medium"
-            android:orientation="horizontal">
+            android:layout_marginStart="@dimen/space_medium"
+            android:layout_weight="1"
+            android:orientation="vertical">
             <com.google.android.material.textview.MaterialTextView
-                android:id="@+id/member_initial"
+                android:id="@+id/trip_member_name"
                 style="@style/TextAppearance.Material3.TitleMedium"
-                android:layout_width="@dimen/avatar_size_small"
-                android:layout_height="@dimen/avatar_size_small"
-                android:layout_marginEnd="@dimen/space_small"
-                android:background="@drawable/ahome_cell_fill"
-                android:backgroundTint="?attr/colorOnSurface"
-                android:gravity="center"
-                android:importantForAccessibility="no"
-                android:includeFontPadding="false"
-                android:textColor="?attr/colorSurface" />
-            <LinearLayout
-                android:layout_width="0dp"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginEnd="@dimen/space_small"
-                android:layout_weight="1"
-                android:orientation="vertical">
-                <com.google.android.material.textview.MaterialTextView
-                    android:id="@+id/trip_member_name"
-                    style="@style/TextAppearance.Material3.TitleMedium"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content" />
-                <com.google.android.material.textview.MaterialTextView
-                    android:id="@+id/trip_member_role"
-                    style="@style/TextAppearance.Material3.BodySmall"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:textColor="?attr/colorOnSurfaceVariant" />
-            </LinearLayout>
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/trip_member_role_action"
-                style="@style/aform_secondary"
-                android:layout_width="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1" />
+            <com.google.android.material.textview.MaterialTextView
+                android:id="@+id/trip_member_role"
+                style="@style/TextAppearance.Material3.BodySmall"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:minWidth="@dimen/control_min_height"
-                android:maxWidth="@dimen/member_action_max_width"
-                android:paddingStart="@dimen/space_small"
-                android:paddingEnd="@dimen/space_small"
-                android:singleLine="false"
-                android:text="@string/trip_member_change_role" />
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/trip_member_remove_action"
-                style="@style/Widget.STOG.Button.Text"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:minWidth="@dimen/control_min_height"
-                android:minHeight="@dimen/control_min_height"
-                android:maxWidth="@dimen/member_action_max_width"
-                android:paddingStart="@dimen/space_small"
-                android:paddingEnd="@dimen/space_small"
-                android:singleLine="false"
-                android:textColor="?attr/colorOnSurfaceVariant"
-                android:text="@string/trip_member_remove" />
+                android:textColor="?attr/colorOnSurfaceVariant" />
         </LinearLayout>
-        <View style="@style/aform_rule" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/trip_member_more"
+            style="@style/Widget.Material3.Button.IconButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minWidth="@dimen/control_min_height"
+            android:minHeight="@dimen/control_min_height"
+            app:icon="@drawable/ic_more_vert_24"
+            app:iconTint="?attr/colorOnSurfaceVariant" />
     </LinearLayout>
-</com.google.android.material.card.MaterialCardView>
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/divider_thickness"
+        android:background="@color/stog_hairline" />
+</LinearLayout>

@@ -19,12 +19,25 @@
         android:layout_marginStart="@dimen/space_small"
         android:layout_weight="1"
         android:orientation="vertical">
-        <com.google.android.material.textview.MaterialTextView
-            android:id="@+id/comment_author"
-            style="@style/TextAppearance.Material3.LabelLarge"
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="?attr/selectableItemBackground" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+            <com.google.android.material.textview.MaterialTextView
+                android:id="@+id/comment_author"
+                style="@style/TextAppearance.Material3.LabelLarge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="?attr/selectableItemBackground" />
+            <com.google.android.material.textview.MaterialTextView
+                android:id="@+id/comment_time"
+                style="@style/TextAppearance.Material3.BodySmall"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/space_small"
+                android:textColor="?attr/colorOnSurfaceVariant" />
+        </LinearLayout>
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/comment_body"
             style="@style/TextAppearance.Material3.BodyMedium"

@@ -8,7 +8,7 @@
         android:orientation="vertical" android:paddingBottom="@dimen/page_scroll_end_clearance">
         <FrameLayout android:id="@+id/trip_cover_card"
             android:layout_width="match_parent" android:layout_height="@dimen/travel_detail_cover_height"
-            android:background="@color/stog_on_surface">
+            android:background="@color/stog_banner_backdrop">
             <ImageView android:id="@+id/trip_cover_image"
                 android:layout_width="match_parent" android:layout_height="match_parent"
                 android:contentDescription="@string/trip_cover_image_description"

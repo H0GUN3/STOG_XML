@@ -117,14 +117,14 @@ public final class CellMapController {
         for (RecordViewModel.Entry entry : cell.entries()) {
             ItemCellRecordBinding row = ItemCellRecordBinding.inflate(owner.getLayoutInflater(), entries, false);
             row.cellRecordMemo.setText(entry.memo() == null ? "" : entry.memo());
-            row.cellRecordMeta.setText(owner.getString(entry.isPublic() ? R.string.record_cell_public : R.string.record_cell_private) + " · " + localTime(entry.capturedAt()));
+            row.cellRecordMeta.setText(owner.getString(entry.isPublic() ? R.string.record_cell_public : R.string.record_cell_private) + " · " + localTime(owner.getString(R.string.record_time_pattern), entry.capturedAt()));
             records.api().recordImage(entry.recordId(), true, result -> { if (result.bitmap() != null) row.cellRecordPhoto.setImageBitmap(result.bitmap()); });
             entries.addView(row.getRoot());
         }
     }
 
-    private static String localTime(String instant) {
-        try { return java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").format(java.time.Instant.parse(instant).atZone(java.time.ZoneId.systemDefault())); }
+    private static String localTime(String pattern, String instant) {
+        try { return java.time.format.DateTimeFormatter.ofPattern(pattern).format(java.time.Instant.parse(instant).atZone(java.time.ZoneId.systemDefault())); }
         catch (java.time.format.DateTimeParseException invalid) { return ""; }
     }
 

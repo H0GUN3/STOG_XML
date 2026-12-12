@@ -52,6 +52,7 @@ public final class SocialViewModel extends AndroidViewModel {
     private static final int PAGE = 20;
     /** The largest page the server accepts (`limit` 1 to 30). */
     private static final int MAX_PAGE = 30;
+    private static final int MAX_COMMENT_PAGES = 10;
 
     private final AuthApiClient api;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -312,36 +313,46 @@ public final class SocialViewModel extends AndroidViewModel {
 
     public void closeComments() { comments.setValue(null); }
 
-    private void loadComments(String postId) {
-        api.json("GET", "/api/posts/" + postId + "/comments?limit=" + MAX_PAGE, null, result -> {
+    private void loadComments(String postId) { loadComments(postId, null, new ArrayList<>(), 0); }
+
+    /** The server pages oldest first, so every page is read; stopping at the first would hide the newest comments. */
+    private void loadComments(String postId, @Nullable String cursor, List<Social.Comment> loaded, int pages) {
+        String query = "/api/posts/" + postId + "/comments?limit=" + MAX_PAGE + (cursor == null ? "" : "&cursor=" + android.net.Uri.encode(cursor));
+        api.json("GET", query, null, result -> {
             CommentsState open = comments.getValue();
             if (open == null || !open.postId().equals(postId)) return;
             if (result.outcome() != AuthApiClient.JsonOutcome.SUCCESS) { comments.setValue(new CommentsState(postId, Kind.ERROR, open.comments())); return; }
             try {
-                List<Social.Comment> list = new ArrayList<>();
                 JSONArray array = result.body().getJSONArray("comments");
-                for (int index = 0; index < array.length(); index++) list.add(Social.comment(array.getJSONObject(index)));
-                comments.setValue(new CommentsState(postId, Kind.CONTENT, list));
-                updateCommentCount(postId, list.size());
+                for (int index = 0; index < array.length(); index++) loaded.add(Social.comment(array.getJSONObject(index)));
+                String next = result.body().isNull("next_cursor") ? null : result.body().optString("next_cursor", null);
+                if (next != null && pages + 1 < MAX_COMMENT_PAGES) { loadComments(postId, next, loaded, pages + 1); return; }
+                comments.setValue(new CommentsState(postId, Kind.CONTENT, List.copyOf(loaded)));
+                if (next == null) updateCommentCount(postId, loaded.size());
             } catch (JSONException invalid) { comments.setValue(new CommentsState(postId, Kind.ERROR, List.of())); }
         });
     }
 
-    public void addComment(String body) {
+    public void addComment(String body, java.util.function.Consumer<Boolean> done) {
         CommentsState open = comments.getValue();
         if (open == null || body.isBlank()) return;
         JSONObject request;
         try { request = new JSONObject().put("request_id", commentRequestId).put("body", body.strip()); } catch (JSONException invalid) { return; }
         api.json("POST", "/api/posts/" + open.postId() + "/comments", request, result -> {
-            if (result.outcome() == AuthApiClient.JsonOutcome.SUCCESS) commentRequestId = UUID.randomUUID().toString();
+            boolean sent = result.outcome() == AuthApiClient.JsonOutcome.SUCCESS;
+            if (sent) commentRequestId = UUID.randomUUID().toString();
+            done.accept(sent);
             loadComments(open.postId());
         });
     }
 
-    public void deleteComment(String commentId) {
+    public void deleteComment(String commentId, java.util.function.Consumer<Boolean> done) {
         CommentsState open = comments.getValue();
         if (open == null) return;
-        api.json("DELETE", "/api/posts/" + open.postId() + "/comments/" + commentId, null, result -> loadComments(open.postId()));
+        api.json("DELETE", "/api/posts/" + open.postId() + "/comments/" + commentId, null, result -> {
+            done.accept(result.outcome() == AuthApiClient.JsonOutcome.SUCCESS || result.outcome() == AuthApiClient.JsonOutcome.NO_CONTENT);
+            loadComments(open.postId());
+        });
     }
 
     private void updateCommentCount(String postId, int count) {

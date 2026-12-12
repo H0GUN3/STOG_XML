@@ -209,7 +209,7 @@ public final class PlaceImportFragment extends Fragment {
                 case "MATCHED" -> R.string.place_import_matched; case "AMBIGUOUS" -> R.string.place_import_ambiguous; default -> R.string.place_import_unmatched; });
             android.graphics.drawable.GradientDrawable pill = new android.graphics.drawable.GradientDrawable();
             pill.setCornerRadius(context.getResources().getDimension(R.dimen.import_badge_padding) * 2);
-            pill.setColor(androidx.core.graphics.ColorUtils.blendARGB(androidx.core.content.ContextCompat.getColor(context, R.color.stog_surface), badgeColor, 0.16f));
+            pill.setColor(androidx.core.graphics.ColorUtils.blendARGB(com.google.android.material.color.MaterialColors.getColor(binding.getRoot(), com.google.android.material.R.attr.colorSurface), badgeColor, 0.16f));
             binding.importCandidateBadge.setBackground(pill);
             binding.importCandidateBadge.setTextColor(badgeColor);
             AuthApiClient.Place place = candidate.place();

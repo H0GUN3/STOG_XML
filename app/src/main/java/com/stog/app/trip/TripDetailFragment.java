@@ -156,7 +156,7 @@ public final class TripDetailFragment extends Fragment {
         if (state.trip() == null) { invalidateAndClearDisplayedCover(); binding.tripDetailName.setText(loading ? R.string.trip_detail_loading : R.string.trips_error); setMeta("", "", ""); binding.tripDetailStatus.setVisibility(View.GONE); notice(binding.tripBasketStatus, ""); binding.tripDetailShare.setVisibility(View.GONE); return; }
          AuthApiClient.Trip trip = state.trip(); binding.tripDetailName.setText(trip.name() == null ? getString(R.string.trip_title_missing) : trip.name());
         binding.tripDetailStatus.setVisibility(View.VISIBLE); binding.tripDetailStatus.setText(status(trip.status()));
-        binding.tripDetailStatus.setBackgroundTintList(android.content.res.ColorStateList.valueOf(ContextCompat.getColor(requireContext(), !"UPCOMING".equals(trip.status()) && !"PAST".equals(trip.status()) ? R.color.stog_accent : R.color.stog_on_surface_variant)));
+        binding.tripDetailStatus.setBackgroundTintList(android.content.res.ColorStateList.valueOf(ContextCompat.getColor(requireContext(), !"UPCOMING".equals(trip.status()) && !"PAST".equals(trip.status()) ? R.color.stog_accent : R.color.trip_status_idle)));
         TripViewModel.MembersState members = model.members().getValue();
         boolean membersCurrent = members != null && members.page() != null && trip.tripId().equals(members.page().tripId()) && members.page().planVersion() == trip.planVersion();
         if (!membersCurrent && (members == null || members.kind() != TripViewModel.MembersKind.LOADING)) model.loadMembers();

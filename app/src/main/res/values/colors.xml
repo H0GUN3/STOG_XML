@@ -22,6 +22,10 @@
     <color name="stog_dark_outline_variant">#666666</color>
     <color name="stog_banner_scrim">#99000000</color>
     <color name="stog_on_banner">#FFFFFF</color>
+    <!-- Dark in both modes: the cover backdrop and the idle trip status pill sit under white text. -->
+    <color name="stog_banner_backdrop">#14181D</color>
+    <color name="trip_status_idle">#5C636B</color>
+    <color name="onboarding_phone_bezel">@color/stog_banner_backdrop</color>
     <color name="map_marker">@color/stog_accent</color>
     <color name="map_marker_stroke">#FFFFFF</color>
     <color name="map_label">#1F1F1F</color>

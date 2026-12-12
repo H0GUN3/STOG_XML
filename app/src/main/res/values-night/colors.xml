@@ -1,4 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="stog_hairline">#2E3134</color>
+    <!-- Ink and line colors that layouts name directly; surfaces stay on theme attributes. -->
+    <color name="stog_on_surface">@color/stog_dark_on_surface</color>
+    <color name="stog_on_surface_variant">@color/stog_dark_on_surface_variant</color>
+    <color name="stog_outline_variant">@color/stog_dark_outline_variant</color>
+    <color name="stog_canvas">@color/stog_dark_canvas</color>
+    <color name="onboarding_phone_bezel">#4A4E53</color>
+    <color name="adetail_line">#3A3D40</color>
+    <color name="trip_map_filter_checked">#3A3D40</color>
 </resources>

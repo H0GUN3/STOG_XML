@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?android:attr/colorBackground"
+    android:fitsSystemWindows="true"
+    android:orientation="vertical">
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingHorizontal="@dimen/space_small">
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/onboarding_skip"
+            style="@style/Widget.STOG.Button.Text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="end"
+            android:minHeight="@dimen/control_min_height"
+            android:text="@string/onboarding_skip"
+            android:textColor="?attr/colorOnSurfaceVariant" />
+    </FrameLayout>
+    <androidx.viewpager2.widget.ViewPager2
+        android:id="@+id/onboarding_pages"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+    <LinearLayout
+        android:id="@+id/onboarding_dots"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:orientation="horizontal"
+        android:paddingVertical="@dimen/space_medium" />
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/onboarding_next"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="@dimen/screen_padding_horizontal"
+        android:layout_marginBottom="@dimen/space_large"
+        android:minHeight="@dimen/control_min_height"
+        android:text="@string/onboarding_next" />
+</LinearLayout>

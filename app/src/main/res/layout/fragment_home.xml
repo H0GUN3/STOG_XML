@@ -166,11 +166,14 @@
                 android:text="@string/home_section_trips" />
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/home_create_action"
-                style="@style/Widget.STOG.Button.Text"
+                style="@style/Widget.Material3.Button.IconButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:minWidth="@dimen/control_min_height"
                 android:minHeight="@dimen/control_min_height"
-                android:text="@string/home_create_next_action" />
+                android:contentDescription="@string/home_create_next_action"
+                app:icon="@drawable/ic_add_24"
+                app:iconTint="?attr/colorOnSurface" />
         </LinearLayout>
 
         <com.google.android.material.progressindicator.LinearProgressIndicator

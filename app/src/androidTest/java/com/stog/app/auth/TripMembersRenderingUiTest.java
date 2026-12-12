@@ -178,8 +178,8 @@ public final class TripMembersRenderingUiTest {
                 assertListContract(scenario);
 
                 String orientation = rotatedDevice ? "portrait-rotation" : "portrait";
-                exerciseRow(scenario, "나", "역할: ADMIN", orientation + "-owner");
-                exerciseRow(scenario, "민지", "역할: MEMBER", orientation + "-member");
+                reach(withText("나"));
+                exerciseRow(scenario, "민지", "구성원", orientation + "-member");
             }
         }
     }
@@ -188,18 +188,19 @@ public final class TripMembersRenderingUiTest {
             String screenshotPrefix) throws Exception {
         reach(withText(label));
         reach(withText(role));
-        exerciseControl(scenario, label, R.id.trip_member_role_action, R.string.trip_confirm_role_title,
+        exerciseControl(scenario, label, R.string.trip_member_make_admin, R.string.trip_confirm_role_title,
             screenshotPrefix + "-role");
-        exerciseControl(scenario, label, R.id.trip_member_remove_action, R.string.trip_confirm_remove_title,
+        exerciseControl(scenario, label, R.string.trip_member_remove, R.string.trip_confirm_remove_title,
             screenshotPrefix + "-remove");
     }
 
-    private static void exerciseControl(ActivityScenario<MainActivity> scenario, String label, int actionId,
+    private static void exerciseControl(ActivityScenario<MainActivity> scenario, String label, int menuItem,
             int dialogTitle, String screenshotPrefix) throws Exception {
-        Matcher<View> action = allOf(withId(actionId), withParent(hasDescendant(withText(label))));
+        Matcher<View> action = allOf(withId(R.id.trip_member_more), withParent(hasDescendant(withText(label))));
         reach(action);
         screenshot(scenario, screenshotPrefix + "-control.png", "Pictures/STOG-R2a-Member-Control-Proof");
         onView(action).perform(click());
+        onView(withText(menuItem)).perform(click());
         onView(withText(dialogTitle)).check(matches(isDisplayed()));
         screenshot(scenario, screenshotPrefix + "-dialog.png", "Pictures/STOG-R2a-Member-Control-Proof");
         onView(withText(R.string.trip_confirm_cancel)).perform(click());
@@ -355,8 +356,8 @@ public final class TripMembersRenderingUiTest {
                 assertTrue("member fixture did not reach CONTENT(2)", membersReady.await(10, TimeUnit.SECONDS));
                 awaitMemberPreDraw(scenario);
                 assertListContract(scenario);
-                assertRowAtPosition(scenario, 0, "나", "역할: ADMIN");
-                assertRowAtPosition(scenario, 1, "민지", "역할: MEMBER");
+                assertRowAtPosition(scenario, 0, "나", "관리자");
+                assertRowAtPosition(scenario, 1, "민지", "구성원");
                 onView(withText("민지")).check(matches(isDisplayed()));
                 screenshot(scenario, screenshotName, "Pictures/STOG-R2a-Row-Regression");
             }
@@ -468,12 +469,10 @@ public final class TripMembersRenderingUiTest {
         assertTrue("row must have measured bounds", row.getWidth() > 0 && row.getHeight() > 0);
         assertEquals(label, ((TextView) row.findViewById(R.id.trip_member_name)).getText().toString());
         assertEquals(role, ((TextView) row.findViewById(R.id.trip_member_role)).getText().toString());
-        View roleAction = row.findViewById(R.id.trip_member_role_action);
-        View removeAction = row.findViewById(R.id.trip_member_remove_action);
-        assertEquals(View.VISIBLE, roleAction.getVisibility());
-        assertEquals(View.VISIBLE, removeAction.getVisibility());
-        assertTrue(roleAction.isEnabled() && roleAction.isClickable());
-        assertTrue(removeAction.isEnabled() && removeAction.isClickable());
+        View more = row.findViewById(R.id.trip_member_more);
+        boolean self = "나".equals(label);
+        assertEquals(self ? View.GONE : View.VISIBLE, more.getVisibility());
+        if (!self) assertTrue(more.isEnabled() && more.isClickable());
     }
 
     private static void collectText(View view, List<String> output) {
