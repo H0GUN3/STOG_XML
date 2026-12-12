@@ -99,7 +99,7 @@ public final class TripDetailFragment extends Fragment {
     @Override public void onViewCreated(@NonNull View view, @Nullable Bundle state) {
         model = new ViewModelProvider(requireParentFragment()).get(TripViewModel.class);
         binding.getRoot().getViewTreeObserver().addOnScrollChangedListener(basketSpacing);
-        binding.tripDetailRetry.setOnClickListener(ignored -> model.loadDetail()); binding.tripAddPlace.setOnClickListener(ignored -> open(new PlaceSearchFragment())); binding.tripDetailShare.setOnClickListener(ignored -> model.shareInvitation());
+        binding.tripDetailRetry.setOnClickListener(ignored -> model.loadDetail()); binding.tripAddPlace.setOnClickListener(ignored -> open(new PlaceSearchFragment())); binding.tripImportEntry.setOnClickListener(ignored -> { model.receiveSharedText(""); open(new PlaceImportFragment()); }); binding.tripDetailShare.setOnClickListener(ignored -> model.shareInvitation());
         bindRecordSession();
         schedule = new ViewModelProvider(requireParentFragment()).get(TripScheduleViewModel.class);
         mapContent = new TripMapContent(requireContext());

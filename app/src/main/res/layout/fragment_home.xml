@@ -176,6 +176,18 @@
                 app:iconTint="?attr/colorOnSurface" />
         </LinearLayout>
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/home_import_entry"
+            style="@style/Widget.STOG.Button.Text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="@dimen/ahome_gutter"
+            android:gravity="start|center_vertical"
+            android:paddingStart="0dp"
+            android:text="@string/place_import_entry"
+            app:icon="@drawable/place_link"
+            app:iconGravity="textStart" />
+
         <com.google.android.material.progressindicator.LinearProgressIndicator
             android:id="@+id/home_progress"
             android:layout_width="match_parent"

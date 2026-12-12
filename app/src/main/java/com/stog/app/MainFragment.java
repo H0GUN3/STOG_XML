@@ -512,6 +512,12 @@ public final class MainFragment extends Fragment {
     }
 
     void openTripCreate() { open(new TripCreateFragment()); }
+    /** Link import from home: no trip is chosen yet, so each saved place asks which trip it goes to. */
+    void openPlaceImport() {
+        trips.startPlaceSearchWithoutTrip();
+        trips.receiveSharedText("");
+        open(new PlaceImportFragment());
+    }
 
     boolean openMyMap() {
         if (!signedIn || getChildFragmentManager().isStateSaved()
