@@ -33,6 +33,15 @@
     <View style="@style/asocial_separator"
         android:layout_marginStart="@dimen/avatar_size_small" />
     <com.google.android.material.button.MaterialButton
+        android:id="@+id/sheet_invite_app"
+        style="@style/asocial_sheet_action"
+        android:text="@string/app_invite_action"
+        app:icon="@drawable/ic_share_24"
+        app:iconPadding="@dimen/asocial_space_16"
+        app:iconTint="?attr/colorOnSurface" />
+    <View style="@style/asocial_separator"
+        android:layout_marginStart="@dimen/avatar_size_small" />
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/sheet_login_methods"
         style="@style/asocial_sheet_action"
         android:text="@string/account_login_methods"

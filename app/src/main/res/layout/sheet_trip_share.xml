@@ -7,12 +7,14 @@
     android:paddingTop="@dimen/asocial_space_16"
     android:paddingBottom="@dimen/space_large">
     <com.google.android.material.textview.MaterialTextView
+        android:id="@+id/share_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:paddingHorizontal="@dimen/screen_padding_horizontal"
         android:text="@string/trip_share_sheet_title"
         android:textAppearance="?attr/textAppearanceTitleMedium" />
     <com.google.android.material.textview.MaterialTextView
+        android:id="@+id/share_body"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/space_small"

@@ -488,50 +488,11 @@ public final class TripDetailFragment extends Fragment {
     }
 
     private void shareInvitation(String inviteUri) {
-        String token = InvitationInput.parse(inviteUri);
-        boolean kakao = token != null && !BuildConfig.KAKAO_NATIVE_APP_KEY.isEmpty()
-            && com.kakao.sdk.share.ShareClient.getInstance().isKakaoTalkSharingAvailable(requireContext());
         if (shareSheet != null) shareSheet.dismiss();
-        com.stog.app.databinding.SheetTripShareBinding sheet = com.stog.app.databinding.SheetTripShareBinding.inflate(getLayoutInflater());
-        com.google.android.material.bottomsheet.BottomSheetDialog dialog = new com.google.android.material.bottomsheet.BottomSheetDialog(requireContext());
-        dialog.setContentView(sheet.getRoot());
-        sheet.shareKakao.setVisibility(kakao ? View.VISIBLE : View.GONE);
-        sheet.shareKakao.setOnClickListener(ignored -> { dialog.dismiss(); shareWithKakao(inviteUri); });
-        sheet.shareCopy.setOnClickListener(ignored -> { dialog.dismiss(); copyInvitation(inviteUri, token); });
-        sheet.shareOther.setOnClickListener(ignored -> { dialog.dismiss(); shareWithChooser(inviteUri); });
+        com.google.android.material.bottomsheet.BottomSheetDialog dialog = com.stog.app.InviteShareSheet.show(this, inviteUri,
+            R.string.trip_share_sheet_title, R.string.trip_share_sheet_body, InvitationInput.parse(inviteUri));
         dialog.setOnDismissListener(ignored -> { if (shareSheet == dialog) shareSheet = null; });
         shareSheet = dialog;
-        dialog.show();
-    }
-
-    private void copyInvitation(String inviteUri, @Nullable String token) {
-        android.content.ClipboardManager clipboard = requireContext().getSystemService(android.content.ClipboardManager.class);
-        if (clipboard == null) return;
-        clipboard.setPrimaryClip(android.content.ClipData.newPlainText(getString(R.string.app_name), inviteUri));
-        // The sender's own link must not come back as a "join this invite?" prompt after the next sign-in.
-        if (token != null) MainFragment.markInvitationOffered(requireContext(), token);
-        android.widget.Toast.makeText(requireContext(), R.string.trip_share_copied, android.widget.Toast.LENGTH_SHORT).show();
-    }
-
-    /**
-     * KakaoTalk scrap of the invite page: the same buttonless preview card a pasted link gets (og image, title, domain),
-     * sent straight to the friend picker. A feed template always carries a button, which the owner found too busy; the
-     * page itself shows who invites to which trip once opened.
-     */
-    private void shareWithKakao(String inviteUri) {
-        com.kakao.sdk.share.ShareClient.getInstance().shareScrap(requireContext(), inviteUri, (result, error) -> {
-            if (isAdded()) { if (result != null) startActivity(result.getIntent()); else shareWithChooser(inviteUri); }
-            return kotlin.Unit.INSTANCE;
-        });
-    }
-
-    private void shareWithChooser(String inviteUri) {
-        // Link only: KakaoTalk hides the bubble for a bare URL and shows just the preview card.
-        Intent chooser = Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain")
-            .putExtra(Intent.EXTRA_TEXT, inviteUri), getString(R.string.trip_share_chooser));
-        if (android.os.Build.VERSION.SDK_INT >= 24)
-            chooser.putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, new android.content.ComponentName[] {new android.content.ComponentName(requireContext(), com.stog.app.ShareReceiverActivity.class)});
-        startActivity(chooser);
     }
 
     private void renderTripMap() {

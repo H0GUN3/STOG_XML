@@ -143,6 +143,11 @@ public final class AccountFragment extends Fragment {
             dialog.dismiss();
             ((MainFragment) requireParentFragment()).logout();
         });
+        sheet.sheetInviteApp.setOnClickListener(ignored -> {
+            dialog.dismiss();
+            moreSheet = InviteShareSheet.show(this, "https://" + BuildConfig.STOG_INVITE_HOST + "/app",
+                R.string.app_invite_sheet_title, R.string.app_invite_sheet_body, null);
+        });
         sheet.sheetLoginMethods.setOnClickListener(ignored -> {
             dialog.dismiss();
             showLoginMethods();
