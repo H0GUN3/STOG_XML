@@ -130,6 +130,7 @@ public final class AccountFragment extends Fragment {
         SheetAccountMoreBinding sheet = SheetAccountMoreBinding.inflate(getLayoutInflater());
         BottomSheetDialog dialog = new BottomSheetDialog(requireContext());
         dialog.setContentView(sheet.getRoot());
+        sheet.sheetVersion.setText(getString(R.string.app_version_label, BuildConfig.VERSION_NAME));
         sheet.sheetEditProfile.setOnClickListener(ignored -> {
             dialog.dismiss();
             ((MainFragment) requireParentFragment()).openProfileEdit();

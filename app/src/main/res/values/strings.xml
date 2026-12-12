@@ -60,6 +60,7 @@
     <string name="account_last_method">마지막 로그인 방법은 해제할 수 없어요</string>
     <string name="account_unlink_confirm">%1$s 연결을 해제할까요? 해제하면 %1$s로는 이 계정에 로그인할 수 없어요.</string>
     <string name="account_delete">회원 탈퇴</string>
+    <string name="app_version_label">STOG 버전 %1$s</string>
     <string name="account_delete_title">회원 탈퇴할까요?</string>
     <string name="account_delete_body">탈퇴하면 게시물, 여행 사진, 기록·CELL, 팔로우, 알림, 로그인 정보가 모두 삭제되고 되돌릴 수 없어요.\n\n함께하는 여행에서는 나가게 되고, 내가 혼자인 여행은 삭제돼요. 내가 유일한 관리자였던 여행은 다른 구성원에게 관리자가 넘어가요. 여행에 담아 둔 장소와 일정은 다른 구성원을 위해 \'탈퇴한 사용자\' 이름으로 남아요.</string>
     <string name="account_delete_confirm">탈퇴하기</string>

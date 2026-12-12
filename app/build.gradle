@@ -39,8 +39,8 @@ android {
         applicationId = 'com.stog.app'
         minSdk = 23
         targetSdk = 36
-        versionCode = 11
-        versionName = '1.0.0'
+        versionCode = 12
+        versionName = '1.0.1'
         testInstrumentationRunner = 'androidx.test.runner.AndroidJUnitRunner'
 
         buildConfigField 'String', 'STOG_SERVER_BASE_URL', "\"${serverBaseUrl.replace('\\', '\\\\').replace('\"', '\\\"')}\""
@@ -62,6 +62,12 @@ android {
             if (localInstrumentationFixture) {
                 buildConfigField 'String', 'STOG_SERVER_BASE_URL', '"http://127.0.0.1:8080"'
             }
+        }
+        // Shipped APKs are release builds: not debuggable, but signed with the same debug key as every earlier
+        // release so installed copies keep updating in place.
+        release {
+            debuggable = false
+            signingConfig = signingConfigs.debug
         }
     }
 

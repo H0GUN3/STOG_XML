@@ -67,4 +67,12 @@
         app:icon="@drawable/profile_logout"
         app:iconPadding="@dimen/asocial_space_16"
         app:iconTint="?attr/colorError" />
+    <com.google.android.material.textview.MaterialTextView
+        android:id="@+id/sheet_version"
+        style="@style/TextAppearance.Material3.BodySmall"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_small"
+        android:gravity="center"
+        android:textColor="?attr/colorOnSurfaceVariant" />
 </LinearLayout>
