@@ -696,8 +696,6 @@ public final class MainFragment extends Fragment {
             }
         }
         signedIn = nowSignedIn;
-        // X-01: right after a social sign-up, check the names filled in from the provider once.
-        if (welcome) open(ProfileEditFragment.welcome());
         updateToolbar();
         if (!nowSignedIn && state.kind() != AuthStateMachine.Kind.RESTORING) signedOutSeen = true;
         binding.authScroll.setVisibility(nowSignedIn ? View.GONE : View.VISIBLE);
@@ -705,6 +703,9 @@ public final class MainFragment extends Fragment {
         if (nowSignedIn) {
             if (signedOutSeen || getChildFragmentManager().findFragmentById(R.id.trip_product_container) == null) showHome();
             signedOutSeen = false;
+            // X-01: right after a social sign-up, check the names filled in from the provider once. It goes on top of home:
+            // showHome clears the back stack, so opening it any earlier would be removed again.
+            if (welcome) open(ProfileEditFragment.welcome());
             auth.rememberInvitation(null);
             if (pendingInvitationInput != null && trips.prepareJoin(pendingInvitationInput)) {
                 pendingInvitationInput = null;
