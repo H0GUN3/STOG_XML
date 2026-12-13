@@ -67,6 +67,9 @@
     <dimen name="import_thumbnail_size">56dp</dimen>
     <dimen name="camera_back_touch_size">64dp</dimen>
     <dimen name="camera_back_icon_padding">14dp</dimen>
+    <dimen name="camera_zoom_preset_size">40dp</dimen>
+    <dimen name="camera_zoom_preset_gap">2dp</dimen>
+    <dimen name="camera_zoom_bar_padding">4dp</dimen>
     <dimen name="camera_status_bottom">112dp</dimen>
     <dimen name="record_photo_height">280dp</dimen>
     <dimen name="my_map_height">240dp</dimen>

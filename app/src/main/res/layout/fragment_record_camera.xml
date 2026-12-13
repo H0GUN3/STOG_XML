@@ -40,19 +40,16 @@
         android:layout_gravity="bottom"
         android:gravity="center_horizontal"
         android:orientation="vertical">
-        <com.google.android.material.textview.MaterialTextView
-            android:id="@+id/camera_zoom"
-            style="@style/TextAppearance.Material3.LabelLarge"
+        <!-- Zoom presets the lens supports, built in code; the current one is filled and shows the exact ratio. -->
+        <LinearLayout
+            android:id="@+id/camera_zoom_presets"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginBottom="@dimen/space_small"
-            android:minWidth="@dimen/control_min_height"
-            android:minHeight="@dimen/control_min_height"
-            android:background="@drawable/record_camera_status_surface"
+            android:background="@drawable/record_zoom_bar"
             android:contentDescription="@string/record_zoom_description"
-            android:gravity="center"
-            android:paddingHorizontal="@dimen/space_small"
-            android:textColor="@color/stog_on_banner"
+            android:orientation="horizontal"
+            android:padding="@dimen/camera_zoom_bar_padding"
             android:visibility="gone" />
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/camera_status"

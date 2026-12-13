@@ -51,8 +51,9 @@ public final class RecordCameraFragment extends Fragment {
     private FragmentRecordCameraBinding binding;
     private RecordViewModel model;
     private ImageCapture capture;
-    /** The zoom a tap on the ratio label switches to from 1x, as the stock camera's preset does. */
-    private static final float PRESET_ZOOM = 2f;
+    /** Preset ratios offered when the lens reaches them, like the stock camera; an ultra-wide minimum below 1x is offered too. */
+    private static final float[] ZOOM_PRESETS = {1f, 2f, 3f, 10f};
+    private final java.util.List<Float> zoomPresets = new java.util.ArrayList<>();
     private CancellationTokenSource locationCancel;
     private final ExecutorService encoder = Executors.newSingleThreadExecutor();
     private final ActivityResultLauncher<String[]> permissions = registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), this::onPermissions);
@@ -105,14 +106,17 @@ public final class RecordCameraFragment extends Fragment {
         }, ContextCompat.getMainExecutor(requireContext()));
     }
 
-    /** Pinch on the preview zooms within the lens's range, the label shows the ratio, and a tap on it toggles 1x and 2x. */
+    /** Pinch on the preview zooms within the lens's range; the preset row jumps to a ratio and marks the one in use. */
     private void bindZoom(androidx.camera.core.Camera bound) {
         androidx.camera.core.CameraControl control = bound.getCameraControl();
         androidx.lifecycle.LiveData<androidx.camera.core.ZoomState> zoom = bound.getCameraInfo().getZoomState();
         zoom.observe(getViewLifecycleOwner(), state -> {
             boolean zoomable = state.getMaxZoomRatio() > state.getMinZoomRatio();
-            binding.cameraZoom.setVisibility(zoomable ? View.VISIBLE : View.GONE);
-            binding.cameraZoom.setText(getString(R.string.record_zoom_ratio, state.getZoomRatio()));
+            binding.cameraZoomPresets.setVisibility(zoomable ? View.VISIBLE : View.GONE);
+            if (!zoomable) return;
+            java.util.List<Float> presets = presetsFor(state.getMinZoomRatio(), state.getMaxZoomRatio());
+            if (!presets.equals(zoomPresets)) buildZoomPresets(presets, control);
+            renderZoomPresets(state.getZoomRatio());
         });
         android.view.ScaleGestureDetector pinch = new android.view.ScaleGestureDetector(requireContext(), new android.view.ScaleGestureDetector.SimpleOnScaleGestureListener() {
             @Override public boolean onScale(@NonNull android.view.ScaleGestureDetector detector) {
@@ -128,11 +132,42 @@ public final class RecordCameraFragment extends Fragment {
             if (event.getActionMasked() == android.view.MotionEvent.ACTION_UP) preview.performClick();
             return true;
         });
-        binding.cameraZoom.setOnClickListener(ignored -> {
-            androidx.camera.core.ZoomState state = zoom.getValue();
-            if (state == null) return;
-            control.setZoomRatio(state.getZoomRatio() > 1f ? 1f : Math.min(PRESET_ZOOM, state.getMaxZoomRatio()));
-        });
+    }
+
+    private static java.util.List<Float> presetsFor(float min, float max) {
+        java.util.List<Float> presets = new java.util.ArrayList<>();
+        if (min < 0.95f) presets.add(min);
+        for (float preset : ZOOM_PRESETS) if (preset >= min - 0.01f && preset <= max + 0.01f) presets.add(preset);
+        return presets;
+    }
+
+    private void buildZoomPresets(java.util.List<Float> presets, androidx.camera.core.CameraControl control) {
+        zoomPresets.clear(); zoomPresets.addAll(presets);
+        binding.cameraZoomPresets.removeAllViews();
+        LayoutInflater inflater = LayoutInflater.from(requireContext());
+        for (float preset : presets) {
+            View chip = inflater.inflate(R.layout.item_camera_zoom_preset, binding.cameraZoomPresets, false);
+            chip.setContentDescription(getString(R.string.record_zoom_preset_description, zoomText(preset)));
+            chip.setOnClickListener(ignored -> control.setZoomRatio(preset));
+            binding.cameraZoomPresets.addView(chip);
+        }
+    }
+
+    /** The highest preset at or below the ratio is filled and shows the exact ratio, as pinching lands between presets. */
+    private void renderZoomPresets(float ratio) {
+        int current = 0;
+        for (int i = 0; i < zoomPresets.size(); i++) if (zoomPresets.get(i) <= ratio + 0.05f) current = i;
+        for (int i = 0; i < zoomPresets.size(); i++) {
+            android.widget.TextView chip = (android.widget.TextView) binding.cameraZoomPresets.getChildAt(i);
+            chip.setSelected(i == current);
+            chip.setText(i == current ? getString(R.string.record_zoom_label, zoomText(ratio)) : zoomText(zoomPresets.get(i)));
+        }
+    }
+
+    /** 1 and 2 stay whole numbers, 0.6 and 1.4 keep one decimal. */
+    private static String zoomText(float ratio) {
+        float rounded = Math.round(ratio * 10f) / 10f;
+        return rounded == Math.round(rounded) ? String.valueOf(Math.round(rounded)) : String.format(java.util.Locale.ROOT, "%.1f", rounded);
     }
 
     private void shoot() {
@@ -205,7 +240,7 @@ public final class RecordCameraFragment extends Fragment {
         if (locationCancel != null) locationCancel.cancel();
         binding.cameraBack.setOnClickListener(null);
         binding.cameraShutter.setOnClickListener(null); binding.cameraPermissionAction.setOnClickListener(null);
-        binding.cameraPreview.setOnTouchListener(null); binding.cameraZoom.setOnClickListener(null);
+        binding.cameraPreview.setOnTouchListener(null); binding.cameraZoomPresets.removeAllViews(); zoomPresets.clear();
         capture = null; binding = null; super.onDestroyView();
     }
 
