@@ -52,7 +52,6 @@ public final class HomeFragment extends Fragment {
                 () -> ((MainFragment) requireParentFragment()).openMyMap());
         binding.homeMyMapOpen.setOnClickListener(ignored -> ((MainFragment) requireParentFragment()).openMyMap());
         binding.homeCreateAction.setOnClickListener(ignored -> ((MainFragment) requireParentFragment()).openTripCreate());
-        binding.homeImportEntry.setOnClickListener(ignored -> ((MainFragment) requireParentFragment()).openPlaceImport());
         binding.homeRetryAction.setOnClickListener(ignored -> model.loadTrips());
         model.list().observe(getViewLifecycleOwner(), this::render);
         model.displayName().observe(getViewLifecycleOwner(), name -> binding.homeGreeting.setText(
@@ -120,7 +119,6 @@ public final class HomeFragment extends Fragment {
 
     @Override public void onDestroyView() {
         binding.homeCreateAction.setOnClickListener(null);
-        binding.homeImportEntry.setOnClickListener(null);
         binding.homeRetryAction.setOnClickListener(null);
         binding.homeTripCards.removeAllViews();
         myMap.release(); myMap = null;

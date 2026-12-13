@@ -165,17 +165,6 @@
                 android:paddingVertical="@dimen/ahome_space_10"
                 android:text="@string/home_section_trips" />
             <com.google.android.material.button.MaterialButton
-                android:id="@+id/home_import_entry"
-                style="@style/Widget.Material3.Button.IconButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:minWidth="@dimen/control_min_height"
-                android:minHeight="@dimen/control_min_height"
-                android:contentDescription="@string/place_import_entry"
-                android:tooltipText="@string/place_import_entry"
-                app:icon="@drawable/place_link"
-                app:iconTint="?attr/colorOnSurface" />
-            <com.google.android.material.button.MaterialButton
                 android:id="@+id/home_create_action"
                 style="@style/Widget.Material3.Button.IconButton"
                 android:layout_width="wrap_content"

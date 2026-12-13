@@ -185,6 +185,10 @@ public final class MainFragment extends Fragment {
                 openHomePlaceSearch();
                 return true;
             }
+            if (item.getItemId() == R.id.action_import) {
+                openPlaceImport();
+                return true;
+            }
             if (item.getItemId() == R.id.action_more) {
                 Fragment current = getChildFragmentManager().findFragmentById(R.id.trip_product_container);
                 if (current instanceof AccountFragment) ((AccountFragment) current).showMoreSheet();
@@ -253,6 +257,7 @@ public final class MainFragment extends Fragment {
         logoParams.gravity = account || recommend ? android.view.Gravity.CENTER : android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL;
         binding.productToolbarLogo.setLayoutParams(logoParams);
         binding.productToolbar.getMenu().findItem(R.id.action_search).setVisible(current instanceof HomeFragment);
+        binding.productToolbar.getMenu().findItem(R.id.action_import).setVisible(current instanceof HomeFragment);
         if (nested) {
             binding.productToolbar.setNavigationIcon(R.drawable.ashell_back);
             binding.productToolbar.setNavigationContentDescription(R.string.navigate_back);
