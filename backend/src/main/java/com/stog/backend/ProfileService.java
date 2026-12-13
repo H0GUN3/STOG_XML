@@ -15,6 +15,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 final class ProfileService {
     static final int MAX_BIO = 150;
+    /** Upper bound of the blocked-users list; one person blocking more is not expected, and the newest blocks come first. */
+    static final int MAX_BLOCKED = 200;
     /** Columns of the common author/user object for a stog_user aliased {@code u}. */
     static final String USER_COLUMNS = "u.id,u.display_name,u.profile_image_key IS NOT NULL";
 
@@ -96,6 +98,12 @@ final class ProfileService {
             lockPair(me, target);
             jdbc.update("DELETE FROM user_block WHERE blocker_user_id=? AND blocked_user_id=?", me, target);
         });
+    }
+
+    /** The users {@code me} blocked, newest block first, at most {@link #MAX_BLOCKED}. Only the blocker's own list is readable. */
+    List<UserRef> blockedUsers(UUID me) {
+        return jdbc.query("SELECT " + USER_COLUMNS + " FROM user_block b JOIN stog_user u ON u.id=b.blocked_user_id WHERE b.blocker_user_id=? "
+            + "ORDER BY b.created_at DESC,u.id LIMIT " + MAX_BLOCKED, (rs, row) -> user(rs, 1), me);
     }
 
     /**

@@ -62,6 +62,7 @@ class TripRecommendationService {
         BigDecimal latitude, BigDecimal longitude, String imageUrl, int distanceMeters, String setting) {}
     private record Quota(LocalDate day, int used) {}
 
+    private static final org.slf4j.Logger logger = org.slf4j.LoggerFactory.getLogger(TripRecommendationService.class);
     private final JdbcTemplate jdbc;
     private final AiGateway gateway;
     private final PlaceWebImageService webImages;
@@ -99,7 +100,10 @@ class TripRecommendationService {
     private Answer readable(String content, List<Candidate> candidates) {
         if (content == null) return null;
         try { return answer(content, candidates); }
-        catch (SocialException unreadable) { return null; }
+        catch (SocialException unreadable) {
+            logger.warn("AI recommendation answer was not readable JSON: chars={}", content.length());
+            return null;
+        }
     }
 
     private Trip trip(UUID user, UUID tripId) {

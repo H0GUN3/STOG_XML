@@ -47,7 +47,7 @@ final class AuthController {
 
     @PostMapping("/naver/exchange")
     ResponseEntity<TokenResponse> exchangeNaver(@Valid @RequestBody NaverExchangeRequest request) {
-        return tokenResponse(HttpStatus.OK, service.exchangeNaver(request.naverAccessToken()));
+        return tokenResponse(HttpStatus.OK, service.exchangeNaver(request.naverHandoff()));
     }
 
     @PostMapping("/refresh")
@@ -86,7 +86,7 @@ final class AuthController {
         @JsonProperty("google_id_token") @NotBlank @Size(max = 4096) @Pattern(regexp = "\\S+") String googleIdToken) {}
 
     record NaverExchangeRequest(
-        @JsonProperty("naver_access_token") @NotBlank @Size(max = 4096) @Pattern(regexp = "\\S+") String naverAccessToken) {}
+        @JsonProperty("naver_handoff") @NotBlank @Size(max = 128) @Pattern(regexp = "\\S+") String naverHandoff) {}
 
     record RefreshRequest(
         @JsonProperty("refresh_token") @NotBlank @Size(max = 4096) @Pattern(regexp = "\\S+") String refreshToken) {}
