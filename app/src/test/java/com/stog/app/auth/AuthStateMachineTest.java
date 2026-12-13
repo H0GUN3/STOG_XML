@@ -71,6 +71,26 @@ public final class AuthStateMachineTest {
         assertEquals(AuthStateMachine.Kind.SIGNED_OUT_REVOKE_UNCONFIRMED, machine.state().kind());
     }
 
+    @Test public void linkingAProviderAsksItsGatewayForALinkNotALogin() {
+        int[] calls = new int[2];
+        AuthStateMachine machine = signedOut(new FakeSession());
+        machine.setGateway(new AuthStateMachine.ProviderGateway() {
+            @Override public String provider() { return "naver"; }
+            @Override public void login(AuthStateMachine.LoginCallback callback) { calls[0]++; }
+            @Override public void link(AuthStateMachine.LoginCallback callback) { calls[1]++; }
+            @Override public void cleanup(AuthStateMachine.CompletionCallback callback) { callback.completed(true); }
+        });
+
+        assertTrue(machine.providerLogin("naver", null));
+        assertEquals(0, calls[0]);
+        assertEquals(1, calls[1]);
+        assertEquals(AuthStateMachine.Kind.SIGNED_OUT_LOGIN, machine.state().kind());
+
+        machine.login("naver");
+        assertEquals(1, calls[0]);
+        assertEquals(1, calls[1]);
+    }
+
     @Test public void localValidationMatchesNativeContractBounds() {
         assertTrue(AuthViewModel.isValidUsername("traveler01"));
         assertFalse(AuthViewModel.isValidUsername("Admin"));

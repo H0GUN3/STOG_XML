@@ -151,7 +151,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         String field = switch (provider) {
             case "kakao" -> "kakao_access_token";
             case "google" -> "google_id_token";
-            case "naver" -> "naver_access_token";
+            case "naver" -> "naver_handoff";
             default -> null;
         };
         if (field == null) {

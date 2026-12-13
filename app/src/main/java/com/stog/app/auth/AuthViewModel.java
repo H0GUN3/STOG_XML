@@ -62,7 +62,7 @@ public final class AuthViewModel extends ViewModel {
         if (!com.stog.app.BuildConfig.KAKAO_NATIVE_APP_KEY.isEmpty()) machine.setGateway(new KakaoLoginGateway(activity));
         String google = com.stog.app.BuildConfig.GOOGLE_WEB_CLIENT_ID;
         if (!google.isEmpty()) machine.setGateway(new GoogleLoginGateway(activity, google));
-        if (com.stog.app.StogApplication.naverConfigured()) machine.setGateway(new NaverLoginGateway(activity));
+        if (com.stog.app.BuildConfig.NAVER_LOGIN) machine.setGateway(new NaverLoginGateway(activity));
     }
     public void detach() { machine.clearGateways(); }
     public void login(String provider) { machine.login(provider); }
