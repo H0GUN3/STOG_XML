@@ -366,6 +366,17 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
             main.post(() -> callback.completed(result));
         });
     }
+    /**
+     * For a write that no screen reads back, such as the push token: it runs beside reads instead of in the write queue,
+     * so the reads a screen sends while it is in flight are not held behind it one at a time.
+     */
+    public void jsonUnordered(String method, String path, JSONObject body, JsonCallback callback) {
+        final long generation; synchronized (this) { generation = authGeneration; }
+        readExecutor.execute(() -> {
+            JsonResult result = jsonNow(method, path, body, generation);
+            main.post(() -> callback.completed(result));
+        });
+    }
     /** Blocking form for background upload work; never call it on the main thread. */
     public JsonResult jsonBlocking(String method, String path, JSONObject body) {
         final long generation; synchronized (this) { generation = authGeneration; }
