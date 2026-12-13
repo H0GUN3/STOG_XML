@@ -9,4 +9,6 @@
     <color name="onboarding_phone_bezel">#4A4E53</color>
     <color name="adetail_line">#3A3D40</color>
     <color name="trip_map_filter_checked">#3A3D40</color>
+    <!-- Invite sheet link/share circles: the icons follow colorOnSurface, so the circle must darken too. -->
+    <color name="share_neutral_container">#3A3D40</color>
 </resources>

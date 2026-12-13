@@ -1,11 +1,13 @@
 package com.stog.app;
 
+import android.content.res.ColorStateList;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
+import android.widget.ImageView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -15,6 +17,7 @@ import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.color.MaterialColors;
 import com.google.android.material.snackbar.Snackbar;
 import com.stog.app.databinding.FragmentNotificationsBinding;
 import com.stog.app.databinding.ItemNotificationBinding;
@@ -172,8 +175,24 @@ public final class NotificationsFragment extends Fragment {
             }
         }
 
+        /** A shared-link result is the app talking, not a person: a link mark on the same hexagon instead of the user's own photo. */
+        private void bindImportBadge(ImageView avatar) {
+            avatar.setTag(R.id.avatar_user, null);
+            avatar.setClipToOutline(false);
+            avatar.setBackgroundResource(R.drawable.profile_badge);
+            avatar.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            int padding = getResources().getDimensionPixelSize(R.dimen.avatar_padding);
+            avatar.setPadding(padding, padding, padding, padding);
+            avatar.setImageResource(R.drawable.ic_link_24);
+            avatar.setImageTintList(ColorStateList.valueOf(MaterialColors.getColor(avatar, com.google.android.material.R.attr.colorSurface)));
+        }
+
         private void bindNotice(ItemNotificationBinding row, Social.Notice notice) {
-            PostAdapter.bindAvatar(social.api(), row.notificationAvatar, notice.actor());
+            if ("PLACE_IMPORTED".equals(notice.type())) bindImportBadge(row.notificationAvatar);
+            else {
+                row.notificationAvatar.setImageTintList(null);
+                PostAdapter.bindAvatar(social.api(), row.notificationAvatar, notice.actor());
+            }
             row.notificationText.setText(text(notice));
             ZonedDateTime at = local(notice);
             row.notificationDate.setText(at == null ? "" : DateTimeFormatter.ofPattern(getString(R.string.notifications_time_pattern)).format(at));

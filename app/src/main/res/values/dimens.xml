@@ -100,8 +100,6 @@
     <dimen name="recommend_bubble_max_width">260dp</dimen>
     <dimen name="ashell_unread_dot">10dp</dimen>
     <dimen name="ashell_unread_dot_ring">1.5dp</dimen>
-    <dimen name="recommend_open_elevation">4dp</dimen>
-    <dimen name="recommend_open_stroke">2dp</dimen>
     <dimen name="recommend_avatar_size">32dp</dimen>
     <dimen name="recommend_avatar_inset">40dp</dimen>
     <dimen name="recommend_input_radius">24dp</dimen>
