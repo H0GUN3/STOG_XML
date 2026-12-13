@@ -39,7 +39,31 @@ public final class PostAdapter extends RecyclerView.Adapter<PostAdapter.Holder> 
         setHasStableIds(true);
     }
 
-    void submit(List<Social.Post> next) { posts = next; notifyDataSetChanged(); }
+    /** Payload for a post whose only change is its like/comment state: the row keeps its photos and avatar and only the counts rebind. */
+    private static final Object COUNTS = new Object();
+
+    /**
+     * Diffs by post id. A like replaces the post record in the list, so a whole-list refresh rebound every visible row, which cleared
+     * and reloaded each row's photos and avatar (the flicker of F-06); now only changed rows update, and a like or comment change only
+     * its buttons.
+     */
+    void submit(List<Social.Post> next) {
+        List<Social.Post> old = posts;
+        posts = next;
+        androidx.recyclerview.widget.DiffUtil.calculateDiff(new androidx.recyclerview.widget.DiffUtil.Callback() {
+            @Override public int getOldListSize() { return old.size(); }
+            @Override public int getNewListSize() { return next.size(); }
+            @Override public boolean areItemsTheSame(int a, int b) { return old.get(a).postId().equals(next.get(b).postId()); }
+            @Override public boolean areContentsTheSame(int a, int b) { return old.get(a).equals(next.get(b)); }
+            @Nullable @Override public Object getChangePayload(int a, int b) {
+                Social.Post before = old.get(a), after = next.get(b);
+                boolean sameShown = before.author().equals(after.author()) && before.kind().equals(after.kind()) && before.caption().equals(after.caption())
+                    && before.createdAt().equals(after.createdAt()) && java.util.Objects.equals(before.placeId(), after.placeId())
+                    && java.util.Objects.equals(before.placeName(), after.placeName()) && before.photos().equals(after.photos()) && before.edited() == after.edited();
+                return sameShown ? COUNTS : null;
+            }
+        }).dispatchUpdatesTo(this);
+    }
     int positionOf(String postId) { for (int index = 0; index < posts.size(); index++) if (posts.get(index).postId().equals(postId)) return index; return -1; }
 
     @Override public long getItemId(int position) { return posts.get(position).postId().hashCode(); }
@@ -53,6 +77,11 @@ public final class PostAdapter extends RecyclerView.Adapter<PostAdapter.Holder> 
         binding.postPhotos.setLayoutManager(new LinearLayoutManager(parent.getContext(), LinearLayoutManager.HORIZONTAL, false));
         new PagerSnapHelper().attachToRecyclerView(binding.postPhotos);
         return new Holder(binding);
+    }
+
+    @Override public void onBindViewHolder(@NonNull Holder holder, int position, @NonNull List<Object> payloads) {
+        if (!payloads.isEmpty() && payloads.stream().allMatch(payload -> payload == COUNTS)) bindCounts(holder.binding, posts.get(position));
+        else onBindViewHolder(holder, position);
     }
 
     @Override public void onBindViewHolder(@NonNull Holder holder, int position) {
@@ -94,12 +123,7 @@ public final class PostAdapter extends RecyclerView.Adapter<PostAdapter.Holder> 
                 showLocation.run();
             }
         });
-        view.postLike.setImageResource(post.likedByMe() ? R.drawable.ic_favorite_24 : R.drawable.ic_favorite_border_24);
-        view.postLike.setContentDescription(view.getRoot().getContext().getString(post.likedByMe() ? R.string.post_unlike : R.string.post_like));
-        view.postLike.setOnClickListener(ignored -> actions.like(post));
-        view.postLikeCount.setText(String.valueOf(post.likeCount()));
-        view.postComment.setOnClickListener(ignored -> actions.comments(post));
-        view.postCommentCount.setText(String.valueOf(post.commentCount()));
+        bindCounts(view, post);
         view.postSave.setVisibility(post.placeId() == null ? View.INVISIBLE : View.VISIBLE);
         view.postSave.setOnClickListener(ignored -> actions.place(post.placeId()));
         android.text.SpannableStringBuilder caption = new android.text.SpannableStringBuilder(post.author().displayName());
@@ -107,6 +131,16 @@ public final class PostAdapter extends RecyclerView.Adapter<PostAdapter.Holder> 
         view.postCaption.setText(caption.append(' ').append(post.caption()));
         view.postCaption.setVisibility(post.caption().isEmpty() ? View.GONE : View.VISIBLE);
         view.postDate.setText(Social.localDate(view.getRoot().getContext(), post.createdAt()));
+    }
+
+    /** The like and comment buttons; their listeners take the current post so the next tap toggles from the shown state. */
+    private void bindCounts(ItemPostBinding view, Social.Post post) {
+        view.postLike.setImageResource(post.likedByMe() ? R.drawable.ic_favorite_24 : R.drawable.ic_favorite_border_24);
+        view.postLike.setContentDescription(view.getRoot().getContext().getString(post.likedByMe() ? R.string.post_unlike : R.string.post_like));
+        view.postLike.setOnClickListener(ignored -> actions.like(post));
+        view.postLikeCount.setText(String.valueOf(post.likeCount()));
+        view.postComment.setOnClickListener(ignored -> actions.comments(post));
+        view.postCommentCount.setText(String.valueOf(post.commentCount()));
     }
 
     private static boolean located(Social.Post post, int index) {

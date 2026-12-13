@@ -139,6 +139,10 @@ public final class AccountFragment extends Fragment {
             dialog.dismiss();
             ((MainFragment) requireParentFragment()).openPostList(SocialViewModel.LIKED, null);
         });
+        sheet.sheetBlockedUsers.setOnClickListener(ignored -> {
+            dialog.dismiss();
+            ((MainFragment) requireParentFragment()).openBlockedUsers();
+        });
         sheet.sheetLogout.setOnClickListener(ignored -> {
             dialog.dismiss();
             ((MainFragment) requireParentFragment()).logout();

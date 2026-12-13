@@ -288,6 +288,7 @@ public final class MainFragment extends Fragment {
         else if (current instanceof PhotoLocationFragment) title = R.string.photo_location_title;
         else if (current instanceof MyMapFragment) title = R.string.record_my_map;
         else if (current instanceof ProfileEditFragment) title = R.string.profile_edit_title;
+        else if (current instanceof BlockedUsersFragment) title = R.string.blocked_users_title;
         else if (current instanceof AccountFragment && nested) title = R.string.profile_title;
         else if (current instanceof PostListFragment list) title = SocialViewModel.LIKED.equals(list.feedKey()) ? R.string.liked_posts_title : R.string.posts_title;
         boolean showLogo = title == R.string.app_name || recommend;
@@ -489,6 +490,7 @@ public final class MainFragment extends Fragment {
     void openPostCompose() { open(new PostComposeFragment()); }
     void openPhotoLocation(double latitude, double longitude) { open(PhotoLocationFragment.create(latitude, longitude)); }
     void openProfileEdit() { open(new ProfileEditFragment()); }
+    void openBlockedUsers() { open(new BlockedUsersFragment()); }
     void openTrip(String tripId) { trips.select(tripId); open(new TripDetailFragment()); }
     /** After a place is saved, show that trip's basket in place of the search and detail screens that led there. */
     public void openTripBasket(String tripId) {
