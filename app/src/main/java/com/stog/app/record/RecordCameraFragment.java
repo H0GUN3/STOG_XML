@@ -56,6 +56,8 @@ public final class RecordCameraFragment extends Fragment {
     private final java.util.List<Float> zoomPresets = new java.util.ArrayList<>();
     /** Off by default; kept while this screen lives so a retake uses the same choice. */
     private boolean flashOn;
+    /** The location arrived while the app was in the background; the compose screen opens once the user is back. */
+    private boolean composePending;
     private static final long FOCUS_RING_MS = 600;
     private CancellationTokenSource locationCancel;
     private final ExecutorService encoder = Executors.newSingleThreadExecutor();
@@ -255,9 +257,21 @@ public final class RecordCameraFragment extends Fragment {
                 if (location == null) { photo.delete(); fail(R.string.record_no_location); return; }
                 model.captured(new RecordViewModel.Draft(photo, location.getLatitude(), location.getLongitude(),
                     location.hasAccuracy() ? (double) location.getAccuracy() : null, Instant.now().toString()));
-                requireParentFragment().getChildFragmentManager().beginTransaction().replace(R.id.trip_product_container, new RecordComposeFragment()).addToBackStack(null).commit();
+                openCompose();
             })
             .addOnFailureListener(failure -> { photo.delete(); fail(R.string.record_no_location); });
+    }
+
+    private void openCompose() {
+        androidx.fragment.app.FragmentManager host = requireParentFragment().getChildFragmentManager();
+        composePending = host.isStateSaved();
+        if (composePending) return;
+        host.beginTransaction().replace(R.id.trip_product_container, new RecordComposeFragment()).addToBackStack(null).commit();
+    }
+
+    @Override public void onResume() {
+        super.onResume();
+        if (composePending) openCompose();
     }
 
     private void fail(int message) {
