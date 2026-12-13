@@ -221,7 +221,7 @@ public final class StogMap {
             if (placeId != null) tap.open(placeId);
             return placeId != null;
         });
-        fit(map, places.stream().map(MapPlace::point).toList());
+        fit(map, places.stream().map(MapPlace::point).collect(java.util.stream.Collectors.toList()));
     }
 
     /**

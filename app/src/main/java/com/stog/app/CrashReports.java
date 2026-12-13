@@ -33,7 +33,7 @@ final class CrashReports {
 
     static String mask(String text) {
         Matcher matcher = SECRET.matcher(text);
-        StringBuilder out = new StringBuilder();
+        StringBuffer out = new StringBuffer();
         while (matcher.find()) matcher.appendReplacement(out, Matcher.quoteReplacement((matcher.group(1) == null ? "" : matcher.group(1)) + "<masked>"));
         return matcher.appendTail(out).toString();
     }
