@@ -675,11 +675,13 @@ public final class MainFragment extends Fragment {
 
     private void render(AuthStateMachine.State state) {
         boolean nowSignedIn = state.kind() == AuthStateMachine.Kind.SIGNED_IN;
+        boolean welcome = false;
         if (account.markSignedIn(nowSignedIn)) {
             trips.clearEndedSession();
             social.resetSession();
             if (nowSignedIn) {
                 account.load();
+                welcome = social.api().takeWelcome();
                 social.refreshUnread();
                 social.prefetchNotices();
                 StogPushService.register(requireContext());
@@ -694,6 +696,8 @@ public final class MainFragment extends Fragment {
             }
         }
         signedIn = nowSignedIn;
+        // X-01: right after a social sign-up, check the names filled in from the provider once.
+        if (welcome) open(ProfileEditFragment.welcome());
         updateToolbar();
         if (!nowSignedIn && state.kind() != AuthStateMachine.Kind.RESTORING) signedOutSeen = true;
         binding.authScroll.setVisibility(nowSignedIn ? View.GONE : View.VISIBLE);

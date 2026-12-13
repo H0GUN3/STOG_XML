@@ -205,6 +205,7 @@ final class AuthService {
             if (consumed == 0) throw AuthException.required();
 
             UUID userId;
+            boolean created = false;
             if (restrictedOwnerUserId != null) {
                 List<UUID> mappedUsers = jdbc.query("SELECT user_id FROM auth_identity WHERE provider=? AND subject=?",
                     (result, row) -> result.getObject(1, UUID.class), provider, identity.subject());
@@ -220,6 +221,7 @@ final class AuthService {
                     provider, identity.subject(), candidate, at(now));
                 if (identityInserted == 1) {
                     userId = candidate;
+                    created = true;
                 } else {
                     jdbc.update("DELETE FROM stog_user WHERE id=?", candidate);
                     userId = jdbc.queryForObject("SELECT user_id FROM auth_identity WHERE provider=? AND subject=?",
@@ -229,7 +231,8 @@ final class AuthService {
 
             jdbc.update("UPDATE stog_user SET display_name=COALESCE(display_name,?),real_name=COALESCE(real_name,?) WHERE id=?",
                 providerDisplayName(identity.nickname()), providerName(identity.realName()), userId);
-            return issueSession(userId, now, access, refresh);
+            Tokens tokens = issueSession(userId, now, access, refresh);
+            return created ? tokens.asNewAccount() : tokens;
         });
     }
 
@@ -494,7 +497,13 @@ final class AuthService {
         }
     }
 
-    record Tokens(String accessToken, long accessExpiresIn, String refreshToken, long refreshExpiresIn) {}
+    /** {@code newAccount} is true only when this social sign-in created the account, so the app can ask once to check the names. */
+    record Tokens(String accessToken, long accessExpiresIn, String refreshToken, long refreshExpiresIn, boolean newAccount) {
+        Tokens(String accessToken, long accessExpiresIn, String refreshToken, long refreshExpiresIn) {
+            this(accessToken, accessExpiresIn, refreshToken, refreshExpiresIn, false);
+        }
+        Tokens asNewAccount() { return new Tokens(accessToken, accessExpiresIn, refreshToken, refreshExpiresIn, true); }
+    }
     private record PasswordCredential(UUID userId, String passwordHash) {}
     private record LoginOutcome(boolean success, Tokens tokens) {
         static LoginOutcome success(Tokens tokens) { return new LoginOutcome(true, tokens); }

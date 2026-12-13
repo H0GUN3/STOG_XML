@@ -622,6 +622,7 @@
     <string name="profile_saved">저장했어요.</string>
     <string name="profile_save_failed">저장하지 못했어요. 잠시 후 다시 시도해 주세요.</string>
     <string name="profile_edit_title">프로필 편집</string>
+    <string name="profile_welcome">가입을 환영해요. 다른 사람에게 보일 닉네임과 이름을 확인해 주세요. 나중에 프로필에서도 바꿀 수 있어요.</string>
     <string name="profile_title">프로필</string>
     <string name="posts_title">게시물</string>
     <string name="record_share_discover">발견에 게시하기</string>

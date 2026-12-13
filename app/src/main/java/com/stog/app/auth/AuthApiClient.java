@@ -833,7 +833,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         long refreshExpiry = json.getLong("refresh_expires_in");
         if (access.isBlank() || refresh.isBlank() || access.length() > 4096 || refresh.length() > 4096
                 || accessExpiry <= 0 || refreshExpiry <= 0) throw new JSONException("Invalid token response");
-        return new Tokens(access, refresh);
+        return new Tokens(access, refresh, json.optBoolean("new_account", false));
     }
 
     private void readTripItem(long request, long generation, String tripId, String tripItemId,
@@ -1459,7 +1459,18 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
             return false;
         }
         accessToken = tokens.accessToken();
+        if (tokens.newAccount()) welcomePending = true;
         return true;
+    }
+
+    /** Memory only, for this session: a social sign-in just created the account, so the names should be checked once. */
+    private boolean welcomePending;
+
+    /** True once after a social sign-in created the account; reading it clears it. */
+    public synchronized boolean takeWelcome() {
+        boolean pending = welcomePending;
+        welcomePending = false;
+        return pending;
     }
 
     private synchronized String currentAccess(long generation) {
@@ -1471,14 +1482,14 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
     private synchronized void clearLocal(long generation) {
         if (authGeneration != generation) return;
         authGeneration++; imageBytes.evictAll(); avatars.evictAll(); wipeImageDisk();
-        accessToken = null;
+        accessToken = null; welcomePending = false;
         store.clear();
         notifySessionCleared();
     }
 
     private synchronized void clearLocalUnconditionally() {
         imageBytes.evictAll(); avatars.evictAll(); wipeImageDisk();
-        accessToken = null;
+        accessToken = null; welcomePending = false;
         store.clear();
         notifySessionCleared();
     }
@@ -1668,7 +1679,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         static TripItemResult authEnded() { return new TripItemResult(TripItemOutcome.AUTH_ENDED, null); }
     }
 
-    private record Tokens(String accessToken, String refreshToken) {}
+    private record Tokens(String accessToken, String refreshToken, boolean newAccount) {}
     private record Response(int statusCode, String body, byte[] bytes) { Response(int statusCode, String body) { this(statusCode, body, null); } }
     private record ProtectedResponse(boolean authEnded, Response response) {}
 }
