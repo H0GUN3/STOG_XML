@@ -391,6 +391,9 @@
     <string name="record_shutter">촬영</string>
     <string name="record_zoom_description">배율. 두 손가락으로 확대하거나 아래 배율 버튼을 눌러요</string>
     <string name="record_zoom_label">%1$sx</string>
+    <string name="record_flash_on">플래시 켜짐. 누르면 꺼요</string>
+    <string name="record_flash_off">플래시 꺼짐. 누르면 켜요</string>
+    <string name="record_close">카메라 닫기</string>
     <string name="record_zoom_preset_description">%1$s배로 맞추기</string>
     <string name="record_permission_needed">촬영하려면 카메라와 위치 권한이 필요해요.</string>
     <string name="record_permission_settings">권한 허용하기</string>
