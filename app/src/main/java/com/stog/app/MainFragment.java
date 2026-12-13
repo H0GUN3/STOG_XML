@@ -74,6 +74,8 @@ public final class MainFragment extends Fragment {
     private boolean updateTapped;
     private boolean signedOutSeen;
     private boolean heroPage;
+    /** Discover's header stays flat (no shadow under the logo line), a user decision of 2026-11-30. */
+    private boolean flatHeader;
     private int heroTitle;
     private Boolean photoChrome;
     private final int[] chromeLocation = new int[2];
@@ -185,6 +187,10 @@ public final class MainFragment extends Fragment {
                 openHomePlaceSearch();
                 return true;
             }
+            if (item.getItemId() == R.id.action_compose) {
+                openPostCompose();
+                return true;
+            }
             if (item.getItemId() == R.id.action_import) {
                 openPlaceImport();
                 return true;
@@ -203,9 +209,7 @@ public final class MainFragment extends Fragment {
         });
         binding.productToolbar.setNavigationOnClickListener(ignored -> {
             Fragment shown = getChildFragmentManager().findFragmentById(R.id.trip_product_container);
-            if (shown instanceof AccountFragment && shown.getTag() != null) {
-                openPostCompose();
-            } else if (shown instanceof PostComposeFragment compose && compose.stepBack()) {
+            if (shown instanceof PostComposeFragment compose && compose.stepBack()) {
                 return;
             } else {
                 getChildFragmentManager().popBackStack();
@@ -246,24 +250,22 @@ public final class MainFragment extends Fragment {
         if (signedIn) social.refreshUnread();
         heroPage = signedIn && (current instanceof HomeFragment || current instanceof TripDetailFragment);
         heroTitle = current instanceof HomeFragment ? R.id.home_greeting : R.id.trip_detail_name;
-        binding.productToolbar.setVisibility(current instanceof DiscoverFragment ? View.GONE : View.VISIBLE);
+        flatHeader = current instanceof DiscoverFragment;
         photoChrome = null;
         updateContentInset();
-        binding.productToolbar.getMenu().findItem(R.id.action_notifications).setVisible(!account);
+        // Every tab root has the same header: logo on the left, actions on the right, the bell always there (U-04).
+        binding.productToolbar.getMenu().findItem(R.id.action_compose).setVisible(account || current instanceof DiscoverFragment);
         binding.productToolbar.getMenu().findItem(R.id.action_more).setVisible(current instanceof AccountFragment || current instanceof TripDetailFragment);
         androidx.appcompat.widget.Toolbar.LayoutParams logoParams =
                 (androidx.appcompat.widget.Toolbar.LayoutParams) binding.productToolbarLogo.getLayoutParams();
         boolean recommend = current instanceof com.stog.app.trip.TripRecommendFragment;
-        logoParams.gravity = account || recommend ? android.view.Gravity.CENTER : android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL;
+        logoParams.gravity = recommend ? android.view.Gravity.CENTER : android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL;
         binding.productToolbarLogo.setLayoutParams(logoParams);
         binding.productToolbar.getMenu().findItem(R.id.action_search).setVisible(current instanceof HomeFragment);
         binding.productToolbar.getMenu().findItem(R.id.action_import).setVisible(current instanceof HomeFragment);
         if (nested) {
             binding.productToolbar.setNavigationIcon(R.drawable.ashell_back);
             binding.productToolbar.setNavigationContentDescription(R.string.navigate_back);
-        } else if (account) {
-            binding.productToolbar.setNavigationIcon(R.drawable.ic_add_24);
-            binding.productToolbar.setNavigationContentDescription(R.string.post_add);
         } else {
             binding.productToolbar.setNavigationIcon((android.graphics.drawable.Drawable) null);
             binding.productToolbar.setNavigationContentDescription((CharSequence) null);
@@ -339,8 +341,7 @@ public final class MainFragment extends Fragment {
         int ink = overPhoto ? requireContext().getColor(R.color.stog_on_banner)
                 : MaterialColors.getColor(binding.getRoot(), com.google.android.material.R.attr.colorOnSurface);
         binding.ashellHeader.setBackgroundColor(overPhoto ? Color.TRANSPARENT : surface);
-        // Without a toolbar (Discover keeps its own masthead) the header is only the status bar strip: no shadow over the page.
-        boolean flat = overPhoto || binding.productToolbar.getVisibility() == View.GONE;
+        boolean flat = overPhoto || flatHeader;
         binding.ashellHeader.setElevation(flat ? 0 : getResources().getDimension(R.dimen.surface_elevation));
         binding.productToolbar.setTitleTextColor(ink);
         binding.productToolbar.setNavigationIconTint(ink);

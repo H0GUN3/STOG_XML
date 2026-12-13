@@ -10,6 +10,7 @@ import com.stog.app.databinding.ActivityMainBinding;
 public final class MainActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        lockPortraitOnPhones(this);
         super.onCreate(savedInstanceState);
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         getWindow().setStatusBarColor(android.graphics.Color.TRANSPARENT);
@@ -28,6 +29,10 @@ public final class MainActivity extends AppCompatActivity {
         boolean fromRecents = (getIntent().getFlags() & android.content.Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0;
         if (savedInstanceState == null && !fromRecents) dispatchInvitationIntent(getIntent());
         if (savedInstanceState == null) OnboardingActivity.showOnce(this);
+    }
+    static void lockPortraitOnPhones(android.app.Activity activity) {
+        activity.setRequestedOrientation(activity.getResources().getBoolean(R.bool.lock_portrait)
+            ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
     }
     @Override protected void onNewIntent(android.content.Intent intent) {
         super.onNewIntent(intent); setIntent(intent); dispatchInvitationIntent(intent);

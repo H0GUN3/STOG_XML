@@ -3,7 +3,7 @@
     <string name="trip_detail_toolbar">여행 상세</string>
     <string name="place_detail_toolbar">장소 상세</string>
     <string name="trip_edit_toolbar">여행 수정</string>
-    <string name="trip_members_toolbar">여행 멤버</string>
+    <string name="trip_members_toolbar">여행 구성원</string>
     <string name="app_name">STOG</string>
     <string name="bootstrap_subtitle">우리의 여행이 시작되는 곳</string>
 
@@ -441,7 +441,7 @@
     <string name="schedule_route_apply">적용</string>
     <string name="schedule_route_minutes">%1$d분</string>
     <string name="schedule_route_hours">%1$d시간 %2$d분</string>
-    <string name="schedule_day_empty">이 날은 아직 비어 있어요. 바구니에서 장소를 옮겨 보세요</string>
+    <string name="schedule_day_empty">아직 일정이 없어요</string>
     <string name="schedule_add">일정에 넣기</string>
     <string name="schedule_to_basket">바구니로 되돌리기</string>
     <string name="schedule_to_basket_description">%1$s 바구니로 되돌리기</string>

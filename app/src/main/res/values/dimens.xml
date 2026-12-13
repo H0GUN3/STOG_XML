@@ -3,7 +3,6 @@
     <dimen name="screen_padding_vertical">32dp</dimen>
     <dimen name="logo_size">168dp</dimen>
     <dimen name="signup_logo_size">144dp</dimen>
-    <dimen name="toolbar_logo_height">20dp</dimen>
     <dimen name="space_small">8dp</dimen>
     <dimen name="trip_meta_line_spacing">6dp</dimen>
     <dimen name="trip_meta_icon">16dp</dimen>

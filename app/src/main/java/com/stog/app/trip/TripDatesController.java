@@ -72,7 +72,7 @@ final class TripDatesController {
 
     /** A chosen date reads plainly, the field to tap next is accented, and a field still waiting its turn is dimmed. */
     private static void markPicked(android.widget.TextView display, boolean picked, boolean next) {
-        int plain = com.google.android.material.color.MaterialColors.getColor(display, com.google.android.material.R.attr.colorSurface);
+        int plain = androidx.core.content.ContextCompat.getColorStateList(display.getContext(), com.stog.app.R.color.trip_dates_on_header).getDefaultColor();
         int accent = com.google.android.material.color.MaterialColors.getColor(display, androidx.appcompat.R.attr.colorPrimary);
         display.setTextColor(picked || !next ? plain : accent);
         display.setAlpha(picked || next ? 1f : WAITING_ALPHA);

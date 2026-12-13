@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item android:id="@+id/action_compose" android:icon="@drawable/ic_add_24" android:title="@string/post_add" android:visible="false" app:showAsAction="always" />
     <item android:id="@+id/action_import" android:icon="@drawable/ashell_link" android:title="@string/place_import_entry" android:visible="false" app:showAsAction="always" />
     <item android:id="@+id/action_search" android:icon="@drawable/ashell_search" android:title="@string/place_search_title" android:visible="false" app:showAsAction="always" />
     <item android:id="@+id/action_notifications" android:icon="@drawable/ashell_bell" android:title="@string/notifications_title" app:showAsAction="always" />

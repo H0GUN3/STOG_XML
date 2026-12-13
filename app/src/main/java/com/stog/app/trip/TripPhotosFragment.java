@@ -87,7 +87,10 @@ public final class TripPhotosFragment extends Fragment {
         };
         binding.tripPhotosStatus.setText(status);
         binding.tripPhotosStatus.setVisibility(status.isEmpty() ? View.GONE : View.VISIBLE);
-        if (state.kind() == TripPhotosViewModel.Kind.EMPTY && state.uploading() == 0) {
+        boolean empty = state.kind() == TripPhotosViewModel.Kind.EMPTY && state.uploading() == 0;
+        // The empty state carries its own upload button, so the top one would only repeat it.
+        binding.tripPhotosAdd.setVisibility(empty ? View.GONE : View.VISIBLE);
+        if (empty) {
             com.stog.app.EmptyState.show(binding.tripPhotosEmpty, R.drawable.ic_camera_24, R.string.trip_photos_empty,
                     R.string.trip_photos_empty_body, R.string.trip_photos_empty_action, ignored -> binding.tripPhotosAdd.performClick());
         } else {
