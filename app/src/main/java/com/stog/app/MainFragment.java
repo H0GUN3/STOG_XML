@@ -500,8 +500,9 @@ public final class MainFragment extends Fragment {
     void openImportJob(String jobId) { trips.openImportJob(jobId); social.markImportRead(jobId); open(new PlaceImportFragment()); }
 
     /**
-     * There is no push channel, so the bell is refreshed on return and then every {@link #UNREAD_POLL_MILLIS} while the app is in
-     * front: a link import finishes seconds after the share, and likes arrive while a screen stays open.
+     * Push messages only reach the phone's notification shade, not the bell, so the bell is refreshed on return and then every
+     * {@link #UNREAD_POLL_MILLIS} while the app is in front: a link import finishes seconds after the share, and likes arrive while
+     * a screen stays open.
      */
     @Override public void onResume() {
         super.onResume();
@@ -682,8 +683,7 @@ public final class MainFragment extends Fragment {
             if (nowSignedIn) {
                 account.load();
                 welcome = social.api().takeWelcome();
-                social.refreshUnread();
-                social.prefetchNotices();
+                // updateToolbar() below asks for the unread count, and its first answer of the session also fills the notice list.
                 StogPushService.register(requireContext());
                 AppUpdate.check(requireActivity(), updateTapped);
                 updateTapped = false;

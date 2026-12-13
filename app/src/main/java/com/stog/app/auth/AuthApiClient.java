@@ -45,6 +45,8 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
     private final ExecutorService imageExecutor = Executors.newFixedThreadPool(4);
     /** GETs run here in parallel unless a write is still queued or running, so a read issued after a write still sees it. */
     private final ExecutorService readExecutor = Executors.newFixedThreadPool(3);
+    /** Calls no screen is waiting for (push token, update check, unread count, notice prefetch) take turns here instead of a read slot. */
+    private final ExecutorService backgroundExecutor = Executors.newSingleThreadExecutor();
     private final java.util.concurrent.atomic.AtomicInteger pendingSerial = new java.util.concurrent.atomic.AtomicInteger();
     /** One refresh at a time: refresh tokens rotate, so two concurrent refreshes would sign the user out. */
     private final Object refreshLock = new Object();
@@ -367,15 +369,18 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         });
     }
     /**
-     * For a write that no screen reads back, such as the push token: it runs beside reads instead of in the write queue,
-     * so the reads a screen sends while it is in flight are not held behind it one at a time.
+     * For a call no screen is waiting for. At sign-in six of these used to fill the three read slots ahead of the home screen's
+     * own reads, so they now take turns on one thread of their own. A write here (the push token) is never read back, so it
+     * skips the write queue; a read still waits behind a queued write so it sees it.
      */
-    public void jsonUnordered(String method, String path, JSONObject body, JsonCallback callback) {
+    public void jsonBackground(String method, String path, JSONObject body, JsonCallback callback) {
         final long generation; synchronized (this) { generation = authGeneration; }
-        readExecutor.execute(() -> {
+        Runnable task = () -> {
             JsonResult result = jsonNow(method, path, body, generation);
+            if ("GET".equals(method) && result.outcome() == JsonOutcome.SUCCESS) storeScreen(path, result.body(), generation);
             main.post(() -> callback.completed(result));
-        });
+        };
+        if ("GET".equals(method) && pendingSerial.get() > 0) serial(task); else backgroundExecutor.execute(task);
     }
     /** Blocking form for background upload work; never call it on the main thread. */
     public JsonResult jsonBlocking(String method, String path, JSONObject body) {
