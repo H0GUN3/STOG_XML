@@ -276,16 +276,41 @@ final class PostService {
         });
     }
 
-    /** Author only; anyone else sees the same 404 as for a missing post. */
+    /**
+     * Author only; anyone else sees the same 404 as for a missing post. The author's trip-less STOG records that no other post shows go with the
+     * post (X-10), and so does each of their PHOTO cells that no remaining record supports; trip records stay in the trip album with their cells. A cell a record session also visited stays, as a SESSION cell.
+     */
     void delete(UUID viewer, UUID postId) {
+        List<UUID> recordKeys = new ArrayList<>();
         List<UUID> keys = transaction.execute(status -> {
             List<UUID> owned = jdbc.query("SELECT id FROM post WHERE id=? AND author_user_id=? FOR UPDATE", (rs, row) -> rs.getObject(1, UUID.class), postId, viewer);
             if (owned.isEmpty()) throw SocialException.postNotFound();
             List<UUID> files = jdbc.queryForList("SELECT storage_key FROM post_photo WHERE post_id=? AND storage_key IS NOT NULL", UUID.class, postId);
+            Map<UUID, Object[]> records = new LinkedHashMap<>();
+            jdbc.query("SELECT r.id,r.storage_key,r.h3_cell FROM post_photo ph JOIN record_entry r ON r.id=ph.record_id WHERE ph.post_id=? AND r.owner_user_id=? AND r.trip_id IS NULL "
+                    + "AND NOT EXISTS (SELECT 1 FROM post_photo o WHERE o.record_id=r.id AND o.post_id<>ph.post_id) FOR UPDATE OF r",
+                rs -> { records.put(rs.getObject(1, UUID.class), new Object[] {rs.getObject(2, UUID.class), rs.getLong(3)}); }, postId, viewer);
             jdbc.update("DELETE FROM post WHERE id=?", postId);
+            Set<Long> cells = new HashSet<>();
+            for (Map.Entry<UUID, Object[]> record : records.entrySet()) {
+                jdbc.update("DELETE FROM record_entry WHERE id=?", record.getKey());
+                recordKeys.add((UUID) record.getValue()[0]);
+                cells.add((Long) record.getValue()[1]);
+            }
+            for (long cell : cells) releasePhotoCell(viewer, cell);
             return files;
         });
         for (UUID key : keys) images.delete(SocialImageStorage.Area.POSTS, key);
+        for (UUID key : recordKeys) recordPhotos.delete(key);
+    }
+
+    /** A PHOTO cell needs a record in it; without one it becomes SESSION if a record session counted a visit there, otherwise it is removed. */
+    private void releasePhotoCell(UUID owner, long cell) {
+        String noRecord = " AND NOT EXISTS (SELECT 1 FROM record_entry r WHERE r.owner_user_id=c.owner_user_id AND r.h3_cell=c.h3_cell)";
+        String visited = "EXISTS (SELECT 1 FROM record_session s WHERE s.owner_user_id=c.owner_user_id AND (SELECT count(*) FROM record_session_sample x "
+            + "WHERE x.session_id=s.id AND x.h3_cell=c.h3_cell AND x.accepted)>=" + RecordSessionService.VISIT_SAMPLES + ")";
+        jdbc.update("DELETE FROM user_cell c WHERE c.owner_user_id=? AND c.h3_cell=? AND c.source='PHOTO'" + noRecord + " AND NOT " + visited, owner, cell);
+        jdbc.update("UPDATE user_cell c SET source='SESSION' WHERE c.owner_user_id=? AND c.h3_cell=? AND c.source='PHOTO'" + noRecord + " AND " + visited, owner, cell);
     }
 
     LikeState like(UUID viewer, UUID postId) {

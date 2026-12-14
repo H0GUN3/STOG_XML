@@ -1,5 +1,4 @@
 <resources>
-    <dimen name="asocial_masthead_height">52dp</dimen>
     <dimen name="asocial_space_16">16dp</dimen>
     <style name="asocial_separator" parent="">
         <item name="android:layout_width">match_parent</item>

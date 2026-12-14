@@ -39,7 +39,6 @@ public final class DiscoverFragment extends Fragment {
                 if (dy > 0 && layout.findLastVisibleItemPosition() >= posts.getItemCount() - 2) social.loadFeed(SocialViewModel.FEED, true);
             }
         });
-        binding.discoverCompose.setOnClickListener(ignored -> ((MainFragment) requireParentFragment()).openPostCompose());
         social.feed(SocialViewModel.FEED).observe(getViewLifecycleOwner(), feed -> {
             posts.submit(feed.posts());
             boolean empty = feed.posts().isEmpty();

@@ -74,6 +74,8 @@ public final class MainFragment extends Fragment {
     private boolean updateTapped;
     private boolean signedOutSeen;
     private boolean heroPage;
+    /** Discover's header stays flat (no shadow under the logo line), a user decision of 2026-11-30. */
+    private boolean flatHeader;
     private int heroTitle;
     private Boolean photoChrome;
     private final int[] chromeLocation = new int[2];
@@ -185,6 +187,14 @@ public final class MainFragment extends Fragment {
                 openHomePlaceSearch();
                 return true;
             }
+            if (item.getItemId() == R.id.action_compose) {
+                openPostCompose();
+                return true;
+            }
+            if (item.getItemId() == R.id.action_import) {
+                openPlaceImport();
+                return true;
+            }
             if (item.getItemId() == R.id.action_more) {
                 Fragment current = getChildFragmentManager().findFragmentById(R.id.trip_product_container);
                 if (current instanceof AccountFragment) ((AccountFragment) current).showMoreSheet();
@@ -199,9 +209,7 @@ public final class MainFragment extends Fragment {
         });
         binding.productToolbar.setNavigationOnClickListener(ignored -> {
             Fragment shown = getChildFragmentManager().findFragmentById(R.id.trip_product_container);
-            if (shown instanceof AccountFragment && shown.getTag() != null) {
-                openPostCompose();
-            } else if (shown instanceof PostComposeFragment compose && compose.stepBack()) {
+            if (shown instanceof PostComposeFragment compose && compose.stepBack()) {
                 return;
             } else {
                 getChildFragmentManager().popBackStack();
@@ -242,23 +250,22 @@ public final class MainFragment extends Fragment {
         if (signedIn) social.refreshUnread();
         heroPage = signedIn && (current instanceof HomeFragment || current instanceof TripDetailFragment);
         heroTitle = current instanceof HomeFragment ? R.id.home_greeting : R.id.trip_detail_name;
-        binding.productToolbar.setVisibility(current instanceof DiscoverFragment ? View.GONE : View.VISIBLE);
+        flatHeader = current instanceof DiscoverFragment;
         photoChrome = null;
         updateContentInset();
-        binding.productToolbar.getMenu().findItem(R.id.action_notifications).setVisible(!account);
+        // Every tab root has the same header: logo on the left, actions on the right, the bell always there (U-04).
+        binding.productToolbar.getMenu().findItem(R.id.action_compose).setVisible(account || current instanceof DiscoverFragment);
         binding.productToolbar.getMenu().findItem(R.id.action_more).setVisible(current instanceof AccountFragment || current instanceof TripDetailFragment);
         androidx.appcompat.widget.Toolbar.LayoutParams logoParams =
                 (androidx.appcompat.widget.Toolbar.LayoutParams) binding.productToolbarLogo.getLayoutParams();
         boolean recommend = current instanceof com.stog.app.trip.TripRecommendFragment;
-        logoParams.gravity = account || recommend ? android.view.Gravity.CENTER : android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL;
+        logoParams.gravity = recommend ? android.view.Gravity.CENTER : android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL;
         binding.productToolbarLogo.setLayoutParams(logoParams);
         binding.productToolbar.getMenu().findItem(R.id.action_search).setVisible(current instanceof HomeFragment);
+        binding.productToolbar.getMenu().findItem(R.id.action_import).setVisible(current instanceof HomeFragment);
         if (nested) {
             binding.productToolbar.setNavigationIcon(R.drawable.ashell_back);
             binding.productToolbar.setNavigationContentDescription(R.string.navigate_back);
-        } else if (account) {
-            binding.productToolbar.setNavigationIcon(R.drawable.ic_add_24);
-            binding.productToolbar.setNavigationContentDescription(R.string.post_add);
         } else {
             binding.productToolbar.setNavigationIcon((android.graphics.drawable.Drawable) null);
             binding.productToolbar.setNavigationContentDescription((CharSequence) null);
@@ -281,6 +288,7 @@ public final class MainFragment extends Fragment {
         else if (current instanceof PhotoLocationFragment) title = R.string.photo_location_title;
         else if (current instanceof MyMapFragment) title = R.string.record_my_map;
         else if (current instanceof ProfileEditFragment) title = R.string.profile_edit_title;
+        else if (current instanceof BlockedUsersFragment) title = R.string.blocked_users_title;
         else if (current instanceof AccountFragment && nested) title = R.string.profile_title;
         else if (current instanceof PostListFragment list) title = SocialViewModel.LIKED.equals(list.feedKey()) ? R.string.liked_posts_title : R.string.posts_title;
         boolean showLogo = title == R.string.app_name || recommend;
@@ -334,8 +342,7 @@ public final class MainFragment extends Fragment {
         int ink = overPhoto ? requireContext().getColor(R.color.stog_on_banner)
                 : MaterialColors.getColor(binding.getRoot(), com.google.android.material.R.attr.colorOnSurface);
         binding.ashellHeader.setBackgroundColor(overPhoto ? Color.TRANSPARENT : surface);
-        // Without a toolbar (Discover keeps its own masthead) the header is only the status bar strip: no shadow over the page.
-        boolean flat = overPhoto || binding.productToolbar.getVisibility() == View.GONE;
+        boolean flat = overPhoto || flatHeader;
         binding.ashellHeader.setElevation(flat ? 0 : getResources().getDimension(R.dimen.surface_elevation));
         binding.productToolbar.setTitleTextColor(ink);
         binding.productToolbar.setNavigationIconTint(ink);
@@ -483,12 +490,19 @@ public final class MainFragment extends Fragment {
     void openPostCompose() { open(new PostComposeFragment()); }
     void openPhotoLocation(double latitude, double longitude) { open(PhotoLocationFragment.create(latitude, longitude)); }
     void openProfileEdit() { open(new ProfileEditFragment()); }
+    void openBlockedUsers() { open(new BlockedUsersFragment()); }
     void openTrip(String tripId) { trips.select(tripId); open(new TripDetailFragment()); }
+    /** After a place is saved, show that trip's basket in place of the search and detail screens that led there. */
+    public void openTripBasket(String tripId) {
+        getChildFragmentManager().popBackStack(null, androidx.fragment.app.FragmentManager.POP_BACK_STACK_INCLUSIVE);
+        openTrip(tripId);
+    }
     void openImportJob(String jobId) { trips.openImportJob(jobId); social.markImportRead(jobId); open(new PlaceImportFragment()); }
 
     /**
-     * There is no push channel, so the bell is refreshed on return and then every {@link #UNREAD_POLL_MILLIS} while the app is in
-     * front: a link import finishes seconds after the share, and likes arrive while a screen stays open.
+     * Push messages only reach the phone's notification shade, not the bell, so the bell is refreshed on return and then every
+     * {@link #UNREAD_POLL_MILLIS} while the app is in front: a link import finishes seconds after the share, and likes arrive while
+     * a screen stays open.
      */
     @Override public void onResume() {
         super.onResume();
@@ -507,6 +521,12 @@ public final class MainFragment extends Fragment {
     }
 
     void openTripCreate() { open(new TripCreateFragment()); }
+    /** Link import from home: no trip is chosen yet, so each saved place asks which trip it goes to. */
+    void openPlaceImport() {
+        trips.startPlaceSearchWithoutTrip();
+        trips.receiveSharedText("");
+        open(new PlaceImportFragment());
+    }
 
     boolean openMyMap() {
         if (!signedIn || getChildFragmentManager().isStateSaved()
@@ -656,13 +676,14 @@ public final class MainFragment extends Fragment {
 
     private void render(AuthStateMachine.State state) {
         boolean nowSignedIn = state.kind() == AuthStateMachine.Kind.SIGNED_IN;
+        boolean welcome = false;
         if (account.markSignedIn(nowSignedIn)) {
             trips.clearEndedSession();
             social.resetSession();
             if (nowSignedIn) {
                 account.load();
-                social.refreshUnread();
-                social.prefetchNotices();
+                welcome = social.api().takeWelcome();
+                // updateToolbar() below asks for the unread count, and its first answer of the session also fills the notice list.
                 StogPushService.register(requireContext());
                 AppUpdate.check(requireActivity(), updateTapped);
                 updateTapped = false;
@@ -682,6 +703,9 @@ public final class MainFragment extends Fragment {
         if (nowSignedIn) {
             if (signedOutSeen || getChildFragmentManager().findFragmentById(R.id.trip_product_container) == null) showHome();
             signedOutSeen = false;
+            // X-01: right after a social sign-up, check the names filled in from the provider once. It goes on top of home:
+            // showHome clears the back stack, so opening it any earlier would be removed again.
+            if (welcome) open(ProfileEditFragment.welcome());
             auth.rememberInvitation(null);
             if (pendingInvitationInput != null && trips.prepareJoin(pendingInvitationInput)) {
                 pendingInvitationInput = null;

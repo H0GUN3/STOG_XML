@@ -47,7 +47,7 @@ final class AuthController {
 
     @PostMapping("/naver/exchange")
     ResponseEntity<TokenResponse> exchangeNaver(@Valid @RequestBody NaverExchangeRequest request) {
-        return tokenResponse(HttpStatus.OK, service.exchangeNaver(request.naverAccessToken()));
+        return tokenResponse(HttpStatus.OK, service.exchangeNaver(request.naverHandoff()));
     }
 
     @PostMapping("/refresh")
@@ -64,7 +64,7 @@ final class AuthController {
     private static ResponseEntity<TokenResponse> tokenResponse(HttpStatus status, AuthService.Tokens tokens) {
         return ResponseEntity.status(status).cacheControl(CacheControl.noStore()).header("Pragma", "no-cache")
             .body(new TokenResponse("Bearer", tokens.accessToken(), tokens.accessExpiresIn(),
-                tokens.refreshToken(), tokens.refreshExpiresIn()));
+                tokens.refreshToken(), tokens.refreshExpiresIn(), tokens.newAccount()));
     }
 
     record SignupRequest(
@@ -86,7 +86,7 @@ final class AuthController {
         @JsonProperty("google_id_token") @NotBlank @Size(max = 4096) @Pattern(regexp = "\\S+") String googleIdToken) {}
 
     record NaverExchangeRequest(
-        @JsonProperty("naver_access_token") @NotBlank @Size(max = 4096) @Pattern(regexp = "\\S+") String naverAccessToken) {}
+        @JsonProperty("naver_handoff") @NotBlank @Size(max = 128) @Pattern(regexp = "\\S+") String naverHandoff) {}
 
     record RefreshRequest(
         @JsonProperty("refresh_token") @NotBlank @Size(max = 4096) @Pattern(regexp = "\\S+") String refreshToken) {}
@@ -96,5 +96,6 @@ final class AuthController {
         @JsonProperty("access_token") String accessToken,
         @JsonProperty("access_expires_in") long accessExpiresIn,
         @JsonProperty("refresh_token") String refreshToken,
-        @JsonProperty("refresh_expires_in") long refreshExpiresIn) {}
+        @JsonProperty("refresh_expires_in") long refreshExpiresIn,
+        @JsonProperty("new_account") boolean newAccount) {}
 }

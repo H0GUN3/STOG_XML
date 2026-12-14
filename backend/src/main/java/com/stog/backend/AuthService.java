@@ -40,14 +40,14 @@ final class AuthService {
     private final TransactionTemplate transactions;
     private final KakaoTokenVerifier verifier;
     private final GoogleTokenVerifier googleVerifier;
-    private final NaverTokenVerifier naverVerifier;
+    private final NaverLoginService naverLogin;
     private final PasswordEncoder passwordEncoder;
     private final PasswordBlocklist passwordBlocklist;
     private final String dummyPasswordHash;
     private final UUID restrictedOwnerUserId;
 
     AuthService(JdbcTemplate jdbc, PlatformTransactionManager transactionManager, KakaoTokenVerifier verifier,
-            GoogleTokenVerifier googleVerifier, NaverTokenVerifier naverVerifier,
+            GoogleTokenVerifier googleVerifier, NaverLoginService naverLogin,
             PasswordEncoder passwordEncoder, PasswordBlocklist passwordBlocklist,
             @Value("${stog.auth.restricted-owner.enabled:false}") boolean restrictedOwnerEnabled,
             @Value("${stog.auth.restricted-owner.user-id:}") String restrictedOwnerUserId) {
@@ -55,7 +55,7 @@ final class AuthService {
         this.transactions = new TransactionTemplate(transactionManager);
         this.verifier = verifier;
         this.googleVerifier = googleVerifier;
-        this.naverVerifier = naverVerifier;
+        this.naverLogin = naverLogin;
         this.passwordEncoder = passwordEncoder;
         this.passwordBlocklist = passwordBlocklist;
         this.dummyPasswordHash = passwordEncoder.encode(token());
@@ -178,7 +178,7 @@ final class AuthService {
         return switch (code) {
             case "KAKAO" -> verifier.verify(credential);
             case "GOOGLE" -> googleVerifier.verify(credential);
-            default -> naverVerifier.verify(credential);
+            default -> naverLogin.redeem(NaverLoginService.Purpose.LINK, credential);
         };
     }
 
@@ -186,8 +186,9 @@ final class AuthService {
         return exchange("GOOGLE", googleVerifier.verify(idToken), idToken);
     }
 
-    Tokens exchangeNaver(String accessToken) {
-        return exchange("NAVER", naverVerifier.verify(accessToken), accessToken);
+    /** {@code handoff} is the one-time credential of a Naver round trip that was started for signing in. */
+    Tokens exchangeNaver(String handoff) {
+        return exchange("NAVER", naverLogin.redeem(NaverLoginService.Purpose.LOGIN, handoff), handoff);
     }
 
     private Tokens exchange(String provider, ProviderIdentity identity, String credential) {
@@ -204,6 +205,7 @@ final class AuthService {
             if (consumed == 0) throw AuthException.required();
 
             UUID userId;
+            boolean created = false;
             if (restrictedOwnerUserId != null) {
                 List<UUID> mappedUsers = jdbc.query("SELECT user_id FROM auth_identity WHERE provider=? AND subject=?",
                     (result, row) -> result.getObject(1, UUID.class), provider, identity.subject());
@@ -219,6 +221,7 @@ final class AuthService {
                     provider, identity.subject(), candidate, at(now));
                 if (identityInserted == 1) {
                     userId = candidate;
+                    created = true;
                 } else {
                     jdbc.update("DELETE FROM stog_user WHERE id=?", candidate);
                     userId = jdbc.queryForObject("SELECT user_id FROM auth_identity WHERE provider=? AND subject=?",
@@ -228,7 +231,8 @@ final class AuthService {
 
             jdbc.update("UPDATE stog_user SET display_name=COALESCE(display_name,?),real_name=COALESCE(real_name,?) WHERE id=?",
                 providerDisplayName(identity.nickname()), providerName(identity.realName()), userId);
-            return issueSession(userId, now, access, refresh);
+            Tokens tokens = issueSession(userId, now, access, refresh);
+            return created ? tokens.asNewAccount() : tokens;
         });
     }
 
@@ -419,7 +423,7 @@ final class AuthService {
     private static Instant nullableInstant(OffsetDateTime value) { return value == null ? null : value.toInstant(); }
     private static Instant min(Instant first, Instant second) { return first.isBefore(second) ? first : second; }
 
-    private static String token() {
+    static String token() {
         byte[] bytes = new byte[32];
         RANDOM.nextBytes(bytes);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
@@ -493,7 +497,13 @@ final class AuthService {
         }
     }
 
-    record Tokens(String accessToken, long accessExpiresIn, String refreshToken, long refreshExpiresIn) {}
+    /** {@code newAccount} is true only when this social sign-in created the account, so the app can ask once to check the names. */
+    record Tokens(String accessToken, long accessExpiresIn, String refreshToken, long refreshExpiresIn, boolean newAccount) {
+        Tokens(String accessToken, long accessExpiresIn, String refreshToken, long refreshExpiresIn) {
+            this(accessToken, accessExpiresIn, refreshToken, refreshExpiresIn, false);
+        }
+        Tokens asNewAccount() { return new Tokens(accessToken, accessExpiresIn, refreshToken, refreshExpiresIn, true); }
+    }
     private record PasswordCredential(UUID userId, String passwordHash) {}
     private record LoginOutcome(boolean success, Tokens tokens) {
         static LoginOutcome success(Tokens tokens) { return new LoginOutcome(true, tokens); }

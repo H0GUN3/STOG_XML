@@ -43,25 +43,6 @@
                 android:insetBottom="0dp"
                 android:text="@string/place_search_action" />
         </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_small"
-            android:orientation="horizontal">
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/place_import_entry"
-                style="@style/Widget.STOG.Button.Text"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:gravity="start|center_vertical"
-                android:paddingStart="0dp"
-                android:text="@string/place_import_entry"
-                app:icon="@drawable/place_link"
-                app:iconGravity="textStart"
-                app:iconSize="@dimen/place_field_icon" />
-        </LinearLayout>
     </LinearLayout>
 
     <View style="@style/aplace_rule" />

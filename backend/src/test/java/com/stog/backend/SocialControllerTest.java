@@ -221,6 +221,14 @@ class SocialControllerTest {
         mvc.perform(delete("/api/users/{id}/block", OTHER).with(auth())).andExpect(status().isNoContent());
         verify(profiles).unblock(USER, OTHER);
 
+        when(profiles.blockedUsers(USER)).thenReturn(List.of(AUTHOR));
+        mvc.perform(get("/api/me/blocked-users").with(auth()))
+            .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "private, no-store"))
+            .andExpect(jsonPath("$.users.length()").value(1))
+            .andExpect(jsonPath("$.users[0].user_id").value(OTHER.toString()))
+            .andExpect(jsonPath("$.users[0].display_name").value("여행자"))
+            .andExpect(jsonPath("$.users[0].has_profile_image").value(true));
+
         when(profiles.profile(USER, OTHER)).thenReturn(new ProfileService.Profile(OTHER, "여행자", null, null, true, 0, 0, 0, 0, 0, false, 5, 6, false, true));
         mvc.perform(get("/api/users/{id}/profile", OTHER).with(auth()))
             .andExpect(status().isOk()).andExpect(jsonPath("$.follower_count").value(5)).andExpect(jsonPath("$.following_count").value(6))
@@ -261,6 +269,7 @@ class SocialControllerTest {
         mvc.perform(post("/api/notifications/read")).andExpect(status().isUnauthorized());
         mvc.perform(put("/api/users/{id}/follow", OTHER)).andExpect(status().isUnauthorized());
         mvc.perform(put("/api/users/{id}/block", OTHER)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/me/blocked-users")).andExpect(status().isUnauthorized());
         mvc.perform(post("/api/posts/{id}/reports", POST).contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"SPAM\"}"))
             .andExpect(status().isUnauthorized());
         verifyNoInteractions(profiles, posts, notifications);

@@ -99,6 +99,11 @@ public final class StogMap {
      * leaves room for its name pill underneath and a name wider than the marker.
      */
     private static final double GROUP_SPACING_DP = 58, NAMED_GROUP_WIDTH_DP = 66, NAMED_GROUP_HEIGHT_DP = 84;
+    /**
+     * Zoomed out, a full-size marker covers the whole country it stands for, so markers shrink to half size by this zoom and grow back
+     * to full size by {@link #MARKER_FULL_ZOOM}. Grouping keeps the full-size spacing, so shrunk markers never touch either.
+     */
+    private static final double MARKER_SMALL_ZOOM = 3, MARKER_FULL_ZOOM = 7, MARKER_SMALL_SCALE = 0.5;
     private static final java.util.concurrent.ExecutorService GROUPING = java.util.concurrent.Executors.newSingleThreadExecutor();
     /** The home card is a summary: it never zooms in past city level, so the cells of one city read as one counted badge. */
     private static final double HOME_MAX_ZOOM = 11.0;
@@ -216,7 +221,7 @@ public final class StogMap {
             if (placeId != null) tap.open(placeId);
             return placeId != null;
         });
-        fit(map, places.stream().map(MapPlace::point).toList());
+        fit(map, places.stream().map(MapPlace::point).collect(java.util.stream.Collectors.toList()));
     }
 
     /**
@@ -265,13 +270,14 @@ public final class StogMap {
     }
 
     /**
-     * CELL maps only: the base map steps back so the cells and groups stand out. Roads and shields appear from city zoom, place names
-     * and POIs give way to the group names until city zoom, and region borders fade.
+     * CELL maps only: the base map steps back so the cells and groups stand out. Roads and shields appear from city zoom, minor place
+     * names and POIs give way to the group names, and region borders fade. 시도 and major city names stay at every zoom, so a zoomed-out
+     * map still says where each group is.
      */
     private static void simplifyBaseMap(Style style) {
         for (com.mapbox.maps.StyleObjectInfo layer : style.getStyleLayers()) {
             String id = layer.getId();
-            if (id.startsWith("road-") || id.startsWith("bridge-") || id.startsWith("tunnel-") || id.equals("settlement-major-label"))
+            if (id.startsWith("road-") || id.startsWith("bridge-") || id.startsWith("tunnel-"))
                 style.setStyleLayerProperty(id, "minzoom", com.mapbox.bindgen.Value.valueOf(9.0));
             if (id.equals("country-label") || id.equals("settlement-minor-label") || id.equals("settlement-subdivision-label") || id.equals("poi-label")
                     || id.endsWith("-shield") || id.equals("road-label") || id.equals("road-number-shield"))
@@ -429,11 +435,13 @@ public final class StogMap {
         for (int step = 0; step < GROUP_STEPS; step++) {
             double zoom = step * GROUP_ZOOM_STEP;
             Expression level = Expression.eq(Expression.get(GROUP_ZOOM), Expression.literal(zoom));
+            double scale = markerScale(zoom);
             // Above this zoom range the cell's own photo hexagon takes over; a marker on top of it would draw the cell twice.
             LayerUtils.addLayer(style, new SymbolLayer(CELL_GROUP_LAYER + step, CELL_GROUP_SOURCE).filter(level)
-                .iconImage(Expression.get(GROUP_IMAGE)).iconAllowOverlap(true).iconIgnorePlacement(true)
+                // Markers always draw but still claim their space, so a base-map place name that would sit under one is dropped.
+                .iconImage(Expression.get(GROUP_IMAGE)).iconSize(scale).iconAllowOverlap(true).iconIgnorePlacement(false)
                 .symbolSortKey(Expression.get(GROUP_COUNT)).minZoom(zoom).maxZoom(zoom + GROUP_ZOOM_STEP));
-            if (named && zoom < CELL_NAME_MAX_ZOOM) addNameLayer(context, style, CELL_GROUP_NAME_LAYER + step, level).minZoom(zoom).maxZoom(zoom + GROUP_ZOOM_STEP);
+            if (named && zoom < CELL_NAME_MAX_ZOOM) addNameLayer(context, style, CELL_GROUP_NAME_LAYER + step, level, scale).minZoom(zoom).maxZoom(zoom + GROUP_ZOOM_STEP);
         }
     }
 
@@ -510,14 +518,20 @@ public final class StogMap {
     }
 
     /** A group's name in a white pill just under its marker; names never collide because groups are spaced to leave room for them. */
-    private static SymbolLayer addNameLayer(Context context, Style style, String layerId, Expression level) {
+    private static double markerScale(double zoom) {
+        double t = Math.max(0, Math.min(1, (zoom - MARKER_SMALL_ZOOM) / (MARKER_FULL_ZOOM - MARKER_SMALL_ZOOM)));
+        return MARKER_SMALL_SCALE + t * (1 - MARKER_SMALL_SCALE);
+    }
+
+    /** The name pill sits just under its marker, drawn at {@code scale} of its full size. */
+    private static SymbolLayer addNameLayer(Context context, Style style, String layerId, Expression level, double scale) {
         float density = context.getResources().getDisplayMetrics().density;
         double textSize = context.getResources().getDimension(R.dimen.cell_region_text) / density;
         SymbolLayer layer = new SymbolLayer(layerId, CELL_GROUP_SOURCE)
             .filter(Expression.all(level, Expression.has(GROUP_NAME)))
             .textField(Expression.get(GROUP_NAME)).textSize(textSize).textColor(ContextCompat.getColor(context, R.color.map_cell_line))
             .textVariableAnchor(List.of("top"))
-            .textRadialOffset(Expression.division(Expression.sum(Expression.division(Expression.get(GROUP_SIZE), Expression.literal(2.0)),
+            .textRadialOffset(Expression.division(Expression.sum(Expression.division(Expression.get(GROUP_SIZE), Expression.literal(2.0 / scale)),
                 Expression.literal(2.0)), Expression.literal(textSize)))
             .textAllowOverlap(true).textIgnorePlacement(true).iconAllowOverlap(true).iconIgnorePlacement(true)
             .iconImage(NAME_PILL).iconTextFit(IconTextFit.WIDTH);

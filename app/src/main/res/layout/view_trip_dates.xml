@@ -14,7 +14,7 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="?attr/colorOnSurface"
+            android:background="@drawable/trip_dates_header_bg"
             android:gravity="center_vertical"
             android:paddingHorizontal="@dimen/aform_space_16"
             android:paddingTop="@dimen/space_medium"
@@ -23,7 +23,7 @@
                 android:layout_width="@dimen/trip_date_icon_size"
                 android:layout_height="@dimen/trip_date_icon_size"
                 android:importantForAccessibility="no"
-                app:tint="?attr/colorSurface"
+                app:tint="@color/trip_dates_on_header"
                 android:src="@drawable/ic_calendar_24" />
             <com.google.android.material.textview.MaterialTextView
                 style="@style/TextAppearance.Material3.LabelLarge"
@@ -32,18 +32,18 @@
                 android:layout_marginStart="@dimen/space_small"
                 android:layout_weight="1"
                 android:text="@string/trip_dates_label"
-                android:textColor="?attr/colorSurface" />
+                android:textColor="@color/trip_dates_on_header" />
             <com.google.android.material.textview.MaterialTextView
                 android:id="@+id/trip_dates_duration"
                 style="@style/TextAppearance.Material3.LabelMedium"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:textColor="?attr/colorSurface" />
+                android:textColor="@color/trip_dates_on_header" />
         </LinearLayout>
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="?attr/colorOnSurface"
+            android:background="@drawable/trip_dates_header_bg"
             android:gravity="center_vertical"
             android:paddingHorizontal="@dimen/aform_space_16"
             android:paddingTop="@dimen/space_medium"
@@ -59,19 +59,19 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/trip_start_date_label"
-                    android:textColor="?attr/colorSurface" />
+                    android:textColor="@color/trip_dates_on_header" />
                 <com.google.android.material.textview.MaterialTextView
                     android:id="@+id/trip_start_display"
                     style="@style/aform_section"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textColor="?attr/colorSurface" />
+                    android:textColor="@color/trip_dates_on_header" />
             </LinearLayout>
             <ImageView
                 android:layout_width="@dimen/trip_date_icon_size"
                 android:layout_height="@dimen/trip_date_icon_size"
                 android:importantForAccessibility="no"
-                app:tint="?attr/colorSurface"
+                app:tint="@color/trip_dates_on_header"
                 android:src="@drawable/ic_arrow_forward_24" />
             <LinearLayout
                 android:layout_width="0dp"
@@ -84,14 +84,14 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/trip_end_date_label"
-                    android:textColor="?attr/colorSurface" />
+                    android:textColor="@color/trip_dates_on_header" />
                 <com.google.android.material.textview.MaterialTextView
                     android:id="@+id/trip_end_display"
                     style="@style/aform_section"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:gravity="end"
-                    android:textColor="?attr/colorSurface" />
+                    android:textColor="@color/trip_dates_on_header" />
             </LinearLayout>
         </LinearLayout>
         <com.stog.app.trip.TripDateRangeView

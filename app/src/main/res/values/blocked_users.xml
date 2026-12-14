@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- F-07: the list of users I blocked, reached from the user tab's more sheet. -->
+    <string name="blocked_users_title">차단한 사용자</string>
+    <string name="blocked_users_loading">차단한 사용자를 불러오는 중</string>
+    <string name="blocked_users_empty">차단한 사용자가 없어요</string>
+    <string name="blocked_users_error">목록을 불러오지 못했어요. 연결을 확인하고 다시 시도해 주세요.</string>
+    <string name="blocked_users_unblock_description">%1$s 차단 해제</string>
+</resources>

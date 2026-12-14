@@ -20,9 +20,22 @@ import com.stog.app.social.SocialViewModel;
 
 /** Edits my display name, bio and profile image. */
 public final class ProfileEditFragment extends Fragment {
+    private static final String WELCOME = "welcome";
+
+    /** Opened once after a social sign-up: the same screen with a line saying the names came from the provider. */
+    static ProfileEditFragment welcome() {
+        ProfileEditFragment fragment = new ProfileEditFragment();
+        Bundle args = new Bundle();
+        args.putBoolean(WELCOME, true);
+        fragment.setArguments(args);
+        return fragment;
+    }
+
     private FragmentProfileEditBinding binding;
     private SocialViewModel social;
     private boolean filled;
+    /** Set by the save button: only that save closes the screen, a photo change alone keeps the user here. */
+    private boolean leaveOnSaved;
     private final ActivityResultLauncher<PickVisualMediaRequest> picker = registerForActivityResult(
         new ActivityResultContracts.PickVisualMedia(), this::picked);
 
@@ -36,12 +49,14 @@ public final class ProfileEditFragment extends Fragment {
         filled = state != null;
         social = new ViewModelProvider(requireActivity()).get(SocialViewModel.class);
         social.resetProfileSave();
+        binding.editWelcome.setVisibility(getArguments() != null && getArguments().getBoolean(WELCOME) ? View.VISIBLE : View.GONE);
         binding.editChangeImage.setOnClickListener(ignored -> picker.launch(new PickVisualMediaRequest.Builder()
             .setMediaType(ActivityResultContracts.PickVisualMedia.ImageOnly.INSTANCE).build()));
         binding.editRemoveImage.setOnClickListener(ignored -> social.removeProfileImage());
         binding.editSave.setOnClickListener(ignored -> {
             String name = String.valueOf(binding.editName.getText()).strip();
             if (name.isEmpty()) { binding.editStatus.setText(R.string.profile_name_required); return; }
+            leaveOnSaved = true;
             social.updateProfile(name, String.valueOf(binding.editRealName.getText()).strip(), String.valueOf(binding.editBio.getText()).strip());
         });
         social.profile(SocialViewModel.ME).observe(getViewLifecycleOwner(), profileState -> {
@@ -61,6 +76,12 @@ public final class ProfileEditFragment extends Fragment {
                 case FAILED -> getString(R.string.profile_save_failed);
                 case IDLE -> "";
             });
+            if (save == SocialViewModel.SaveKind.FAILED) leaveOnSaved = false;
+            if (save == SocialViewModel.SaveKind.SAVED && leaveOnSaved) {
+                leaveOnSaved = false;
+                android.widget.Toast.makeText(requireContext().getApplicationContext(), R.string.profile_saved, android.widget.Toast.LENGTH_SHORT).show();
+                getParentFragmentManager().popBackStack();
+            }
         });
         social.reloadProfile(SocialViewModel.ME);
     }

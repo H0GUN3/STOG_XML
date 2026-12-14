@@ -31,6 +31,8 @@ import java.util.concurrent.Executors;
 
 public final class AuthApiClient implements AuthStateMachine.SessionGateway, AutoCloseable {
     private static final int TIMEOUT_MILLIS = 10_000;
+    /** Several photos are stored and resized before the server answers, which can outlast the plain request timeout on a phone line. */
+    private static final int UPLOAD_TIMEOUT_MILLIS = 60_000;
     private static final int MAX_RESPONSE_BYTES = 32_768;
     private static final int MAX_PLACE_RESPONSE_BYTES = 256 * 1024;
     private static final int MAX_DISPLAY_BYTES = 4 * 1024 * 1024;
@@ -43,6 +45,8 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
     private final ExecutorService imageExecutor = Executors.newFixedThreadPool(4);
     /** GETs run here in parallel unless a write is still queued or running, so a read issued after a write still sees it. */
     private final ExecutorService readExecutor = Executors.newFixedThreadPool(3);
+    /** Calls no screen is waiting for (push token, update check, unread count, notice prefetch) take turns here instead of a read slot. */
+    private final ExecutorService backgroundExecutor = Executors.newSingleThreadExecutor();
     private final java.util.concurrent.atomic.AtomicInteger pendingSerial = new java.util.concurrent.atomic.AtomicInteger();
     /** One refresh at a time: refresh tokens rotate, so two concurrent refreshes would sign the user out. */
     private final Object refreshLock = new Object();
@@ -149,7 +153,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         String field = switch (provider) {
             case "kakao" -> "kakao_access_token";
             case "google" -> "google_id_token";
-            case "naver" -> "naver_access_token";
+            case "naver" -> "naver_handoff";
             default -> null;
         };
         if (field == null) {
@@ -363,6 +367,20 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
             if ("GET".equals(method) && result.outcome() == JsonOutcome.SUCCESS) storeScreen(path, result.body(), generation);
             main.post(() -> callback.completed(result));
         });
+    }
+    /**
+     * For a call no screen is waiting for. At sign-in six of these used to fill the three read slots ahead of the home screen's
+     * own reads, so they now take turns on one thread of their own. A write here (the push token) is never read back, so it
+     * skips the write queue; a read still waits behind a queued write so it sees it.
+     */
+    public void jsonBackground(String method, String path, JSONObject body, JsonCallback callback) {
+        final long generation; synchronized (this) { generation = authGeneration; }
+        Runnable task = () -> {
+            JsonResult result = jsonNow(method, path, body, generation);
+            if ("GET".equals(method) && result.outcome() == JsonOutcome.SUCCESS) storeScreen(path, result.body(), generation);
+            main.post(() -> callback.completed(result));
+        };
+        if ("GET".equals(method) && pendingSerial.get() > 0) serial(task); else backgroundExecutor.execute(task);
     }
     /** Blocking form for background upload work; never call it on the main thread. */
     public JsonResult jsonBlocking(String method, String path, JSONObject body) {
@@ -831,7 +849,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         long refreshExpiry = json.getLong("refresh_expires_in");
         if (access.isBlank() || refresh.isBlank() || access.length() > 4096 || refresh.length() > 4096
                 || accessExpiry <= 0 || refreshExpiry <= 0) throw new JSONException("Invalid token response");
-        return new Tokens(access, refresh);
+        return new Tokens(access, refresh, json.optBoolean("new_account", false));
     }
 
     private void readTripItem(long request, long generation, String tripId, String tripItemId,
@@ -1187,7 +1205,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         length += end.length;
         HttpURLConnection connection = (HttpURLConnection) URI.create(baseUri + path).toURL().openConnection(); activeConnection = connection;
         try {
-            connection.setConnectTimeout(TIMEOUT_MILLIS); connection.setReadTimeout(TIMEOUT_MILLIS); connection.setInstanceFollowRedirects(false); connection.setRequestMethod(method); connection.setRequestProperty("Accept", "application/json"); connection.setRequestProperty("Authorization", "Bearer " + bearer); connection.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary); connection.setUseCaches(false); connection.setDoOutput(true);
+            connection.setConnectTimeout(TIMEOUT_MILLIS); connection.setReadTimeout(UPLOAD_TIMEOUT_MILLIS); connection.setInstanceFollowRedirects(false); connection.setRequestMethod(method); connection.setRequestProperty("Accept", "application/json"); connection.setRequestProperty("Authorization", "Bearer " + bearer); connection.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary); connection.setUseCaches(false); connection.setDoOutput(true);
             connection.setFixedLengthStreamingMode(length);
             try (OutputStream output = connection.getOutputStream()) {
                 byte[] buffer = new byte[8192];
@@ -1457,7 +1475,18 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
             return false;
         }
         accessToken = tokens.accessToken();
+        if (tokens.newAccount()) welcomePending = true;
         return true;
+    }
+
+    /** Memory only, for this session: a social sign-in just created the account, so the names should be checked once. */
+    private boolean welcomePending;
+
+    /** True once after a social sign-in created the account; reading it clears it. */
+    public synchronized boolean takeWelcome() {
+        boolean pending = welcomePending;
+        welcomePending = false;
+        return pending;
     }
 
     private synchronized String currentAccess(long generation) {
@@ -1469,14 +1498,14 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
     private synchronized void clearLocal(long generation) {
         if (authGeneration != generation) return;
         authGeneration++; imageBytes.evictAll(); avatars.evictAll(); wipeImageDisk();
-        accessToken = null;
+        accessToken = null; welcomePending = false;
         store.clear();
         notifySessionCleared();
     }
 
     private synchronized void clearLocalUnconditionally() {
         imageBytes.evictAll(); avatars.evictAll(); wipeImageDisk();
-        accessToken = null;
+        accessToken = null; welcomePending = false;
         store.clear();
         notifySessionCleared();
     }
@@ -1666,7 +1695,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         static TripItemResult authEnded() { return new TripItemResult(TripItemOutcome.AUTH_ENDED, null); }
     }
 
-    private record Tokens(String accessToken, String refreshToken) {}
+    private record Tokens(String accessToken, String refreshToken, boolean newAccount) {}
     private record Response(int statusCode, String body, byte[] bytes) { Response(int statusCode, String body) { this(statusCode, body, null); } }
     private record ProtectedResponse(boolean authEnded, Response response) {}
 }

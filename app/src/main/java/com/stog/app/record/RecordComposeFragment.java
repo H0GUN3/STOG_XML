@@ -47,13 +47,14 @@ public final class RecordComposeFragment extends Fragment {
     }
 
     private void showPreview(RecordViewModel.Draft draft) {
-        String path = draft.photo().getPath();
+        java.io.File photo = draft.photo();
+        View root = binding.getRoot();
         decoder.execute(() -> {
             Bitmap bitmap;
-            try { bitmap = AuthApiClient.decodeBounded(java.nio.file.Files.readAllBytes(java.nio.file.Path.of(path)), 1024); }
+            try { bitmap = AuthApiClient.decodeBounded(java.nio.file.Files.readAllBytes(photo.toPath()), 1024); }
             catch (java.io.IOException failure) { bitmap = null; }
             Bitmap shown = bitmap;
-            binding.getRoot().post(() -> { if (binding != null && shown != null) binding.composePhoto.setImageBitmap(shown); });
+            root.post(() -> { if (binding != null && shown != null) binding.composePhoto.setImageBitmap(shown); });
         });
     }
 

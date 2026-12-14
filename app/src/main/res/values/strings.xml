@@ -3,7 +3,7 @@
     <string name="trip_detail_toolbar">여행 상세</string>
     <string name="place_detail_toolbar">장소 상세</string>
     <string name="trip_edit_toolbar">여행 수정</string>
-    <string name="trip_members_toolbar">여행 멤버</string>
+    <string name="trip_members_toolbar">여행 구성원</string>
     <string name="app_name">STOG</string>
     <string name="bootstrap_subtitle">우리의 여행이 시작되는 곳</string>
 
@@ -13,22 +13,7 @@
     <string name="auth_missing_title">Login setup required</string>
     <string name="auth_missing_body">Add stog.kakao.nativeAppKey and stog.server.baseUrl to the ignored local.properties file, then rebuild the app.</string>
     <string name="auth_signed_out_title">Sign in to STOG</string>
-    <string name="auth_signed_out_body">Continue with Kakao to create or restore your STOG account.</string>
-    <string name="auth_launching_title">Opening Kakao</string>
-    <string name="auth_launching_body">Use the Kakao screen to complete or cancel sign-in.</string>
-    <string name="auth_exchanging_title">Securing your session</string>
-    <string name="auth_exchanging_body">STOG is verifying the Kakao result and creating a private app session.</string>
     <string name="auth_signed_in_title">Signed in</string>
-    <string name="auth_signed_in_body">Your STOG session is ready on this device.</string>
-    <string name="auth_cleanup_warning_body">Your STOG session is ready, but Kakao token cleanup could not be confirmed. No additional Kakao API will be used.</string>
-    <string name="auth_error_title">Sign-in did not finish</string>
-    <string name="auth_error_body">Check the connection and configuration, then try again.</string>
-    <string name="auth_error_cleanup_body">Sign-in did not finish, and Kakao token cleanup could not be confirmed. Retry cleanup before signing in again.</string>
-    <string name="auth_cleanup_title">Cleaning up Kakao sign-in</string>
-    <string name="auth_cleanup_body">STOG is removing the previous provider token before another sign-in.</string>
-    <string name="auth_logging_out_title">Signing out</string>
-    <string name="auth_logging_out_body">Removing this device’s local session and requesting server revocation.</string>
-    <string name="auth_revoke_warning_title">Signed out on this device</string>
     <string name="auth_revoke_warning_body">이 기기에서는 로그아웃했지만 계정 연결이 완전히 종료됐는지 확인하지 못했어요. 연결은 만료 시 자동 종료됩니다.</string>
     <string name="auth_login_action">로그인</string>
     <string name="auth_signup_link">계정이 없나요? 회원가입</string>
@@ -60,6 +45,7 @@
     <string name="account_last_method">마지막 로그인 방법은 해제할 수 없어요</string>
     <string name="account_unlink_confirm">%1$s 연결을 해제할까요? 해제하면 %1$s로는 이 계정에 로그인할 수 없어요.</string>
     <string name="account_delete">회원 탈퇴</string>
+    <string name="app_version_label">STOG 버전 %1$s</string>
     <string name="account_delete_title">회원 탈퇴할까요?</string>
     <string name="account_delete_body">탈퇴하면 게시물, 여행 사진, 기록·CELL, 팔로우, 알림, 로그인 정보가 모두 삭제되고 되돌릴 수 없어요.\n\n함께하는 여행에서는 나가게 되고, 내가 혼자인 여행은 삭제돼요. 내가 유일한 관리자였던 여행은 다른 구성원에게 관리자가 넘어가요. 여행에 담아 둔 장소와 일정은 다른 구성원을 위해 \'탈퇴한 사용자\' 이름으로 남아요.</string>
     <string name="account_delete_confirm">탈퇴하기</string>
@@ -84,14 +70,9 @@
     <string name="auth_back_to_login">로그인으로 돌아가기</string>
     <string name="auth_signup_login_link">이미 계정이 있나요? 로그인</string>
     <string name="auth_retry_action">다시 시도</string>
-    <string name="auth_cleanup_retry_action">Retry Kakao cleanup</string>
     <string name="auth_logout_action">로그아웃</string>
     <string name="auth_configuration_action">설정이 필요해요</string>
 
-    <string name="trip_item_lookup_title">Read a saved trip item</string>
-    <string name="trip_item_lookup_body">Enter the trip and item UUIDs from your STOG data. This read does not change the trip.</string>
-    <string name="trip_id_label">Trip UUID</string>
-    <string name="trip_item_id_label">Trip item UUID</string>
     <string name="trip_item_load_action">Read trip item</string>
     <string name="trip_item_retry_action">Try read again</string>
     <string name="trip_item_idle">Enter both UUIDs to read the current item.</string>
@@ -388,6 +369,12 @@
     <string name="record_camera_action">STOG 카메라로 기록하기</string>
     <string name="record_camera_title">STOG 카메라</string>
     <string name="record_shutter">촬영</string>
+    <string name="record_zoom_description">배율. 두 손가락으로 확대하거나 아래 배율 버튼을 눌러요</string>
+    <string name="record_zoom_label">%1$sx</string>
+    <string name="record_flash_on">플래시 켜짐. 누르면 꺼요</string>
+    <string name="record_flash_off">플래시 꺼짐. 누르면 켜요</string>
+    <string name="record_close">카메라 닫기</string>
+    <string name="record_zoom_preset_description">%1$s배로 맞추기</string>
     <string name="record_permission_needed">촬영하려면 카메라와 위치 권한이 필요해요.</string>
     <string name="record_permission_settings">권한 허용하기</string>
     <string name="record_locating">현재 위치를 확인하고 있어요…</string>
@@ -434,7 +421,7 @@
     <string name="schedule_route_apply">적용</string>
     <string name="schedule_route_minutes">%1$d분</string>
     <string name="schedule_route_hours">%1$d시간 %2$d분</string>
-    <string name="schedule_day_empty">이 날은 아직 비어 있어요. 바구니에서 장소를 옮겨 보세요</string>
+    <string name="schedule_day_empty">아직 일정이 없어요</string>
     <string name="schedule_add">일정에 넣기</string>
     <string name="schedule_to_basket">바구니로 되돌리기</string>
     <string name="schedule_to_basket_description">%1$s 바구니로 되돌리기</string>
@@ -577,7 +564,8 @@
     <string name="discover_error_body">잠시 후 다시 시도해 주세요</string>
     <string name="liked_posts_empty">좋아요한 게시물이 없어요</string>
     <string name="liked_posts_empty_body">마음에 드는 게시물에 하트를 눌러 모아 보세요</string>
-    <string name="post_submit_failed">게시하지 못했어요. 잠시 후 다시 시도해 주세요.</string>
+    <string name="post_submit_failed">게시하지 못했어요. 게시를 다시 누르면 고른 사진 그대로 다시 올려요.</string>
+    <string name="post_uploading">사진 %1$d장을 올리는 중이에요</string>
     <string name="post_open_location">사진 위치 보기</string>
     <string name="trip_map_expand">지도 크게 보기</string>
     <string name="trip_map_filter_all">전체</string>
@@ -614,6 +602,7 @@
     <string name="profile_saved">저장했어요.</string>
     <string name="profile_save_failed">저장하지 못했어요. 잠시 후 다시 시도해 주세요.</string>
     <string name="profile_edit_title">프로필 편집</string>
+    <string name="profile_welcome">가입을 환영해요. 다른 사람에게 보일 닉네임과 이름을 확인해 주세요. 나중에 프로필에서도 바꿀 수 있어요.</string>
     <string name="profile_title">프로필</string>
     <string name="posts_title">게시물</string>
     <string name="record_share_discover">발견에 게시하기</string>

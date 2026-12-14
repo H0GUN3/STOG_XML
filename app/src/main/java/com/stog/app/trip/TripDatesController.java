@@ -22,6 +22,7 @@ import java.util.TimeZone;
 final class TripDatesController {
     private static final String VISIBLE_MONTH_KEY = "trip_dates_visible_month";
     private static final long DAY_MILLIS = 86_400_000L;
+    private static final float WAITING_ALPHA = 0.5f;
     private final ViewTripDatesBinding card;
     private final EditText startField;
     private final EditText endField;
@@ -57,6 +58,8 @@ final class TripDatesController {
         Long end = parseIso(text(endField));
         card.tripStartDisplay.setText(start == null ? context.getString(R.string.trip_dates_pick) : formatDisplay(context, start));
         card.tripEndDisplay.setText(end == null ? context.getString(R.string.trip_dates_pick) : formatDisplay(context, end));
+        markPicked(card.tripStartDisplay, start != null, start == null);
+        markPicked(card.tripEndDisplay, end != null, start != null && end == null);
         card.tripDateRange.setRange(start, end);
         if (start != null && end != null && end >= start) {
             int nights = (int) ((end - start) / DAY_MILLIS);
@@ -65,6 +68,14 @@ final class TripDatesController {
         } else {
             card.tripDatesDuration.setText(start == null ? R.string.trip_dates_pick_start : R.string.trip_dates_pick_end);
         }
+    }
+
+    /** A chosen date reads plainly, the field to tap next is accented, and a field still waiting its turn is dimmed. */
+    private static void markPicked(android.widget.TextView display, boolean picked, boolean next) {
+        int plain = androidx.core.content.ContextCompat.getColorStateList(display.getContext(), com.stog.app.R.color.trip_dates_on_header).getDefaultColor();
+        int accent = com.google.android.material.color.MaterialColors.getColor(display, androidx.appcompat.R.attr.colorPrimary);
+        display.setTextColor(picked || !next ? plain : accent);
+        display.setAlpha(picked || next ? 1f : WAITING_ALPHA);
     }
 
     private static String text(EditText field) { return field.getText() == null ? "" : field.getText().toString(); }

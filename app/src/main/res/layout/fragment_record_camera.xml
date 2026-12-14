@@ -10,6 +10,44 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
+    <!-- Where a tap focused; positioned in code and faded out. -->
+    <View
+        android:id="@+id/camera_focus_ring"
+        android:layout_width="@dimen/camera_focus_ring_size"
+        android:layout_height="@dimen/camera_focus_ring_size"
+        android:background="@drawable/record_focus_ring"
+        android:importantForAccessibility="no"
+        android:visibility="invisible" />
+
+    <!-- Close on the left and flash on the right, as camera apps place them. -->
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top">
+        <ImageButton
+            android:id="@+id/camera_back"
+            android:layout_width="@dimen/camera_back_touch_size"
+            android:layout_height="@dimen/camera_back_touch_size"
+            android:layout_gravity="start|center_vertical"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/record_close"
+            android:padding="@dimen/camera_back_icon_padding"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_close_24"
+            app:tint="@color/stog_on_banner" />
+        <ImageButton
+            android:id="@+id/camera_flash"
+            android:layout_width="@dimen/camera_back_touch_size"
+            android:layout_height="@dimen/camera_back_touch_size"
+            android:layout_gravity="end|center_vertical"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/record_flash_off"
+            android:padding="@dimen/camera_back_icon_padding"
+            android:scaleType="fitCenter"
+            android:src="@drawable/record_flash_off"
+            android:visibility="gone" />
+    </FrameLayout>
+
     <LinearLayout
         android:id="@+id/camera_permission_group"
         android:layout_width="match_parent"
@@ -40,6 +78,17 @@
         android:layout_gravity="bottom"
         android:gravity="center_horizontal"
         android:orientation="vertical">
+        <!-- Zoom presets the lens supports, built in code; the current one is filled and shows the exact ratio. -->
+        <LinearLayout
+            android:id="@+id/camera_zoom_presets"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/space_small"
+            android:background="@drawable/record_zoom_bar"
+            android:contentDescription="@string/record_zoom_description"
+            android:orientation="horizontal"
+            android:padding="@dimen/camera_zoom_bar_padding"
+            android:visibility="gone" />
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/camera_status"
             style="@style/TextAppearance.Material3.BodyMedium"
@@ -67,22 +116,6 @@
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:weightSum="5">
-                <FrameLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1">
-                    <ImageButton
-                        android:id="@+id/camera_back"
-                        android:layout_width="@dimen/camera_back_touch_size"
-                        android:layout_height="@dimen/camera_back_touch_size"
-                        android:layout_gravity="center"
-                        android:background="?attr/selectableItemBackgroundBorderless"
-                        android:contentDescription="@string/navigate_back"
-                        android:padding="@dimen/camera_back_icon_padding"
-                        android:scaleType="fitCenter"
-                        android:src="@drawable/ashell_back"
-                        app:tint="@color/stog_on_banner" />
-                </FrameLayout>
                 <!-- Keep the full visible strip as the alignment reference, divider included. -->
                 <Space
                     android:layout_width="0dp"

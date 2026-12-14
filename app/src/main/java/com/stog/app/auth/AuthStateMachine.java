@@ -37,6 +37,8 @@ public final class AuthStateMachine {
         /** Path segment of the server exchange endpoint: kakao, google, or naver. */
         default String provider() { return "kakao"; }
         void login(LoginCallback callback);
+        /** The provider sign-in for linking to the signed-in account. Providers whose server flow tells the two apart override it. */
+        default void link(LoginCallback callback) { login(callback); }
         void cleanup(CompletionCallback callback);
     }
     public interface SessionGateway {
@@ -101,7 +103,7 @@ public final class AuthStateMachine {
         ProviderGateway gateway;
         synchronized (this) { gateway = gateways.get(provider); }
         if (gateway == null) return false;
-        gateway.login(callback);
+        gateway.link(callback);
         return true;
     }
 

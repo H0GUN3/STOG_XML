@@ -10,6 +10,16 @@
         android:orientation="vertical"
         android:paddingHorizontal="@dimen/screen_padding_horizontal"
         android:paddingVertical="@dimen/space_large">
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/edit_welcome"
+            style="@style/TextAppearance.Material3.BodyMedium"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/space_large"
+            android:gravity="center"
+            android:text="@string/profile_welcome"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:visibility="gone" />
         <ImageView
             android:id="@+id/edit_avatar"
             android:layout_width="@dimen/avatar_size_large"

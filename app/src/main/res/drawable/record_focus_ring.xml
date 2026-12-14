@@ -1,0 +1,3 @@
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <stroke android:width="@dimen/camera_focus_ring_stroke" android:color="@color/stog_on_banner" />
+</shape>

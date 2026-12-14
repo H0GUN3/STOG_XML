@@ -10,6 +10,7 @@ import com.stog.app.databinding.ActivityMainBinding;
 public final class MainActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        lockPortraitOnPhones(this);
         super.onCreate(savedInstanceState);
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         getWindow().setStatusBarColor(android.graphics.Color.TRANSPARENT);
@@ -29,11 +30,22 @@ public final class MainActivity extends AppCompatActivity {
         if (savedInstanceState == null && !fromRecents) dispatchInvitationIntent(getIntent());
         if (savedInstanceState == null) OnboardingActivity.showOnce(this);
     }
+    static void lockPortraitOnPhones(android.app.Activity activity) {
+        activity.setRequestedOrientation(activity.getResources().getBoolean(R.bool.lock_portrait)
+            ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+    }
     @Override protected void onNewIntent(android.content.Intent intent) {
         super.onNewIntent(intent); setIntent(intent); dispatchInvitationIntent(intent);
     }
+    @Override protected void onResume() {
+        super.onResume();
+        // A Naver sign-in answer arrives through onNewIntent, which runs first; reaching here without one means the browser was closed.
+        com.stog.app.auth.NaverLoginGateway.returned();
+    }
     private void dispatchInvitationIntent(android.content.Intent intent) {
         if (intent == null) return;
+        if (android.content.Intent.ACTION_VIEW.equals(intent.getAction()) && intent.getData() != null
+                && com.stog.app.auth.NaverLoginGateway.receive(intent.getData())) return;
         androidx.fragment.app.Fragment fragment = getSupportFragmentManager().findFragmentById(R.id.fragment_container);
         if (!(fragment instanceof MainFragment main)) return;
         if (intent.getBooleanExtra(StogPushService.EXTRA_CHECK_UPDATE, false)) { intent.removeExtra(StogPushService.EXTRA_CHECK_UPDATE); main.checkForUpdate(); return; }

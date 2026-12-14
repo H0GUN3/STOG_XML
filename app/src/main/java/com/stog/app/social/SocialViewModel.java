@@ -44,6 +44,8 @@ public final class SocialViewModel extends AndroidViewModel {
     /** {@code source} is the device picture it came from, so the in-app gallery can show and undo the selection. */
     public record DraftImage(File file, Bitmap preview, Uri source) {}
     public record GalleryState(Kind kind, List<Uri> images) {}
+    /** The users I blocked; CONTENT with no users is the empty list. */
+    public record BlockedState(Kind kind, List<Social.User> users) {}
     /** My public records of one trip that a trip post can show; private ones are only counted. */
 
     public static final int MAX_GALLERY_IMAGES = 600;
@@ -66,11 +68,14 @@ public final class SocialViewModel extends AndroidViewModel {
     private final MutableLiveData<SaveKind> profileSave = new MutableLiveData<>(SaveKind.IDLE);
     private final MutableLiveData<List<DraftImage>> draft = new MutableLiveData<>(List.of());
     private final MutableLiveData<GalleryState> gallery = new MutableLiveData<>(new GalleryState(Kind.LOADING, List.of()));
+    private final MutableLiveData<BlockedState> blocked = new MutableLiveData<>(new BlockedState(Kind.LOADING, List.of()));
     private final java.util.Set<Uri> addingImages = new java.util.HashSet<>();
     private String postRequestId;
     /** Changes on every account switch so a late delete failure never puts a previous account's notification back. */
     private int noticeSession;
     private String commentRequestId;
+    private boolean unreadInFlight;
+    private boolean noticesPrefetched;
 
     public SocialViewModel(@NonNull Application application) {
         super(application);
@@ -93,7 +98,9 @@ public final class SocialViewModel extends AndroidViewModel {
         for (MutableLiveData<FeedState> feed : feeds.values()) feed.setValue(new FeedState(Kind.LOADING, List.of(), null));
         for (MutableLiveData<ProfileState> profile : profiles.values()) profile.setValue(new ProfileState(Kind.LOADING, null));
         notices.setValue(NoticesState.loading());
+        blocked.setValue(new BlockedState(Kind.LOADING, List.of()));
         noticeSession++;
+        noticesPrefetched = false;
         unread.setValue(0L);
         comments.setValue(null);
         draft.setValue(List.of());
@@ -190,12 +197,43 @@ public final class SocialViewModel extends AndroidViewModel {
             boolean changed = result.outcome() == AuthApiClient.JsonOutcome.NO_CONTENT || result.outcome() == AuthApiClient.JsonOutcome.SUCCESS;
             if (changed) {
                 if (block) dropAuthor(userId);
+                else {
+                    dropBlocked(userId);
+                    loadFeedIfLoaded(FEED);
+                }
                 reloadProfile(userId);
                 reloadProfile(ME);
                 loadFeedIfLoaded(userFeed(userId));
             }
             done.accept(changed);
         });
+    }
+
+    public LiveData<BlockedState> blocked() { return blocked; }
+
+    /** The list keeps its rows while reloading; a reply that arrives after an account switch is dropped. */
+    public void loadBlocked() {
+        blocked.setValue(new BlockedState(Kind.LOADING, blocked.getValue().users()));
+        int session = noticeSession;
+        api.json("GET", "/api/me/blocked-users", null, result -> {
+            if (session != noticeSession) return;
+            if (result.outcome() != AuthApiClient.JsonOutcome.SUCCESS) {
+                blocked.setValue(new BlockedState(result.outcome() == AuthApiClient.JsonOutcome.AUTH_ENDED ? Kind.AUTH_ENDED : Kind.ERROR, List.of()));
+                return;
+            }
+            try {
+                List<Social.User> users = new ArrayList<>();
+                JSONArray array = result.body().getJSONArray("users");
+                for (int index = 0; index < array.length(); index++) users.add(Social.user(array.getJSONObject(index)));
+                blocked.setValue(new BlockedState(Kind.CONTENT, List.copyOf(users)));
+            } catch (JSONException invalid) { blocked.setValue(new BlockedState(Kind.ERROR, List.of())); }
+        });
+    }
+
+    private void dropBlocked(String userId) {
+        BlockedState state = blocked.getValue();
+        List<Social.User> users = new ArrayList<>(state.users());
+        if (users.removeIf(user -> user.userId().equals(userId))) blocked.setValue(new BlockedState(state.kind(), List.copyOf(users)));
     }
 
     public void setFollowing(String userId, boolean follow) {
@@ -459,13 +497,24 @@ public final class SocialViewModel extends AndroidViewModel {
     public LiveData<NoticesState> notices() { return notices; }
     public LiveData<Long> unread() { return unread; }
 
+    /**
+     * Sign-in, the toolbar update and onResume each asked for the count, three requests within a second of start; one in flight
+     * now answers them all (main thread only).
+     */
     public void refreshUnread() {
-        api.json("GET", "/api/notifications/unread-count", null, result -> {
+        if (unreadInFlight) return;
+        unreadInFlight = true;
+        api.jsonBackground("GET", "/api/notifications/unread-count", null, result -> {
+            unreadInFlight = false;
             if (result.outcome() != AuthApiClient.JsonOutcome.SUCCESS) return;
             long count = result.body().optLong("unread_count");
             Long previous = unread.getValue();
             unread.setValue(count);
-            if (count > 0 && (previous == null || count != previous)) prefetchNotices();
+            // The first count of a session also fills the notice list once, so sign-in no longer fetches it twice.
+            if (!noticesPrefetched || (count > 0 && (previous == null || count != previous))) {
+                noticesPrefetched = true;
+                prefetchNotices();
+            }
         });
     }
 
@@ -483,7 +532,7 @@ public final class SocialViewModel extends AndroidViewModel {
     public void prefetchNotices() { fetchNotices(false); }
 
     private void fetchNotices(boolean markRead) {
-        api.json("GET", "/api/notifications?limit=" + PAGE, null, result -> {
+        AuthApiClient.JsonCallback done = result -> {
             if (!markRead && result.outcome() != AuthApiClient.JsonOutcome.SUCCESS) return;
             if (result.outcome() != AuthApiClient.JsonOutcome.SUCCESS) {
                 notices.setValue(new NoticesState(result.outcome() == AuthApiClient.JsonOutcome.AUTH_ENDED ? Kind.AUTH_ENDED : Kind.ERROR, List.of(), null, false));
@@ -493,7 +542,10 @@ public final class SocialViewModel extends AndroidViewModel {
                 notices.setValue(new NoticesState(Kind.CONTENT, parseNotices(result.body()), nextCursor(result.body()), false));
                 if (markRead && result.body().optLong("unread_count") > 0) api.json("POST", "/api/notifications/read", null, this::applyUnread);
             } catch (JSONException invalid) { notices.setValue(new NoticesState(Kind.ERROR, List.of(), null, false)); }
-        });
+        };
+        String path = "/api/notifications?limit=" + PAGE;
+        // The open screen waits for its list; a prefetch must not take a read slot from the screen the user is looking at.
+        if (markRead) api.json("GET", path, null, done); else api.jsonBackground("GET", path, null, done);
     }
 
     /**

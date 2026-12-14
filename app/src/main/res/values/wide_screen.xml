@@ -2,6 +2,8 @@
 <!-- Phone defaults. values-w600dp caps the content column and scales what is sized to that column. -->
 <resources>
     <dimen name="content_max_width">600dp</dimen>
+    <!-- Phones stay portrait; tablets and unfolded foldables (smallest width 600dp+) follow the device, so they are never letterboxed. -->
+    <bool name="lock_portrait">true</bool>
     <integer name="photo_grid_columns">3</integer>
     <integer name="gallery_grid_columns">4</integer>
     <style name="content_column" parent="">

@@ -77,6 +77,11 @@
                 android:paddingStart="@dimen/adetail_gutter" android:paddingEnd="@dimen/adetail_gutter" android:baselineAligned="false">
                 <com.google.android.material.textview.MaterialTextView style="@style/adetail_section_title"
                     android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/trip_basket_title" />
+                <com.google.android.material.button.MaterialButton android:id="@+id/trip_import_entry"
+                    style="@style/Widget.Material3.Button.IconButton"
+                    android:layout_width="@dimen/control_min_height" android:layout_height="@dimen/control_min_height"
+                    android:contentDescription="@string/place_import_entry" android:tooltipText="@string/place_import_entry"
+                    app:icon="@drawable/place_link" app:iconTint="?attr/colorPrimary" app:iconSize="@dimen/adetail_add_icon" />
                 <com.google.android.material.button.MaterialButton android:id="@+id/trip_add_place"
                     style="@style/Widget.Material3.Button.IconButton"
                     android:layout_width="@dimen/control_min_height" android:layout_height="@dimen/control_min_height"
@@ -101,7 +106,7 @@
                 <com.google.android.material.button.MaterialButton android:id="@+id/trip_map_expand"
                     style="@style/Widget.Material3.Button.IconButton.Filled"
                     android:layout_width="@dimen/control_min_height" android:layout_height="@dimen/control_min_height"
-                    android:layout_gravity="bottom|end" android:layout_margin="@dimen/space_small"
+                    android:layout_gravity="top|end" android:layout_margin="@dimen/space_small"
                     android:contentDescription="@string/trip_map_expand" android:tooltipText="@string/trip_map_expand"
                     app:backgroundTint="?attr/colorSurface" app:icon="@drawable/trip_map_fullscreen" app:iconTint="?attr/colorOnSurface" />
             </FrameLayout>
@@ -111,11 +116,11 @@
                 <com.google.android.material.textview.MaterialTextView style="@style/adetail_section_title"
                     android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/schedule_title" />
                 <com.google.android.material.button.MaterialButton android:id="@+id/trip_recommend_open"
-                    style="@style/Widget.Material3.Button"
+                    style="@style/Widget.STOG.Button"
                     android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="@dimen/control_min_height"
-                    android:layout_marginVertical="@dimen/aplace_text_gap" android:stateListAnimator="@null" android:elevation="@dimen/recommend_open_elevation"
+                    android:layout_marginVertical="@dimen/aplace_text_gap"
                     android:text="@string/recommend_open" android:textColor="@color/stog_on_banner"
-                    app:backgroundTint="@color/stog_accent" app:strokeColor="@color/stog_on_banner" app:strokeWidth="@dimen/recommend_open_stroke" />
+                    app:backgroundTint="@color/stog_accent" />
             </LinearLayout>
             <com.google.android.material.textview.MaterialTextView android:id="@+id/trip_schedule_status" style="@style/adetail_feedback" />
             <LinearLayout android:id="@+id/trip_schedule_rows" android:layout_width="match_parent" android:layout_height="wrap_content"

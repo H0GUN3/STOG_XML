@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.textview.MaterialTextView xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/TextAppearance.Material3.LabelMedium"
+    android:layout_width="@dimen/camera_zoom_preset_size"
+    android:layout_height="@dimen/camera_zoom_preset_size"
+    android:layout_marginHorizontal="@dimen/camera_zoom_preset_gap"
+    android:background="@drawable/record_zoom_preset"
+    android:gravity="center"
+    android:textColor="@color/record_zoom_preset_text"
+    android:textStyle="bold" />

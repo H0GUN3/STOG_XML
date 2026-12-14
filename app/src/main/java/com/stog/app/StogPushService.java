@@ -57,7 +57,7 @@ public final class StogPushService extends FirebaseMessagingService {
 
     private static void upload(Context app, String token) {
         try {
-            StogApplication.api(app).json("PUT", "/api/notifications/push-token", new JSONObject().put("token", token), result -> { });
+            StogApplication.api(app).jsonBackground("PUT", "/api/notifications/push-token", new JSONObject().put("token", token), result -> { });
         } catch (JSONException impossible) {
             throw new IllegalStateException(impossible);
         }

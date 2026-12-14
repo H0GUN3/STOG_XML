@@ -99,7 +99,7 @@ public final class TripDetailFragment extends Fragment {
     @Override public void onViewCreated(@NonNull View view, @Nullable Bundle state) {
         model = new ViewModelProvider(requireParentFragment()).get(TripViewModel.class);
         binding.getRoot().getViewTreeObserver().addOnScrollChangedListener(basketSpacing);
-        binding.tripDetailRetry.setOnClickListener(ignored -> model.loadDetail()); binding.tripAddPlace.setOnClickListener(ignored -> open(new PlaceSearchFragment())); binding.tripDetailShare.setOnClickListener(ignored -> model.shareInvitation());
+        binding.tripDetailRetry.setOnClickListener(ignored -> model.loadDetail()); binding.tripAddPlace.setOnClickListener(ignored -> open(new PlaceSearchFragment())); binding.tripImportEntry.setOnClickListener(ignored -> { model.receiveSharedText(""); open(new PlaceImportFragment()); }); binding.tripDetailShare.setOnClickListener(ignored -> model.shareInvitation());
         bindRecordSession();
         schedule = new ViewModelProvider(requireParentFragment()).get(TripScheduleViewModel.class);
         mapContent = new TripMapContent(requireContext());
@@ -152,7 +152,8 @@ public final class TripDetailFragment extends Fragment {
     private void render(TripViewModel.DetailState state) {
         if (state.kind() == TripViewModel.DetailKind.IDLE && model.selectedTripId() == null) { requireParentFragment().getChildFragmentManager().popBackStack(null, androidx.fragment.app.FragmentManager.POP_BACK_STACK_INCLUSIVE); return; }
         boolean loading = state.kind() == TripViewModel.DetailKind.LOADING; binding.tripDetailProgress.setVisibility(loading ? View.VISIBLE : View.GONE); binding.tripDetailRetry.setVisibility(state.kind() == TripViewModel.DetailKind.ERROR ? View.VISIBLE : View.GONE);
-        binding.tripAddPlace.setVisibility(state.kind() == TripViewModel.DetailKind.CONTENT && state.trip() != null ? View.VISIBLE : View.GONE);
+        int placeActions = state.kind() == TripViewModel.DetailKind.CONTENT && state.trip() != null ? View.VISIBLE : View.GONE;
+        binding.tripAddPlace.setVisibility(placeActions); binding.tripImportEntry.setVisibility(placeActions);
         if (state.trip() == null) { invalidateAndClearDisplayedCover(); binding.tripDetailName.setText(loading ? R.string.trip_detail_loading : R.string.trips_error); setMeta("", "", ""); binding.tripDetailStatus.setVisibility(View.GONE); notice(binding.tripBasketStatus, ""); binding.tripDetailShare.setVisibility(View.GONE); return; }
          AuthApiClient.Trip trip = state.trip(); binding.tripDetailName.setText(trip.name() == null ? getString(R.string.trip_title_missing) : trip.name());
         binding.tripDetailStatus.setVisibility(View.VISIBLE); binding.tripDetailStatus.setText(status(trip.status()));
@@ -509,6 +510,6 @@ public final class TripDetailFragment extends Fragment {
     }
     private void openPlace(String placeId) { model.selectPlace(placeId); open(new PlaceDetailFragment()); }
     private void open(Fragment fragment) { requireParentFragment().getChildFragmentManager().beginTransaction().replace(R.id.trip_product_container, fragment).addToBackStack(null).commit(); }
-    @Override public void onDestroyView() { if (shareSheet != null) { shareSheet.dismiss(); shareSheet = null; } binding.getRoot().getViewTreeObserver().removeOnScrollChangedListener(basketSpacing); binding.tripRecordPrimary.setOnClickListener(null); binding.tripRecordEnd.setOnClickListener(null); binding.tripPostPhotos.setOnClickListener(null); pendingRecordAction = null; binding.tripBasketMap.removeAllViews(); basketMap = null; mapContent.cancel(); binding.tripMapExpand.setOnClickListener(null); invalidateAndClearDisplayedCover(); selectionGeneration++; binding.tripDetailRetry.setOnClickListener(null); binding.tripAddPlace.setOnClickListener(null); binding.tripDetailShare.setOnClickListener(null); if (moreDialog != null) moreDialog.dismiss(); moreDialog = null; binding = null; super.onDestroyView(); }
+    @Override public void onDestroyView() { if (shareSheet != null) { shareSheet.dismiss(); shareSheet = null; } binding.getRoot().getViewTreeObserver().removeOnScrollChangedListener(basketSpacing); binding.tripRecordPrimary.setOnClickListener(null); binding.tripRecordEnd.setOnClickListener(null); binding.tripPostPhotos.setOnClickListener(null); pendingRecordAction = null; binding.tripBasketMap.removeAllViews(); basketMap = null; mapContent.cancel(); binding.tripMapExpand.setOnClickListener(null); invalidateAndClearDisplayedCover(); selectionGeneration++; binding.tripDetailRetry.setOnClickListener(null); binding.tripAddPlace.setOnClickListener(null); binding.tripImportEntry.setOnClickListener(null); binding.tripDetailShare.setOnClickListener(null); if (moreDialog != null) moreDialog.dismiss(); moreDialog = null; binding = null; super.onDestroyView(); }
     @Override public void onDestroy() { coverWorker.shutdownNow(); super.onDestroy(); }
 }

@@ -13,11 +13,18 @@ final class CrashReports {
 
     private CrashReports() {}
 
-    /** Wraps the handler Crashlytics installed while FirebaseApp started, so it receives the masked crash. */
+    /**
+     * Wraps the handler Crashlytics installed while FirebaseApp started, so it receives the masked crash. If masking itself fails,
+     * the original crash still goes on: a throwing handler never reaches the system's kill step, and the app would hang instead.
+     */
     static void install() {
         Thread.UncaughtExceptionHandler crashlytics = Thread.getDefaultUncaughtExceptionHandler();
         if (crashlytics == null) return;
-        Thread.setDefaultUncaughtExceptionHandler((thread, error) -> crashlytics.uncaughtException(thread, masked(error, 0)));
+        Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {
+            Throwable reported;
+            try { reported = masked(error, 0); } catch (Throwable maskFailure) { reported = error; }
+            crashlytics.uncaughtException(thread, reported);
+        });
     }
 
     static Throwable masked(Throwable error, int depth) {
@@ -33,7 +40,7 @@ final class CrashReports {
 
     static String mask(String text) {
         Matcher matcher = SECRET.matcher(text);
-        StringBuilder out = new StringBuilder();
+        StringBuffer out = new StringBuffer();
         while (matcher.find()) matcher.appendReplacement(out, Matcher.quoteReplacement((matcher.group(1) == null ? "" : matcher.group(1)) + "<masked>"));
         return matcher.appendTail(out).toString();
     }

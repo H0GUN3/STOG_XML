@@ -53,7 +53,7 @@ final class AppUpdate {
 
     static void check(FragmentActivity activity, boolean force) {
         Context app = activity.getApplicationContext();
-        StogApplication.api(app).json("GET", "/api/app/latest?current=" + Uri.encode(BuildConfig.VERSION_NAME), null, result -> {
+        StogApplication.api(app).jsonBackground("GET", "/api/app/latest?current=" + Uri.encode(BuildConfig.VERSION_NAME), null, result -> {
             if (result.outcome() != AuthApiClient.JsonOutcome.SUCCESS || result.body() == null) return;
             String version = result.body().optString("version_name", "");
             String notes = result.body().optString("notes", "");

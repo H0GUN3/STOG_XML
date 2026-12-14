@@ -65,7 +65,6 @@ public final class PlaceSearchFragment extends Fragment {
             if (params.height != bottom - top) { params.height = bottom - top; binding.placeSearchSubmit.setLayoutParams(params); }
         });
         binding.placeSearchRetry.setOnClickListener(ignored -> model.submitPlaceSearch());
-        binding.placeImportEntry.setOnClickListener(ignored -> { model.receiveSharedText(""); requireParentFragment().getChildFragmentManager().beginTransaction().replace(R.id.trip_product_container, new PlaceImportFragment()).addToBackStack(null).commit(); });
         binding.placeQueryInput.setOnEditorActionListener((text, action, event) -> { if (action == EditorInfo.IME_ACTION_SEARCH) { submit(); return true; } return false; });
         model.placeSearch().observe(getViewLifecycleOwner(), this::render);
         ViewCompat.setOnApplyWindowInsetsListener(view, (root, insets) -> {
@@ -133,7 +132,7 @@ public final class PlaceSearchFragment extends Fragment {
     @Override public void onDestroyView() {
         ViewCompat.setOnApplyWindowInsetsListener(binding.getRoot(), null);
         persistDraft(); captureAnchor(); binding.placeQueryInput.removeTextChangedListener(watcher); binding.placeQueryInput.setOnEditorActionListener(null);
-        binding.placeSearchResults.removeOnScrollListener(scrollListener); binding.placeSearchResults.setAdapter(null); binding.placeSearchSubmit.setOnClickListener(null); binding.placeSearchRetry.setOnClickListener(null); binding.placeImportEntry.setOnClickListener(null); binding = null; super.onDestroyView();
+        binding.placeSearchResults.removeOnScrollListener(scrollListener); binding.placeSearchResults.setAdapter(null); binding.placeSearchSubmit.setOnClickListener(null); binding.placeSearchRetry.setOnClickListener(null); binding = null; super.onDestroyView();
     }
 
     private interface Selected { void select(AuthApiClient.Place place); }

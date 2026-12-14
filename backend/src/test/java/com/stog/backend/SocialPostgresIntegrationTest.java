@@ -175,6 +175,37 @@ class SocialPostgresIntegrationTest {
     }
 
     @Test
+    void deletingARecordPostRemovesItsOnlyRecordAndTheCellNothingElseSupports() throws Exception {
+        try (Fixture f = new Fixture()) {
+            UUID record = record(f.owner, "PUBLIC");
+            UUID shared = UUID.fromString(body(createPost(f.owner, UUID.randomUUID(), "DAILY", null, record)).get("post_id").asText());
+            UUID again = UUID.fromString(body(createPost(f.owner, UUID.randomUUID(), "DAILY", null, record)).get("post_id").asText());
+            assertEquals(204, mvc.perform(delete("/api/posts/{id}", shared).with(auth(f.owner))).andReturn().getResponse().getStatus());
+            assertEquals(1, count("SELECT count(*) FROM record_entry WHERE id=?", record));
+            assertEquals(1, count("SELECT count(*) FROM user_cell WHERE owner_user_id=?", f.owner));
+
+            UUID kept = record(f.owner, "PRIVATE");
+            assertEquals(204, mvc.perform(delete("/api/posts/{id}", again).with(auth(f.owner))).andReturn().getResponse().getStatus());
+            assertEquals(0, count("SELECT count(*) FROM record_entry WHERE id=?", record));
+            assertEquals(1, count("SELECT count(*) FROM user_cell WHERE owner_user_id=?", f.owner));
+
+            jdbc.update("DELETE FROM record_entry WHERE id=?", kept);
+            UUID last = record(f.owner, "PUBLIC");
+            UUID only = UUID.fromString(body(createPost(f.owner, UUID.randomUUID(), "DAILY", null, last)).get("post_id").asText());
+            assertEquals(204, mvc.perform(delete("/api/posts/{id}", only).with(auth(f.owner))).andReturn().getResponse().getStatus());
+            assertEquals(0, count("SELECT count(*) FROM record_entry WHERE owner_user_id=?", f.owner));
+            assertEquals(0, count("SELECT count(*) FROM user_cell WHERE owner_user_id=?", f.owner));
+            assertEquals(0, body(mvc.perform(get("/api/records/summary").with(auth(f.owner))).andReturn()).get("cell_count").asInt());
+
+            UUID tripRecord = record(f.owner, "PUBLIC", f.trip);
+            UUID tripPost = UUID.fromString(body(createPost(f.owner, UUID.randomUUID(), "TRIP", null, tripRecord)).get("post_id").asText());
+            assertEquals(204, mvc.perform(delete("/api/posts/{id}", tripPost).with(auth(f.owner))).andReturn().getResponse().getStatus());
+            assertEquals(1, count("SELECT count(*) FROM record_entry WHERE id=?", tripRecord));
+            assertEquals(1, count("SELECT count(*) FROM user_cell WHERE owner_user_id=?", f.owner));
+        }
+    }
+
+    @Test
     void profileImageAndTextChangeAndTripJoinNotifiesOtherMembers() throws Exception {
         try (Fixture f = new Fixture()) {
             MockPart image = new MockPart("image", "me.jpg", jpeg());
@@ -201,11 +232,38 @@ class SocialPostgresIntegrationTest {
         }
     }
 
-    private UUID record(UUID user, String visibility) throws Exception {
+    @Test
+    void blockedUsersListOnlyTheViewersOwnBlocksNewestFirstAndUnblockRemovesThem() throws Exception {
+        try (Fixture f = new Fixture()) {
+            assertEquals(0, body(mvc.perform(get("/api/me/blocked-users").with(auth(f.owner))).andReturn()).get("users").size());
+            assertEquals(204, mvc.perform(put("/api/users/{id}/block", f.other).with(auth(f.owner))).andReturn().getResponse().getStatus());
+            assertEquals(204, mvc.perform(put("/api/users/{id}/block", f.third).with(auth(f.owner))).andReturn().getResponse().getStatus());
+            assertEquals(204, mvc.perform(put("/api/users/{id}/block", f.owner).with(auth(f.third))).andReturn().getResponse().getStatus());
+
+            JsonNode mine = body(mvc.perform(get("/api/me/blocked-users").with(auth(f.owner))).andReturn()).get("users");
+            assertEquals(2, mine.size());
+            assertEquals(f.third.toString(), mine.at("/0/user_id").asText());
+            assertEquals("방문자", mine.at("/0/display_name").asText());
+            assertFalse(mine.at("/0/has_profile_image").asBoolean());
+            assertEquals(f.other.toString(), mine.at("/1/user_id").asText());
+            JsonNode theirs = body(mvc.perform(get("/api/me/blocked-users").with(auth(f.third))).andReturn()).get("users");
+            assertEquals(1, theirs.size());
+            assertEquals(f.owner.toString(), theirs.at("/0/user_id").asText());
+
+            assertEquals(204, mvc.perform(delete("/api/users/{id}/block", f.other).with(auth(f.owner))).andReturn().getResponse().getStatus());
+            JsonNode after = body(mvc.perform(get("/api/me/blocked-users").with(auth(f.owner))).andReturn()).get("users");
+            assertEquals(1, after.size());
+            assertEquals(f.third.toString(), after.at("/0/user_id").asText());
+        }
+    }
+
+    private UUID record(UUID user, String visibility) throws Exception { return record(user, visibility, null); }
+
+    private UUID record(UUID user, String visibility, UUID trip) throws Exception {
         MockPart image = new MockPart("image", "photo.jpg", jpeg());
         image.getHeaders().setContentType(MediaType.IMAGE_JPEG);
         MockPart record = json("record", "{\"request_id\":\"" + UUID.randomUUID() + "\",\"latitude\":" + LAT + ",\"longitude\":" + LNG
-            + ",\"accuracy_m\":5,\"captured_at\":\"" + Instant.now().minusSeconds(60) + "\",\"visibility\":\"" + visibility + "\",\"trip_id\":null}");
+            + ",\"accuracy_m\":5,\"captured_at\":\"" + Instant.now().minusSeconds(60) + "\",\"visibility\":\"" + visibility + "\",\"trip_id\":" + (trip == null ? "null" : "\"" + trip + "\"") + "}");
         MvcResult result = mvc.perform(multipart("/api/records").part(image, record).with(auth(user))).andReturn();
         assertTrue(result.getResponse().getStatus() < 300, result.getResponse().getContentAsString());
         return UUID.fromString(body(result).get("record_id").asText());

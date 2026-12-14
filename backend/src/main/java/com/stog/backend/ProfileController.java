@@ -1,5 +1,6 @@
 package com.stog.backend;
 
+import java.util.List;
 import java.util.UUID;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -67,6 +68,12 @@ final class ProfileController {
         return ResponseEntity.noContent().build();
     }
 
+    /** F-07: the viewer's own blocked users, so a block can be lifted without reaching the profile through posts that are now hidden. */
+    @GetMapping("/api/me/blocked-users")
+    ResponseEntity<BlockedUsersResponse> blockedUsers(Authentication authentication) {
+        return PostController.json(new BlockedUsersResponse(profiles.blockedUsers(principal(authentication)).stream().map(ProfileController::user).toList()));
+    }
+
     @PatchMapping(value = "/api/me/profile", consumes = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<UserProfileResponse> update(@RequestBody ProfileChange change, Authentication authentication) {
         return json(profiles.update(principal(authentication), new ProfileService.Change(change.displayName(), change.realName(), change.bio())));
@@ -124,5 +131,6 @@ final class ProfileController {
         @JsonProperty("like_count") long likeCount, @JsonProperty("post_count") long postCount, @JsonProperty("region_count") long regionCount,
         @JsonProperty("is_me") boolean isMe, @JsonProperty("follower_count") long followerCount, @JsonProperty("following_count") long followingCount,
         @JsonProperty("is_following") boolean isFollowing, @JsonProperty("is_blocked") boolean isBlocked) {}
+    record BlockedUsersResponse(List<UserRefResponse> users) {}
     record FollowResponse(boolean following, @JsonProperty("follower_count") long followerCount) {}
 }

@@ -20,7 +20,7 @@
 
 - Android bootstrap과 완료된 backend foundation은 보존한다. 현재 작업은 PLAN의 단일 current TASK scope만 진행한다. 이는 전체 제품 구현 승인이나 다른 provider, Android 기능, full REST/SSE 기능의 blanket approval이 아니다.
 - Android 앱 소스는 **Java + XML**이다. Material components, Fragment 화면, View Binding을 사용하며 Kotlin 또는 Compose 앱으로 전환하지 않는다.
-- 2026-09-22 timeout 후 best-judgment 계속 진행 위임에 따른 개발 설정은 `applicationId`/namespace `com.stog.app`, `minSdk` 23, `targetSdk` 36, `compileSdk` 37, process/project-scoped JDK 17.0.11, AGP 9.3.2, Gradle 9.5.0, AppCompat 1.7.1, Fragment 1.8.9, Material 1.13.0이다. Java/XML source만 작성하고 전이 Kotlin runtime은 허용한다. 항목별 명시 선택이나 store identity·소유권·배포 승인을 뜻하지 않는다.
+- 2026-09-22 timeout 후 best-judgment 계속 진행 위임에 따른 개발 설정은 `applicationId`/namespace `com.stog.app`, `minSdk` 26(2026-12-13 사용자 결정으로 23에서 올림), `targetSdk` 36, `compileSdk` 37, process/project-scoped JDK 17.0.11, AGP 9.3.2, Gradle 9.5.0, AppCompat 1.7.1, Fragment 1.8.9, Material 1.13.0이다. Java/XML source만 작성하고 전이 Kotlin runtime은 허용한다. 항목별 명시 선택이나 store identity·소유권·배포 승인을 뜻하지 않는다.
 - 추측성 feature module, DI framework, plugin/provider infrastructure, event bus, 범용 service/repository 계층, 미래 대비 추상화를 추가하지 않는다. 실제 데이터 접근이 있을 때만 Repository를 만들며 빈 계층을 만들지 않는다.
 - AppCompat, Fragment, Material은 실제 Material theme와 Fragment host에 필요한 범위로 사용한다. 실제 상태·data access가 생기기 전에는 추가 ViewModel/Repository source를 만들지 않는다.
 - 범위 밖 redesign, package 이동, style 정리, 대규모 refactoring을 섞지 않는다.

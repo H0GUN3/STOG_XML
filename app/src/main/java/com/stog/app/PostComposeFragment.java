@@ -188,7 +188,7 @@ public final class PostComposeFragment extends Fragment {
         showHero(images);
         showPageIndex();
         binding.composeSubmit.setEnabled(!saving && count > 0);
-        status(save == SocialViewModel.SaveKind.FAILED ? getString(R.string.post_submit_failed) : null);
+        status(saving ? getString(R.string.post_uploading, count) : save == SocialViewModel.SaveKind.FAILED ? getString(R.string.post_submit_failed) : null);
     }
 
     private void showHero(List<SocialViewModel.DraftImage> images) {

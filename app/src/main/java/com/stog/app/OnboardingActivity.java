@@ -56,6 +56,7 @@ public final class OnboardingActivity extends AppCompatActivity {
     private final ItemOnboardingPageBinding[] pages = new ItemOnboardingPageBinding[PAGES.length];
 
     @Override protected void onCreate(Bundle savedInstanceState) {
+        MainActivity.lockPortraitOnPhones(this);
         super.onCreate(savedInstanceState);
         binding = ActivityOnboardingBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
