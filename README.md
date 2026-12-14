@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/H0GUN3/STOG_XML/releases/latest"><img src="https://img.shields.io/github/v/release/H0GUN3/STOG_XML?label=%EC%B5%9C%EC%8B%A0%20APK&color=DD4F33" alt="최신 APK"></a>
-  <img src="https://img.shields.io/badge/Android-6.0%2B-3DDC84?logo=android&logoColor=white" alt="Android 6.0+">
+  <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white" alt="Android 8.0+">
   <img src="https://img.shields.io/badge/Java-17-ED8B00?logo=openjdk&logoColor=white" alt="Java 17">
   <img src="https://img.shields.io/badge/Spring%20Boot-4-6DB33F?logo=springboot&logoColor=white" alt="Spring Boot 4">
   <img src="https://img.shields.io/badge/Mapbox-Maps-000000?logo=mapbox&logoColor=white" alt="Mapbox">
