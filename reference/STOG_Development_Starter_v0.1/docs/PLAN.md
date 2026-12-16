@@ -1,6 +1,6 @@
 # STOG 현재 범위·작업·결정 관리
 
-> **Historical reference only (2026-09-22):** the active plan is [`../../../docs/PLAN.md`](../../../docs/PLAN.md). This file preserves the starter proposal and its then-unverified status.
+> **Historical reference only (2026-09-22):** the active plan is `docs/PLAN.md`. This file preserves the starter proposal and its then-unverified status.
 
 - 버전/날짜: v0.1 / 2026-09-21
 - 제품 기준: [v1.4](reference/STOG_Android_App_Project_Specification_v1.4.docx)

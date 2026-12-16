@@ -20,7 +20,7 @@ Android, real provider, public network, real SSE transport, travel CRUD, schedul
 
 | 항목 | 상태 | 근거 |
 | --- | --- | --- |
-| backend implementation, migration, tests와 runner | `VERIFIED, historical` | [final-verification.json](../../.omo/artifacts/m1-foundation-002/final-verification.json) |
+| backend implementation, migration, tests와 runner | `VERIFIED, historical` | `.omo/artifacts/m1-foundation-002/final-verification.json` |
 | PostgreSQL integration | `VERIFIED, historical` | fresh PostgreSQL 18.6, authenticated non-superuser, generated fixture cleanup `0|0` |
 | test result | `27 PASS, 0 failure, 0 error, 0 skipped` | `AuthenticationBoundaryTest` 3, `BasketSaveControllerTest` 5, `BasketSavePostgresIntegrationTest` 19 |
 | packaging and safety | `VERIFIED, historical` | `bootJar PASS`, credential scan and protected-file evidence in the artifact |
@@ -30,4 +30,4 @@ Android, real provider, public network, real SSE transport, travel CRUD, schedul
 
 ## 인계
 
-현재 구현·검증 상태는 [PLAN.md](../PLAN.md)의 단일 원장을 따른다. 다음 슬롯은 기존 M1-003 current TripItem GET의 Android local integration이며, 이 retrospective record는 그 구현을 포함하지 않는다.
+현재 구현·검증 상태는 `docs/PLAN.md`의 단일 원장을 따른다. 다음 슬롯은 기존 M1-003 current TripItem GET의 Android local integration이며, 이 retrospective record는 그 구현을 포함하지 않는다.

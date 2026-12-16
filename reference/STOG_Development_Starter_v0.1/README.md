@@ -1,6 +1,6 @@
 # STOG 개발 착수·문서·워크플로우 안내
 
-> **Historical reference only (2026-09-22):** this unchanged starter content is not the active operating guide. Use [`../../README.md`](../../README.md), [`../../AGENTS.md`](../../AGENTS.md), and [`../../docs/PLAN.md`](../../docs/PLAN.md). Relative links below describe the original package layout.
+> **Historical reference only (2026-09-22):** this unchanged starter content is not the active operating guide. Use [`../../README.md`](../../README.md), [`../../AGENTS.md`](../../AGENTS.md), and `docs/PLAN.md`. Relative links below describe the original package layout.
 
 - 작성일: 2026-09-21
 - 문서 버전: 개발 운영안 v0.1

@@ -9,7 +9,7 @@
 1. 현재 작업에 대한 최신 명시적 사용자 결정
 2. 제품 기준 원문인 [STOG Android App Project Specification v1.4](../reference/STOG_Development_Starter_v0.1/docs/reference/STOG_Android_App_Project_Specification_v1.4.docx)
 3. 저장소 공통 시작·검증·인계 규칙 [AGENTS.md](../AGENTS.md)
-4. 프로젝트 전체 completion/backlog의 단일 원장 [docs/PLAN.md](PLAN.md). 과거 기록은 필요할 때만 [docs/PLAN_HISTORY.md](PLAN_HISTORY.md)를 읽는다.
+4. 프로젝트 전체 completion/backlog의 단일 원장 `docs/PLAN.md`. 과거 기록은 필요할 때만 [docs/PLAN_HISTORY.md](PLAN_HISTORY.md)를 읽는다.
 5. 현재 TASK, 이어서 변경 영역의 [docs/BACKEND.md](BACKEND.md), [docs/DATABASE.md](DATABASE.md), [docs/API.md](API.md), [docs/ANDROID.md](ANDROID.md)
 
 PLAN은 프로젝트 상태를, PLAN_HISTORY는 이력을 관리한다. stog-wiki(`.omo/stog-wiki/`, 각자 PC에만 있고 커밋하지 않음)는 설계 이유·오류 원인·검증 근거를 모은 파생 자료다. TASK는 한 변경의 contract, scope, acceptance, evidence를 기록한다. domain 문서는 각 영역의 규칙을 소유한다. 같은 전체 보고서를 여러 문서에 만들지 않는다.
@@ -59,7 +59,7 @@ reference/
 | 문서 | 단일 책임 |
 | --- | --- |
 | [AGENTS.md](../AGENTS.md) | 모든 작업자가 지킬 구현·검증 규칙 |
-| [PLAN.md](PLAN.md) | 현재 상태, 선행조건, 결정, 다음 작업 제안 하나 |
+| `docs/PLAN.md` | 현재 상태, 선행조건, 결정, 다음 작업 제안 하나 |
 | [PLAN_HISTORY.md](PLAN_HISTORY.md) | 과거 결정, 완료 슬롯, 작업 이력 |
 | [ANDROID.md](ANDROID.md) | Android 책임, UI 상태, lifecycle, threading, 기술 도입 조건 |
 | [QUALITY_OPERATIONS.md](QUALITY_OPERATIONS.md) | 환경 표, 실제 명령/증거, 보안, 의존성, 재구성·복구 |
@@ -73,7 +73,7 @@ reference/
 그럴듯한 명령을 예시로 적지 않는다. 실제 실행한 명령만 `docs/QUALITY_OPERATIONS.md`와 현재 TASK에 기록한다. 검증 범위는 현재 TASK에 맞춘다.
 
 1. 문서 작업은 상대 링크, 상태, evidence 경로와 scope만 점검한다.
-2. backend 작업은 변경된 controller/service와 관련 JUnit 및 필요한 backend packaging을 검증한다. M1-002의 실제 runner 명령과 27개 통과 결과는 [final-verification.json](../.omo/artifacts/m1-foundation-002/final-verification.json)에 기록되어 있으며, 새 실행을 뜻하지 않는다.
+2. backend 작업은 변경된 controller/service와 관련 JUnit 및 필요한 backend packaging을 검증한다. M1-002의 실제 runner 명령과 27개 통과 결과는 `.omo/artifacts/m1-foundation-002/final-verification.json`에 기록되어 있으며, 새 실행을 뜻하지 않는다.
 3. backend 또는 docs만 변경할 때 이미 VERIFIED인 Android bootstrap을 다시 build, Lint, install, device QA하지 않는다. Android 변경 TASK가 있을 때만 Android gate를 적용한다.
 4. 외부 provider, DB 운영, deployment, device 검증은 해당 TASK가 명시한 경우에만 실행한다.
 5. 관찰 증거가 있는 수용 기준만 IMPLEMENTED에서 VERIFIED로 변경한다.
@@ -84,4 +84,4 @@ reference/
 
 아래는 완료된 foundation과 restricted-owner 준비의 역사적 진입 기록이다. 현재 단일 슬롯은 위의 native task 내 core-flow/layout repair다.
 
-`ANDROID-BOOTSTRAP-001`과 `M1-SHARED-FOUNDATION-002`의 완료 evidence는 보존한다. M1-002는 [retrospective TASK](tasks/M1-SHARED-FOUNDATION-002.md)에서 원래 범위와 evidence를 역사 기록으로 연결한다. `M1-SHARED-FOUNDATION-003`은 [docs/PLAN.md](PLAN.md)와 [TASK](tasks/M1-SHARED-FOUNDATION-003.md)에 기록된 범위대로 완료됐다. 실제 Kakao loopback login/logout/relogin은 local runtime으로 기록됐고, 기존 TripItem GET의 Android local integration도 literal-loopback synthetic provider와 generated isolated fixture 범위에서 완료됐다. real Kakao와 protected domain을 결합한 production E2E, production HTTPS, full REST synchronization, real SSE transport는 완료로 표시하지 않는다. 현재 단일 슬롯인 restricted-owner backend 시험 모드는 구현·local 검증됐고, 사용자 확인 실제 QA 계정의 단일 mapping을 same-user DPAPI operator 설정에 고정한 `-RestrictedOwner` loopback 시작도 검증됐다. 실제 owner bearer 인증 요청은 `NOT_RUN`이며 item 2와 external/public 실행은 승인되지 않았다.
+`ANDROID-BOOTSTRAP-001`과 `M1-SHARED-FOUNDATION-002`의 완료 evidence는 보존한다. M1-002는 [retrospective TASK](tasks/M1-SHARED-FOUNDATION-002.md)에서 원래 범위와 evidence를 역사 기록으로 연결한다. `M1-SHARED-FOUNDATION-003`은 `docs/PLAN.md`와 [TASK](tasks/M1-SHARED-FOUNDATION-003.md)에 기록된 범위대로 완료됐다. 실제 Kakao loopback login/logout/relogin은 local runtime으로 기록됐고, 기존 TripItem GET의 Android local integration도 literal-loopback synthetic provider와 generated isolated fixture 범위에서 완료됐다. real Kakao와 protected domain을 결합한 production E2E, production HTTPS, full REST synchronization, real SSE transport는 완료로 표시하지 않는다. 현재 단일 슬롯인 restricted-owner backend 시험 모드는 구현·local 검증됐고, 사용자 확인 실제 QA 계정의 단일 mapping을 same-user DPAPI operator 설정에 고정한 `-RestrictedOwner` loopback 시작도 검증됐다. 실제 owner bearer 인증 요청은 `NOT_RUN`이며 item 2와 external/public 실행은 승인되지 않았다.

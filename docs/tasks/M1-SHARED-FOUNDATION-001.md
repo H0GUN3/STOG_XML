@@ -180,4 +180,4 @@ Blocker와 무관하게 authorization 비노출, replay 전 재검사, atomic su
 
 실제 authored 변경 파일은 `docs/BACKEND.md`, `docs/DATABASE.md`, `docs/API.md`, `docs/PLAN.md`, 이 TASK뿐이다. 보안/data/API 영향은 문서 계약이며 비용·dependency·service·schema runtime 변화는 0이다. OpenAPI는 duplicate/retention/failure/여행 상태/auth wire가 미결정이라 추가하지 않았다.
 
-후속 제안은 [PLAN의 `M1-SHARED-FOUNDATION-002`](../PLAN.md#다음-구현-작업-제안---정확히-하나) 하나뿐이며, blocker 승인 전 PROPOSED/BLOCKED다.
+후속 제안은 PLAN의 `M1-SHARED-FOUNDATION-002`(`docs/PLAN.md`) 하나뿐이며, blocker 승인 전 PROPOSED/BLOCKED다.

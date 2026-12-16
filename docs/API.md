@@ -1,6 +1,6 @@
 # API 책임 경계
 
-상태: `M1-SHARED-FOUNDATION-002` basket operation과 `M1-SHARED-FOUNDATION-003` current TripItem GET의 구현·검증된 계약을 인증·외부 operation과 분리한다. endpoint와 JSON은 backend source와 [M1-003 검증 artifact](../.omo/artifacts/m1-foundation-003/final-verification.json)를 기준으로 한다. 인증 principal·transaction은 [BACKEND.md](BACKEND.md), 저장 schema는 [DATABASE.md](DATABASE.md)가 권위 원본이다.
+상태: `M1-SHARED-FOUNDATION-002` basket operation과 `M1-SHARED-FOUNDATION-003` current TripItem GET의 구현·검증된 계약을 인증·외부 operation과 분리한다. endpoint와 JSON은 backend source와 M1-003 검증 artifact(`.omo/artifacts/m1-foundation-003/final-verification.json`)를 기준으로 한다. 인증 principal·transaction은 [BACKEND.md](BACKEND.md), 저장 schema는 [DATABASE.md](DATABASE.md)가 권위 원본이다.
 
 ## 확정 의미
 
@@ -61,7 +61,7 @@
 }
 ```
 
-item과 현재 `plan_version`은 한 coherent SQL snapshot에서 읽는다. 이 GET은 mutation, version, request ledger, event를 만들지 않는다. 구현·검증 evidence는 [M1-003 final verification](../.omo/artifacts/m1-foundation-003/final-verification.json)이다.
+item과 현재 `plan_version`은 한 coherent SQL snapshot에서 읽는다. 이 GET은 mutation, version, request ledger, event를 만들지 않는다. 구현·검증 evidence는 M1-003 final verification(`.omo/artifacts/m1-foundation-003/final-verification.json`)이다.
 
 ### 오류 envelope와 status
 
@@ -157,7 +157,7 @@ create `201`, logout `204`, login `200`, same persisted trip read와 final logou
 - Basket response는 top-level `plan_version`, ID-only Place item과 cursor를 반환한다. page 사이 version이 바뀌면 `409 PLAN_VERSION_CONFLICT`; search/display field를 발명하지 않는다.
 - 모든 field의 required/nullable/data type, status의 UTC date 경계, 오류 envelope와 Android retry 의미는 TASK가 소유한다. OpenAPI는 R1 범위에 새로 만들지 않고 controller DTO/test가 machine-consumed contract가 된다.
 
-현재 backend wire는 `IMPLEMENTED / EXACT POSTGRESQL GATE VERIFIED`다. Android consumer correction 뒤 실제 `com.stog.app.auth.TripFlowUiTest` mapping의 최종 gate는 JVM·instrumentation 24/24·Lint·assemble을 통과했다. real-local Android -> backend -> isolated V1-V3 PostgreSQL 실행도 create response-loss/replay, empty·ID-only basket, recreation/Back/refresh, member/nonmember 동일 404, logout/no-private-content와 crash scan을 통과해 R1 local flow는 `VERIFIED`다. [MVP-TRIP-001 evidence](../.omo/artifacts/mvp-trip-001/final-verification.json).
+현재 backend wire는 `IMPLEMENTED / EXACT POSTGRESQL GATE VERIFIED`다. Android consumer correction 뒤 실제 `com.stog.app.auth.TripFlowUiTest` mapping의 최종 gate는 JVM·instrumentation 24/24·Lint·assemble을 통과했다. real-local Android -> backend -> isolated V1-V3 PostgreSQL 실행도 create response-loss/replay, empty·ID-only basket, recreation/Back/refresh, member/nonmember 동일 404, logout/no-private-content와 crash scan을 통과해 R1 local flow는 `VERIFIED`다. MVP-TRIP-001 evidence(`.omo/artifacts/mvp-trip-001/final-verification.json`).
 
 ## 승인된 R2a/R2b wire
 

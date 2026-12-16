@@ -2,7 +2,7 @@
 
 > **문서 상태: DOCUMENTATION / DESIGN SPECIFICATION ONLY (2026-11-02)**
 >
-> 이 문서는 화면 설계와 제품 흐름을 합의하기 위한 요구사항이다. 앱·서버·DB·인증 동작을 새로 구현하거나 런타임으로 검증했다는 주장이 아니다. 현재 구현의 사실은 [PLAN](PLAN.md)과 각 TASK의 evidence를 우선한다. 이 문서로 외부 로그인, 지도, 카메라, 위치, Instagram, SSE 또는 공개 배포의 범위가 승인되는 것은 아니다.
+> 이 문서는 화면 설계와 제품 흐름을 합의하기 위한 요구사항이다. 앱·서버·DB·인증 동작을 새로 구현하거나 런타임으로 검증했다는 주장이 아니다. 현재 구현의 사실은 PLAN(`docs/PLAN.md`)과 각 TASK의 evidence를 우선한다. 이 문서로 외부 로그인, 지도, 카메라, 위치, Instagram, SSE 또는 공개 배포의 범위가 승인되는 것은 아니다.
 
 현재 baseline은 native signup/login + 실제 Home/내 여행 two-root shell의 완료된 actual UI pass다. 같은 [NATIVE-AUTH-UI-001](tasks/NATIVE-AUTH-UI-001.md)의 기존 core-flow/layout repair만 추가 승인됐으며 `PENDING / CHECKS NOT_RUN`이다. Gutter/theme/header/Back/compact cover와 기존 native/home/trips/create/detail/search/basket 보존이 범위다. 상세 acceptance는 TASK를 따른다. 아래 전체 제품 목표와 Instagram 설계는 구현 승인이 아니며 Mapbox도 조건부·미연결이다.
 
@@ -29,7 +29,7 @@ flowchart TD
   D --> I[후속 승인된 Android 작업의 설계 입력]
 ```
 
-1. 최신 사용자 결정과 [PLAN](PLAN.md)의 상태가 가장 우선한다.
+1. 최신 사용자 결정과 PLAN(`docs/PLAN.md`)의 상태가 가장 우선한다.
 2. 기능·화면의 제품 기준은 [STOG Android App Project Specification v1.4](../reference/STOG_Development_Starter_v0.1/docs/reference/STOG_Android_App_Project_Specification_v1.4.docx)이다. 이 문서는 DOCX를 로컬 추출하여 확인했다.
 3. 화면 상태·복원·개인정보 UI 경계는 [ANDROID](ANDROID.md), wire와 저장 불변조건은 [API](API.md)·[DATABASE](DATABASE.md)를 따른다.
 4. 현재 실제 범위는 [MVP-TRIP-001](tasks/MVP-TRIP-001.md), [MVP-TRIP-002](tasks/MVP-TRIP-002.md), [MVP-TRIP-003](tasks/MVP-TRIP-003.md), [MVP-TRIP-004](tasks/MVP-TRIP-004.md)와 현재 단일 슬롯 [NATIVE-AUTH-UI-001](tasks/NATIVE-AUTH-UI-001.md)의 상태로만 판단한다. [MVP-TRIP-005](tasks/MVP-TRIP-005.md) R3c는 deferred다.

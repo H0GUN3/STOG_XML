@@ -103,7 +103,7 @@ backend와 PostgreSQL은 각각 loopback과 local 전용으로 유지하고 `808
 ### 실행 전
 
 - [ ] 실제 IP/credential/token을 tracked 파일, shell history, screenshot, log 또는 evidence에 남기지 않고 ignored local operator 설정에만 둔다.
-- [x] restricted-owner mode가 configured generated owner만 exchange/refresh/access 허용하고 비owner를 provision하지 않는 PostgreSQL/local HTTP regression 통과. 실제 owner run은 설정 부재로 `NOT_RUN`. [evidence](../../.omo/artifacts/restricted-owner-001/final-verification.json)
+- [x] restricted-owner mode가 configured generated owner만 exchange/refresh/access 허용하고 비owner를 provision하지 않는 PostgreSQL/local HTTP regression 통과. 실제 owner run은 설정 부재로 `NOT_RUN`. evidence(`.omo/artifacts/restricted-owner-001/final-verification.json`)
 - [ ] 실행 직전 inbound 권한과 direct-public interface 또는 승인된 routed mapping 중 정확히 하나가 성립하며 rollback 권한이 있는지 비공개로 확인한다.
 - [ ] 승인된 user-local Caddy와 CurrentUser Posh-ACME만 사용하고, validation 예외 -> certificate -> 필요한 경우 renewal/deploy/reload를 비공개 local 설정으로 구성한다.
 - [ ] backend가 여전히 exact `127.0.0.1:8080`, DB가 local-only이며 외부 노출은 challenge 동안 TCP 80과 bounded run 동안 TLS endpoint TCP 443뿐임을 확인한다.
@@ -125,4 +125,4 @@ backend와 PostgreSQL은 각각 loopback과 local 전용으로 유지하고 `808
 
 UTC 시작/종료 시각, 값이 가려진 실제 interface topology와 restricted-owner mode 활성 여부, certificate issuer/profile/expiry(키 없음), local 비owner 거부 결과, owner external protected `401`/authenticated GET 결과, teardown 뒤 `80/443` 비도달만 남긴다. IP, hostname 전체, owner UUID/subject, key/token, Authorization header, provider/datasource secret, 개인 payload와 router export는 남기지 않는다.
 
-현재 결과는 `ITEM 1 IMPLEMENTED / LOCAL VERIFIED; ITEM 2 EXECUTION BLOCKED / NOT_APPROVED / NOT_RUN`이다. Item 1은 backend source/test/config와 generated local fixture rows/process만 변경·실행했다. Certificate issuance, tool install/download, provider/console/login, router/firewall/DNS/public listener와 external request는 수행하지 않았다. 기존 cleanup receipt가 종료를 확인한 QA process/reverse/fixture 외에 남은 task-owned QA resource가 있다고 주장하지 않는다. Dedicated DB/schema, DPAPI credential과 ignored local config는 의도적으로 보존하며 다시 초기화하지 않는다. 승인된 다음 실행은 없으며 [PLAN](../PLAN.md)의 단일 slot에서 item 2를 보류한다.
+현재 결과는 `ITEM 1 IMPLEMENTED / LOCAL VERIFIED; ITEM 2 EXECUTION BLOCKED / NOT_APPROVED / NOT_RUN`이다. Item 1은 backend source/test/config와 generated local fixture rows/process만 변경·실행했다. Certificate issuance, tool install/download, provider/console/login, router/firewall/DNS/public listener와 external request는 수행하지 않았다. 기존 cleanup receipt가 종료를 확인한 QA process/reverse/fixture 외에 남은 task-owned QA resource가 있다고 주장하지 않는다. Dedicated DB/schema, DPAPI credential과 ignored local config는 의도적으로 보존하며 다시 초기화하지 않는다. 승인된 다음 실행은 없으며 PLAN(`docs/PLAN.md`)의 단일 slot에서 item 2를 보류한다.

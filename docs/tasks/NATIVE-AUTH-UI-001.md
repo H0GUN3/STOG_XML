@@ -105,7 +105,7 @@ not run.
 | Prior slot | `MVP-TRIP-005` deferred without losing its contract/evidence |
 
 The approved wire/security design is
-[backend-contract.md](../../.omo/artifacts/native-auth-ui-20261102/backend-contract.md).
+`.omo/artifacts/native-auth-ui-20261102/backend-contract.md`.
 This TASK owns implementation and concise evidence; it does not duplicate that
 contract in full.
 
@@ -149,7 +149,7 @@ Acceptance for this increment:
 
 Final repair handoff:
 
-- [UI evidence](../../.omo/artifacts/native-auth-ui-20261102/android/ui-repair-evidence.md):
+- UI evidence(`.omo/artifacts/native-auth-ui-20261102/android/ui-repair-evidence.md`):
   process-local JDK 17 `:app:assembleDebug :app:lintDebug --console=plain` passed
   after fixing the Back crash and search guidance clipping.
 - Pixel Home/My Trips/trip detail/empty basket/empty cover/Back and search-empty
@@ -283,9 +283,9 @@ auth green gate.
   protected DPAPI QA credential, no Kakao call/exchange and no public listener.
 
 Sanitized summary:
-[backend-implementation.md](../../.omo/artifacts/native-auth-ui-20261102/backend-implementation.md).
+`.omo/artifacts/native-auth-ui-20261102/backend-implementation.md`.
 Independent review corrections:
-[review-implementation.md](../../.omo/artifacts/native-auth-ui-20261102/review-implementation.md).
+`.omo/artifacts/native-auth-ui-20261102/review-implementation.md`.
 Android implementation/device QA remain frontend-owned and are not claimed here.
 
 ## Frontend completion

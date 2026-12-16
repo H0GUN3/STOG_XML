@@ -13,8 +13,8 @@
 
 ## CURRENT IMPLEMENTATION
 
-* Kakao Login을 첫 provider로 선택했다. 검증된 `(KAKAO, subject)`는 내부 User에 자동 provision되고 같은 subject는 같은 User로 해석된다. email, nickname, profile을 기준으로 자동 merge 또는 link하지 않는다. [PLAN](../PLAN.md), [KAKAO-AUTH-CONTRACT-001](KAKAO-AUTH-CONTRACT-001.md)
-* 실제 Kakao QA는 이미 승인된 일회성 local bounded 검증으로 수행됐다. 동일 identity의 login, 현재 session logout, relogin과 session revoke를 확인했지만 live 운영 quota나 public 운영 준비를 확인한 것은 아니다. [PLAN](../PLAN.md), [real Kakao evidence](../../.omo/artifacts/real-kakao-login-runtime/)
+* Kakao Login을 첫 provider로 선택했다. 검증된 `(KAKAO, subject)`는 내부 User에 자동 provision되고 같은 subject는 같은 User로 해석된다. email, nickname, profile을 기준으로 자동 merge 또는 link하지 않는다. PLAN(`docs/PLAN.md`), [KAKAO-AUTH-CONTRACT-001](KAKAO-AUTH-CONTRACT-001.md)
+* 실제 Kakao QA는 이미 승인된 일회성 local bounded 검증으로 수행됐다. 동일 identity의 login, 현재 session logout, relogin과 session revoke를 확인했지만 live 운영 quota나 public 운영 준비를 확인한 것은 아니다. PLAN(`docs/PLAN.md`), real Kakao evidence(`.omo/artifacts/real-kakao-login-runtime`)
 * backend는 raw Kakao 또는 STOG token을 저장하지 않고 hash만 저장한다. access 15분, refresh inactivity 30일, session absolute 90일, 현재 session만 logout은 local DEVELOPMENT 기본값이다. refresh replay는 session family를 revoke한다. 현재 route는 exchange, refresh, 현재 session logout뿐이며 all-device logout은 없다. [BACKEND](../BACKEND.md), [API](../API.md#구현된-인증-wire)
 * 현재 schema에는 `auth_identity`, `auth_login_exchange`, `auth_session`, `auth_refresh_token`이 있다. raw token, email/profile, IP/device fingerprint는 없다. expired session과 refresh history의 자동 maintenance cleanup은 아직 없다. [DATABASE](../DATABASE.md#v2-backend-authentication-schema)
 * TripItem 보호 조회는 principal과 현재 TripMember를 확인한다. Trip, TripMember, Place, TripItem은 FK로 연결되고 TripItem에는 생성 principal이 기록된다. 여행 삭제, member 변경, basket 삭제는 현재 제공하지 않는다. [BACKEND](../BACKEND.md#현재-tripitem-조회), [DATABASE](../DATABASE.md#최소-논리-관계)
@@ -79,4 +79,4 @@ local DB, schema, DPAPI credential은 기본적으로 유지한다. 새 작업�
 
 이 문서는 source, schema, API, real Kakao QA receipt와 Kakao 공식 REST 문서를 읽은 `QA-BY-READ` 정정이다. delegated best-judgment default와 preparation 범위만 기록했으며, 실제 unlink, account deletion, all-device revoke, cleanup job, backup/restore, live quota verification, public service와 tester route는 수행하지 않았다. 90일 absolute session cleanup은 구현 전까지 제안 상태이며 임의 자동 삭제로 확대하지 않는다. Kakao 기술 문서의 unlink 처리 안내와 법적 의무는 구분했으며, 관할별 법률상 보관 의무는 확인하지 않았다.
 
-관련 근거: [PLAN](../PLAN.md), [API](../API.md), [BACKEND](../BACKEND.md), [DATABASE](../DATABASE.md), [QUALITY_OPERATIONS](../QUALITY_OPERATIONS.md), [KAKAO-AUTH-CONTRACT-001](KAKAO-AUTH-CONTRACT-001.md), [ANDROID-KAKAO-AUTH-001](ANDROID-KAKAO-AUTH-001.md).
+관련 근거: PLAN(`docs/PLAN.md`), [API](../API.md), [BACKEND](../BACKEND.md), [DATABASE](../DATABASE.md), [QUALITY_OPERATIONS](../QUALITY_OPERATIONS.md), [KAKAO-AUTH-CONTRACT-001](KAKAO-AUTH-CONTRACT-001.md), [ANDROID-KAKAO-AUTH-001](ANDROID-KAKAO-AUTH-001.md).

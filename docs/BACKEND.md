@@ -1,6 +1,6 @@
 # Backend 책임 경계
 
-상태: `M1-SHARED-FOUNDATION-002` basket save, `M1-SHARED-FOUNDATION-003` current TripItem GET, 그리고 local Kakao auth backend가 구현·검증됐다. 실제 Kakao loopback runtime은 login/logout/relogin과 cleanup 범위에서 확인됐고, Android protected current TripItem GET은 별도 synthetic-provider/generated-row fixture로 existing local backend까지 확인됐다. real Kakao와 protected request의 production 결합, production HTTPS, 배포, real SSE transport와 나머지 backend 기능은 미실행 또는 미구현이다. 규범 근거와 wire는 [API.md](API.md), 논리 저장은 [DATABASE.md](DATABASE.md)가 소유한다. M1-002 retrospective와 evidence는 [TASK](tasks/M1-SHARED-FOUNDATION-002.md), M1-003 evidence는 [final-verification.json](../.omo/artifacts/m1-foundation-003/final-verification.json)이다.
+상태: `M1-SHARED-FOUNDATION-002` basket save, `M1-SHARED-FOUNDATION-003` current TripItem GET, 그리고 local Kakao auth backend가 구현·검증됐다. 실제 Kakao loopback runtime은 login/logout/relogin과 cleanup 범위에서 확인됐고, Android protected current TripItem GET은 별도 synthetic-provider/generated-row fixture로 existing local backend까지 확인됐다. real Kakao와 protected request의 production 결합, production HTTPS, 배포, real SSE transport와 나머지 backend 기능은 미실행 또는 미구현이다. 규범 근거와 wire는 [API.md](API.md), 논리 저장은 [DATABASE.md](DATABASE.md)가 소유한다. M1-002 retrospective와 evidence는 [TASK](tasks/M1-SHARED-FOUNDATION-002.md), M1-003 evidence는 `.omo/artifacts/m1-foundation-003/final-verification.json`이다.
 
 ## 확정 경계
 
@@ -78,7 +78,7 @@ backup 뒤 적용됐고 기존 Kakao User/identity/session fingerprint가 그대
 
 `GET /api/trips/{trip_id}/trip-items/{trip_item_id}`는 기존 `AuthenticatedUser` principal과 current membership을 확인한 뒤, matching Trip과 TripItem을 한 SELECT로 joins해 item과 현재 `plan_version`을 coherent SQL snapshot에서 읽는다. ended trip의 current member read는 허용한다. trip 부재 또는 nonmember는 `404 TRIP_NOT_FOUND_OR_NOT_ACCESSIBLE`로 비노출하고, authorized trip에서 item 부재·삭제·다른 trip 소속은 `404 TRIP_ITEM_NOT_FOUND`다.
 
-이 GET은 item, trip, plan version, request ledger, event를 쓰지 않으며 full basket list, pagination, schedule mutation이 아니다. positive tests는 test-only principal과 real PostgreSQL을 사용했고 production authentication provider는 포함하지 않았다. 실제 implementation evidence는 [M1-003 final verification](../.omo/artifacts/m1-foundation-003/final-verification.json)이다.
+이 GET은 item, trip, plan version, request ledger, event를 쓰지 않으며 full basket list, pagination, schedule mutation이 아니다. positive tests는 test-only principal과 real PostgreSQL을 사용했고 production authentication provider는 포함하지 않았다. 실제 implementation evidence는 M1-003 final verification(`.omo/artifacts/m1-foundation-003/final-verification.json`)이다.
 
 ## Commit 후 SSE
 
@@ -120,4 +120,4 @@ R3b는 `IMPLEMENTED / LOCAL VERIFIED`: synthetic parser/rollback/update/HTTP cas
 
 - 완료된 최소 backend bootstrap/module과 M1-002 migration/DDL foundation은 보존한다. R1에 승인된 additive V3와 네 route 외 endpoint/schema/operation, provider/import, Place 생성, 일정 이동, CELL/EXP, public host/port와 deployment는 제외한다.
 - backend Kakao exchange/session/provisioning과 restricted-owner 시험 모드는 local fixture로 구현·검증됐고, 실제 Kakao local loopback login/logout/relogin은 별도 runtime evidence로 확인됐다. Android current TripItem은 synthetic-provider local integration까지 확인됐지만 real Kakao 결합, production HTTPS, 실제 SSE transport/subscription과 R1 밖 travel edit/delete/invite, basket delete, schedule 및 외부 기능은 남아 있다.
-- M1-002 basket save와 M1-003 current TripItem GET은 구현·검증됐다. R1 backend create/list/detail/basket list, Android exact gate와 generated isolated real-local acceptance도 `VERIFIED`다. real-local은 auth, create loss/replay, empty·ID-only basket, recreation/Back/refresh, member/nonmember, logout과 crash scan까지 통과했다. 다음 작업 슬롯은 [PLAN.md](PLAN.md#현재-및-다음-작업-슬롯-정확히-하나)에 하나만 있다.
+- M1-002 basket save와 M1-003 current TripItem GET은 구현·검증됐다. R1 backend create/list/detail/basket list, Android exact gate와 generated isolated real-local acceptance도 `VERIFIED`다. real-local은 auth, create loss/replay, empty·ID-only basket, recreation/Back/refresh, member/nonmember, logout과 crash scan까지 통과했다. 다음 작업 슬롯은 `docs/PLAN.md`에 하나만 있다.

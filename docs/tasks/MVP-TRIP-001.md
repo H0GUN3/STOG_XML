@@ -32,7 +32,7 @@
 
 ### 제외
 
-cover/media, Place display 확장·검색·추가, non-empty product-quality cards, basket delete, schedule 이동·정렬, trip edit/delete, invite/member mutation, SSE transport, Instagram, map, camera/record/CELL, Discover/MY, STOBEE, public listener/TLS/deployment와 provider 작업은 R1에 없다. 요구를 삭제하지 않으며 [roadmap](../../.omo/artifacts/mvp-first-20261001/roadmap.md)의 R2-R9에 유지한다.
+cover/media, Place display 확장·검색·추가, non-empty product-quality cards, basket delete, schedule 이동·정렬, trip edit/delete, invite/member mutation, SSE transport, Instagram, map, camera/record/CELL, Discover/MY, STOBEE, public listener/TLS/deployment와 provider 작업은 R1에 없다. 요구를 삭제하지 않으며 roadmap(`.omo/artifacts/mvp-first-20261001/roadmap.md`)의 R2-R9에 유지한다.
 
 ### lane
 
@@ -271,4 +271,4 @@ R1 local 증분은 `VERIFIED`다. 최초 verifier의 잘못된 `com.stog.app.tri
 
 Verifier-owned `RealBackendTripProductUiTest`, response-loss proxy와 bounded real-local runner는 generated isolated non-superuser schema/role에 V1-V3를 적용했다. 최종 실행은 synthetic provider의 정상 exchange/security filter를 거쳐 member/nonmember identity 각 1개를 만들고, create 요청 2회/첫 response loss 1회의 같은 request replay로 trip/member/create execution 각 1개를 확인했다. detail/empty basket, generated ID-only basket fallback, light/dark, landscape 1.3 font recreation, focus와 exact IME-inset signal, system Back의 exactly-one 목록 복귀, access-expiry refresh, member logout, nonmember empty list와 동일 detail 404, 최종 signed-out/no-private-content 및 빈 AndroidRuntime crash scan을 통과했다. 현재 PNG 10개를 육안 검사했고 token, credential, private user ID는 없으며 ID-only 화면 UUID는 generated fixture ID로 표시한다. headless emulator PNG에는 software keyboard surface가 보이지 않지만 capture 전 IME inset visibility event는 assertion으로 확인했다.
 
-최종 cleanup은 generated role/schema `0|0`, pre-existing metadata 불변, backend/provider/8080/emulator/qemu/device/shutdown-helper 부재, reverse와 font/rotation 복원을 확인했다. durable DB, 실제 user, DPAPI, real provider와 public/TLS는 건드리지 않았다. [최종 검증](../../.omo/artifacts/mvp-trip-001/final-verification.json), [cleanup receipt](../../.omo/artifacts/mvp-trip-001/cleanup-receipt.json), [screenshots](../../.omo/artifacts/mvp-trip-001/screenshots/README.md). API 23/37, physical device, TalkBack, real provider와 public HTTPS/TLS는 `NOT_RUN`이다. 원래 API/UI preimplementation behavioral RED 부재는 남고 R2-R9는 계속 backlog다.
+최종 cleanup은 generated role/schema `0|0`, pre-existing metadata 불변, backend/provider/8080/emulator/qemu/device/shutdown-helper 부재, reverse와 font/rotation 복원을 확인했다. durable DB, 실제 user, DPAPI, real provider와 public/TLS는 건드리지 않았다. 최종 검증(`.omo/artifacts/mvp-trip-001/final-verification.json`), cleanup receipt(`.omo/artifacts/mvp-trip-001/cleanup-receipt.json`), screenshots(`.omo/artifacts/mvp-trip-001/screenshots/README.md`). API 23/37, physical device, TalkBack, real provider와 public HTTPS/TLS는 `NOT_RUN`이다. 원래 API/UI preimplementation behavioral RED 부재는 남고 R2-R9는 계속 backlog다.

@@ -88,7 +88,7 @@ Legacy nullable trip metadata는 화면에서만 `제목 없음`/`지역 미정`
 
 현재는 `IMPLEMENTED / ANDROID EXACT GATE + INTEGRATED REAL-LOCAL VERIFIED`다. correction으로 detail legacy nullable parsing, 작은 draft/pending/selected/anchor saved state, bounded page-depth/cursor recovery, nested Back와 logout teardown guard가 구현됐다. 실제 package `com.stog.app.auth.TripFlowUiTest`를 사용한 최종 Android exact gate는 owned Pixel_8 API 36.1에서 JVM, 지정 instrumentation 24/24, Lint와 assemble을 통과했다.
 
-Verifier-owned `RealBackendTripProductUiTest`와 runner는 isolated V1-V3 PostgreSQL과 실제 backend에서 provider exchange, create response-loss/replay exactly-one, detail/empty·ID-only basket, light/dark, landscape 1.3 font, focus/IME inset, Back, access refresh, member/nonmember 비노출과 최종 logout/no-private-content 및 crash scan을 통과했다. PNG 10개를 육안 검사했고 ID-only UUID는 generated fixture ID이며 token/credential/private user ID는 없다. final cleanup은 role/schema `0|0`, metadata 불변과 모든 owned runtime/reverse/settings 복원을 확인했다. 원래 API/UI preimplementation behavioral RED 부재와 이전 실패는 소급 복구하지 않는다. [검증 artifact](../.omo/artifacts/mvp-trip-001/final-verification.json).
+Verifier-owned `RealBackendTripProductUiTest`와 runner는 isolated V1-V3 PostgreSQL과 실제 backend에서 provider exchange, create response-loss/replay exactly-one, detail/empty·ID-only basket, light/dark, landscape 1.3 font, focus/IME inset, Back, access refresh, member/nonmember 비노출과 최종 logout/no-private-content 및 crash scan을 통과했다. PNG 10개를 육안 검사했고 ID-only UUID는 generated fixture ID이며 token/credential/private user ID는 없다. final cleanup은 role/schema `0|0`, metadata 불변과 모든 owned runtime/reverse/settings 복원을 확인했다. 원래 API/UI preimplementation behavioral RED 부재와 이전 실패는 소급 복구하지 않는다. 검증 artifact(`.omo/artifacts/mvp-trip-001/final-verification.json`).
 
 ## 승인된 R2 Android 계약
 

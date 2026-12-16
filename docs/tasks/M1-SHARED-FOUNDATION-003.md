@@ -110,11 +110,11 @@ Auth provider, Android, OpenAPI 파일, dependency, application schema와 migrat
 
 | 검사 | 결과 | 증거 |
 | --- | --- | --- |
-| 구현 | VERIFIED | [source-scope.json](../../.omo/artifacts/m1-foundation-003/source-scope.json) |
-| backend tests | VERIFIED | [final-verification.json](../../.omo/artifacts/m1-foundation-003/final-verification.json), 33 tests, 0 failure/error/skip |
+| 구현 | VERIFIED | `.omo/artifacts/m1-foundation-003/source-scope.json` |
+| backend tests | VERIFIED | `.omo/artifacts/m1-foundation-003/final-verification.json`, 33 tests, 0 failure/error/skip |
 | build / bootJar | VERIFIED | final verification, bootJar exit 0 |
 | PostgreSQL verification | VERIFIED | PostgreSQL 18.6 (`180006`), fresh non-superuser role/owned schema, cleanup `0|0`, unrelated prefix `4|4` preserved |
-| TDD first failure | VERIFIED | [tdd-first-failure.json](../../.omo/artifacts/m1-foundation-003/tdd-first-failure.json), [log](../../.omo/artifacts/m1-foundation-003/logs/tdd-first-failure.log). RED 28 tests, one GET expected 200 but got 404 |
+| TDD first failure | VERIFIED | `.omo/artifacts/m1-foundation-003/tdd-first-failure.json`, log(`.omo/artifacts/m1-foundation-003/logs/tdd-first-failure.log`). RED 28 tests, one GET expected 200 but got 404 |
 | Full runner | VERIFIED | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File backend/src/test/scripts/Run-PostgresIntegration.ps1`, GREEN 33 tests, 0 failure/error/skip, auth 3, controller 6, real PostgreSQL 24, bootJar exit 0 |
 | Diagnostics | VERIFIED | Java LSP errors 0 |
 | Auth boundary | VERIFIED | test-only principal for positive real PostgreSQL tests; actual loopback HTTP checks 401. Production provider remains absent |
@@ -128,4 +128,4 @@ Auth provider, Android, OpenAPI 파일, dependency, application schema와 migrat
 
 ## 10. 복구와 후속
 
-코드·테스트·문서 변경이 완료됐다. GET은 domain write가 없고, isolated test fixture는 정리됐다. 복구가 필요하면 scoped code recovery와 기존 POST 보존만 수행하며 DB data rollback을 가정하지 않는다. 후속 경쟁 작업은 만들지 않고 [PLAN.md](../PLAN.md)의 단일 슬롯을 유지한다.
+코드·테스트·문서 변경이 완료됐다. GET은 domain write가 없고, isolated test fixture는 정리됐다. 복구가 필요하면 scoped code recovery와 기존 POST 보존만 수행하며 DB data rollback을 가정하지 않는다. 후속 경쟁 작업은 만들지 않고 `docs/PLAN.md`의 단일 슬롯을 유지한다.

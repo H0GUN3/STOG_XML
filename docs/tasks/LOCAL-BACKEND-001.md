@@ -45,19 +45,19 @@
 
 | 조건 | 결과 / 증거 |
 | --- | --- |
-| 선행 collision과 test metadata | database/role `0|0`; role/database/schema fingerprint 기록, [preflight](../../.omo/artifacts/local-backend-001/preflight.txt) |
-| faithful RED | 초기 startup script 부재 assertion exit 1, [result](../../.omo/artifacts/local-backend-001/tdd-first-failure.txt) |
-| launcher-boundary review RED | 변경 전 safe inherited `127.0.0.2:18080`가 실제 listener를 이동시켰고 `127.0.0.1:8080`은 없었음; wildcard/public address 미사용, [RED](../../.omo/artifacts/local-backend-001/launcher-boundary-red.txt), [cleanup](../../.omo/artifacts/local-backend-001/launcher-boundary-red-cleanup.txt) |
-| isolated privilege/login | database owner `postgres`; role elevated flag 전부 false; public connect/temp와 public schema usage/create false; app database create false; TCP login 성공, [validation](../../.omo/artifacts/local-backend-001/privilege-validation.txt), [TCP identity](../../.omo/artifacts/local-backend-001/tcp-app-identity.txt) |
-| credential | same-user DPAPI `SecureString` file 존재·복호화 type 확인, 값 출력 없음; [storage](../../.omo/artifacts/local-backend-001/credential-storage.txt) |
-| startup/Flyway/HTTP/listener | inherited safe-hostile `127.0.0.2:18080`에도 exact `127.0.0.1:8080`, inherited 두 값 복원, ready, V1 success, 6 tables, protected GET `401 AUTHENTICATION_REQUIRED`, [runtime](../../.omo/artifacts/local-backend-001/runtime-verification.txt) |
-| QA cleanup | launcher 종료, candidate port 8080/18080 listener 0; PostgreSQL와 durable local resources 유지, [receipt](../../.omo/artifacts/local-backend-001/cleanup-receipt.txt) |
-| regression/package | focused auth/controller tests와 `bootJar` 최종 결과는 [final verification](../../.omo/artifacts/local-backend-001/final-verification.txt) |
-| preservation | 선행/후행 test metadata fingerprint 동일, [preservation](../../.omo/artifacts/local-backend-001/preservation.txt) |
+| 선행 collision과 test metadata | database/role `0|0`; role/database/schema fingerprint 기록, preflight(`.omo/artifacts/local-backend-001/preflight.txt`) |
+| faithful RED | 초기 startup script 부재 assertion exit 1, result(`.omo/artifacts/local-backend-001/tdd-first-failure.txt`) |
+| launcher-boundary review RED | 변경 전 safe inherited `127.0.0.2:18080`가 실제 listener를 이동시켰고 `127.0.0.1:8080`은 없었음; wildcard/public address 미사용, RED(`.omo/artifacts/local-backend-001/launcher-boundary-red.txt`), cleanup(`.omo/artifacts/local-backend-001/launcher-boundary-red-cleanup.txt`) |
+| isolated privilege/login | database owner `postgres`; role elevated flag 전부 false; public connect/temp와 public schema usage/create false; app database create false; TCP login 성공, validation(`.omo/artifacts/local-backend-001/privilege-validation.txt`), TCP identity(`.omo/artifacts/local-backend-001/tcp-app-identity.txt`) |
+| credential | same-user DPAPI `SecureString` file 존재·복호화 type 확인, 값 출력 없음; storage(`.omo/artifacts/local-backend-001/credential-storage.txt`) |
+| startup/Flyway/HTTP/listener | inherited safe-hostile `127.0.0.2:18080`에도 exact `127.0.0.1:8080`, inherited 두 값 복원, ready, V1 success, 6 tables, protected GET `401 AUTHENTICATION_REQUIRED`, runtime(`.omo/artifacts/local-backend-001/runtime-verification.txt`) |
+| QA cleanup | launcher 종료, candidate port 8080/18080 listener 0; PostgreSQL와 durable local resources 유지, receipt(`.omo/artifacts/local-backend-001/cleanup-receipt.txt`) |
+| regression/package | focused auth/controller tests와 `bootJar` 최종 결과는 final verification(`.omo/artifacts/local-backend-001/final-verification.txt`) |
+| preservation | 선행/후행 test metadata fingerprint 동일, preservation(`.omo/artifacts/local-backend-001/preservation.txt`) |
 
 최초 initializer는 Windows PowerShell의 구형 .NET에 없는 `Convert.ToHexString` 때문에 resource 생성 전에 exit 1이었다. 기존 runner와 같은 byte formatting으로 수정한 뒤 성공했다. 첫 runtime verifier는 실제 migration/startup 뒤 boolean 표기 `true`를 `t`로 잘못 기대해 실패했으며 QA process는 정리됐다. 관찰값에 맞춘 verifier 재실행은 통과했다.
 
-Collision refusal 검증에서 초기 catch가 이 invocation이 만들지 않은 credential file까지 제거하는 결함을 발견했다. database/role/schema와 test 자원은 영향받지 않았다. Catch를 invocation-owned credential attempt에만 제한하고, 새 random password를 transcript/argument에 노출하지 않고 role과 DPAPI file에 함께 회전했다. 재검증은 collision exit 1 뒤 credential retained, startup/Flyway/401와 cleanup 통과였다. [collision result](../../.omo/artifacts/local-backend-001/collision-refusal.txt), [rotation result](../../.omo/artifacts/local-backend-001/credential-rotation.txt).
+Collision refusal 검증에서 초기 catch가 이 invocation이 만들지 않은 credential file까지 제거하는 결함을 발견했다. database/role/schema와 test 자원은 영향받지 않았다. Catch를 invocation-owned credential attempt에만 제한하고, 새 random password를 transcript/argument에 노출하지 않고 role과 DPAPI file에 함께 회전했다. 재검증은 collision exit 1 뒤 credential retained, startup/Flyway/401와 cleanup 통과였다. collision result(`.omo/artifacts/local-backend-001/collision-refusal.txt`), rotation result(`.omo/artifacts/local-backend-001/credential-rotation.txt`).
 
 ## 6. 보안, 복구, 인계
 

@@ -24,7 +24,7 @@
 ## 3. 근거와 보존 경계
 
 - 제품 기준: [v1.4 원문](../../reference/STOG_Development_Starter_v0.1/docs/reference/STOG_Android_App_Project_Specification_v1.4.docx)
-- 현재 상태/단일 슬롯: [PLAN](../PLAN.md)
+- 현재 상태/단일 슬롯: PLAN(`docs/PLAN.md`)
 - Android 상태·보안 UI 계약: [ANDROID](../ANDROID.md)
 - 구현 evidence: [MVP-TRIP-001](MVP-TRIP-001.md), [MVP-TRIP-002](MVP-TRIP-002.md), [MVP-TRIP-003](MVP-TRIP-003.md), [MVP-TRIP-004](MVP-TRIP-004.md), [MVP-TRIP-005](MVP-TRIP-005.md)
 - 최신 결정: [EXTERNAL-LOGIN-SEQUENCING-001](EXTERNAL-LOGIN-SEQUENCING-001.md)

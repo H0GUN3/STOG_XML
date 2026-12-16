@@ -11,7 +11,7 @@
 | 검증 상태 | 과거 QA-BY-READ VERIFIED / runtime NOT_RUN |
 | 선행조건 | 현재 direct public access 방향과 별개인 미래 명시적 재선택 |
 
-**현재 실행 방향 정정:** 사용자는 Cloudflare Tunnel이 아니라 router port forwarding을 통한 direct public access 준비를 요청했다. 따라서 이 TASK의 Quick/named 권장안, 명령과 실행 계약은 현재 실행에 적용하지 않으며 Cloudflare Tunnel은 선택되지 않았다. 아래 내용은 당시의 문서 준비를 보존한 역사 기록일 뿐이다. 현재 direct-access 선행조건과 승인 gate는 [PLAN](../PLAN.md)과 [QUALITY_OPERATIONS](../QUALITY_OPERATIONS.md)가 소유한다.
+**현재 실행 방향 정정:** 사용자는 Cloudflare Tunnel이 아니라 router port forwarding을 통한 direct public access 준비를 요청했다. 따라서 이 TASK의 Quick/named 권장안, 명령과 실행 계약은 현재 실행에 적용하지 않으며 Cloudflare Tunnel은 선택되지 않았다. 아래 내용은 당시의 문서 준비를 보존한 역사 기록일 뿐이다. 현재 direct-access 선행조건과 승인 gate는 PLAN(`docs/PLAN.md`)과 [QUALITY_OPERATIONS](../QUALITY_OPERATIONS.md)가 소유한다.
 
 ## 2. 목적과 현재 근거
 
@@ -98,6 +98,6 @@ Named tunnel을 선택하면 dashboard published application의 origin service�
 
 ## 8. blocker와 인계
 
-이 역사적 tunnel 절차를 다시 사용할 경우에만 Quick/named 재선택과 별도 승인이 필요하다. 현재 direct public access 실행 blocker는 [PLAN](../PLAN.md)과 [QUALITY_OPERATIONS](../QUALITY_OPERATIONS.md)를 따른다.
+이 역사적 tunnel 절차를 다시 사용할 경우에만 Quick/named 재선택과 별도 승인이 필요하다. 현재 direct public access 실행 blocker는 PLAN(`docs/PLAN.md`)과 [QUALITY_OPERATIONS](../QUALITY_OPERATIONS.md)를 따른다.
 
-Production auth와 Android network consumer가 없으므로 현재 401 이상을 성공으로 주장할 수 없다. 다음 작업은 [PLAN](../PLAN.md)의 단일 Kakao authentication-path slot 안에서만 진행한다.
+Production auth와 Android network consumer가 없으므로 현재 401 이상을 성공으로 주장할 수 없다. 다음 작업은 PLAN(`docs/PLAN.md`)의 단일 Kakao authentication-path slot 안에서만 진행한다.
