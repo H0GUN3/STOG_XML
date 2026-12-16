@@ -62,6 +62,7 @@
     <string name="terms_privacy_view">개인정보 처리방침 보기</string>
     <string name="terms_location">[필수] 위치기반서비스 이용약관</string>
     <string name="terms_location_view">위치기반서비스 이용약관 보기</string>
+    <string name="terms_location_reason">사진을 찍은 장소로 방문 기록과 지도 칸을 남기는 데 필요해요.</string>
     <string name="terms_view">보기</string>
     <string name="terms_agree">동의하고 시작하기</string>
     <string name="terms_decline">동의하지 않고 로그아웃</string>
@@ -117,6 +118,12 @@
     <string name="trip_create_invalid">제목, 지역, 올바른 날짜를 모두 입력해 주세요.</string>
     <string name="trip_name_required">여행 제목을 입력해 주세요.</string>
     <string name="trip_region_required">지역을 입력해 주세요.</string>
+    <string-array name="trip_region_suggestions">
+        <item>서울</item><item>부산</item><item>대구</item><item>인천</item><item>광주</item><item>대전</item><item>울산</item><item>세종</item>
+        <item>경기</item><item>강원</item><item>충북</item><item>충남</item><item>전북</item><item>전남</item><item>경북</item><item>경남</item><item>제주</item>
+        <item>가평</item><item>강릉</item><item>거제</item><item>경주</item><item>군산</item><item>남해</item><item>서귀포</item><item>속초</item><item>수원</item>
+        <item>안동</item><item>양양</item><item>여수</item><item>전주</item><item>춘천</item><item>통영</item><item>포항</item><item>단양</item><item>순천</item>
+    </string-array>
     <string name="trip_dates_required">시작일과 종료일을 골라 주세요.</string>
     <string name="trip_create_loading">여행을 만들고 있습니다.</string>
     <string name="trip_create_error">여행을 만들지 못했습니다. 같은 내용으로 다시 시도할 수 있습니다.</string>

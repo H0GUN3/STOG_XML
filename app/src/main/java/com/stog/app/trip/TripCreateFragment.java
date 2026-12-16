@@ -25,7 +25,9 @@ public final class TripCreateFragment extends Fragment {
     @Override public void onViewCreated(@NonNull View view, @Nullable Bundle state) {
         model = new ViewModelProvider(requireParentFragment()).get(TripViewModel.class);
         TripFlowState.Draft draft = model.flow().draft();
-        binding.tripNameInput.setText(draft.name()); binding.tripRegionInput.setText(draft.regionLabel());
+        binding.tripNameInput.setText(draft.name()); binding.tripRegionInput.setText(draft.regionLabel(), false);
+        binding.tripRegionInput.setAdapter(new android.widget.ArrayAdapter<>(requireContext(),
+                android.R.layout.simple_dropdown_item_1line, getResources().getStringArray(R.array.trip_region_suggestions)));
         binding.tripStartInput.setText(draft.startDate()); binding.tripEndInput.setText(draft.endDate());
         dates = new TripDatesController(binding.tripDatesCard, binding.tripStartInput, binding.tripEndInput, state);
         binding.tripNameInput.addTextChangedListener(afterChange(() -> binding.tripNameLayout.setError(null)));

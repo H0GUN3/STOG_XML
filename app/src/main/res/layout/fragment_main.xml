@@ -470,6 +470,15 @@
                     android:contentDescription="@string/terms_location_view"
                     android:text="@string/terms_view" />
             </LinearLayout>
+            <TextView
+                android:id="@+id/terms_location_reason"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingStart="@dimen/terms_note_indent"
+                android:paddingEnd="@dimen/space_medium"
+                android:text="@string/terms_location_reason"
+                android:textAppearance="?attr/textAppearanceBodySmall"
+                android:textColor="?android:attr/textColorSecondary" />
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/terms_agree"
                 style="@style/aform_primary"

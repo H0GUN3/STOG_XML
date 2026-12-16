@@ -34,10 +34,11 @@
             android:layout_marginTop="@dimen/space_medium"
             android:hint="@string/trip_region_label"
             app:startIconDrawable="@drawable/ic_place_24">
-            <com.google.android.material.textfield.TextInputEditText
+            <com.google.android.material.textfield.MaterialAutoCompleteTextView
                 android:id="@+id/trip_region_input"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:completionThreshold="1"
                 android:imeOptions="actionNext"
                 android:inputType="text"
                 android:maxLength="100"
