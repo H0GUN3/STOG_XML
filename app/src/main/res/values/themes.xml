@@ -1,5 +1,6 @@
 <resources>
     <style name="Base.Theme.STOG" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:textViewStyle">@style/Widget.STOG.TextView</item>
         <item name="colorPrimary">@color/stog_accent</item>
         <item name="colorSecondary">@color/stog_seed</item>
         <item name="colorTertiary">@color/stog_seed</item>
@@ -43,6 +44,9 @@
     </style>
 
     <style name="Theme.STOG" parent="Base.Theme.STOG" />
+
+    <!-- Android 13+ breaks Korean text between words instead of mid-word (values-v33). -->
+    <style name="Widget.STOG.TextView" parent="android:Widget.Material.TextView" />
     <style name="Widget.STOG.HeroSurface" parent="">
         <item name="android:layout_marginStart">@dimen/space_medium</item>
         <item name="android:layout_marginEnd">@dimen/space_medium</item>

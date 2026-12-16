@@ -60,12 +60,13 @@ public final class GoogleLoginGateway implements AuthStateMachine.ProviderGatewa
                 });
     }
 
+    /** Some devices answer the clear request on a binder thread despite the executor, so the result is moved to the main thread before it reaches the screen state. */
     @Override public void cleanup(AuthStateMachine.CompletionCallback callback) {
-        CredentialManager.create(application).clearCredentialStateAsync(new ClearCredentialStateRequest(), null,
-                ContextCompat.getMainExecutor(application),
+        java.util.concurrent.Executor main = ContextCompat.getMainExecutor(application);
+        CredentialManager.create(application).clearCredentialStateAsync(new ClearCredentialStateRequest(), null, main,
                 new CredentialManagerCallback<Void, ClearCredentialException>() {
-                    @Override public void onResult(Void result) { callback.completed(true); }
-                    @Override public void onError(ClearCredentialException error) { callback.completed(false); }
+                    @Override public void onResult(Void result) { main.execute(() -> callback.completed(true)); }
+                    @Override public void onError(ClearCredentialException error) { main.execute(() -> callback.completed(false)); }
                 });
     }
 }

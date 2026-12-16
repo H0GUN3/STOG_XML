@@ -126,6 +126,8 @@
     <string name="trip_card_cover_error">사진을 불러오지 못했어요</string>
     <string name="trip_detail_loading">여행 정보를 불러오는 중</string>
     <string name="trip_detail_dates">%1$s ~ %2$s</string>
+    <string name="trip_detail_date_full" translatable="false">yyyy.M.d(E)</string>
+    <string name="trip_detail_date_same_year" translatable="false">M.d(E)</string>
     <string name="trip_member_count">%1$d명</string>
     <string name="trip_member_unnamed">이름 없음</string>
     <string name="trip_member_more"> 외 %1$d명</string>

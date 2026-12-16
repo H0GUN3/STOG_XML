@@ -185,14 +185,22 @@ public final class TripDetailFragment extends Fragment {
             long rest = members.page().memberCount() - names.size();
             if (rest > 0) people += getString(R.string.trip_member_more, rest);
         }
-        setMeta(region, getString(R.string.trip_detail_dates, longDate(trip.startDate()), longDate(trip.endDate())), people);
+        setMeta(region, dateRange(trip.startDate(), trip.endDate()), people);
     }
     private void setMeta(String region, String dates, String people) {
         binding.tripDetailRegion.setText(region); binding.tripDetailDates.setText(dates); binding.tripDetailPeople.setText(people);
     }
-    private static String longDate(String isoDate) {
-        try { return java.time.LocalDate.parse(isoDate).format(java.time.format.DateTimeFormatter.ofPattern("yyyy년 M월 d일(E)", java.util.Locale.KOREAN)); }
-        catch (RuntimeException malformed) { return isoDate == null ? "" : isoDate; }
+    /** Short enough to stay on one line beside the status chip; the end date drops the year when it matches the start. */
+    private String dateRange(String startIso, String endIso) {
+        try {
+            java.time.LocalDate start = java.time.LocalDate.parse(startIso), end = java.time.LocalDate.parse(endIso);
+            java.time.format.DateTimeFormatter full = java.time.format.DateTimeFormatter.ofPattern(getString(R.string.trip_detail_date_full), java.util.Locale.KOREAN);
+            java.time.format.DateTimeFormatter endFormat = start.getYear() == end.getYear()
+                    ? java.time.format.DateTimeFormatter.ofPattern(getString(R.string.trip_detail_date_same_year), java.util.Locale.KOREAN) : full;
+            return getString(R.string.trip_detail_dates, start.format(full), end.format(endFormat));
+        } catch (RuntimeException malformed) {
+            return getString(R.string.trip_detail_dates, startIso == null ? "" : startIso, endIso == null ? "" : endIso);
+        }
     }
     private void loadDisplayCover(AuthApiClient.Cover value) {
         final long request = ++imageGeneration; clearDisplayedCover();
