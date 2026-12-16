@@ -58,7 +58,8 @@ public final class MainFragment extends Fragment {
     private SocialViewModel social;
     private com.stog.app.auth.AccountViewModel account;
     private boolean bulkTerms;
-    private static final long UNREAD_POLL_MILLIS = 20_000;
+    /** Push refreshes the bell when it arrives; the poll only covers a missed push. Without Firebase it is the only source. */
+    private static final long UNREAD_POLL_MILLIS = StogPushService.configured() ? 120_000 : 20_000;
     private long unreadCount;
     @Nullable private Integer bellInk;
     private final android.os.Handler unreadPoll = new android.os.Handler(android.os.Looper.getMainLooper());
@@ -68,6 +69,7 @@ public final class MainFragment extends Fragment {
             unreadPoll.postDelayed(this, UNREAD_POLL_MILLIS);
         }
     };
+    private final Runnable pushArrived = () -> { if (isResumed() && this.signedIn && social != null) social.refreshUnread(); };
     private String pendingInvitationInput;
     private String pendingSharedText;
     private boolean signedIn;
@@ -500,17 +502,18 @@ public final class MainFragment extends Fragment {
     void openImportJob(String jobId) { trips.openImportJob(jobId); social.markImportRead(jobId); open(new PlaceImportFragment()); }
 
     /**
-     * Push messages only reach the phone's notification shade, not the bell, so the bell is refreshed on return and then every
-     * {@link #UNREAD_POLL_MILLIS} while the app is in front: a link import finishes seconds after the share, and likes arrive while
-     * a screen stays open.
+     * The bell is refreshed on return, whenever a push arrives while the app is in front, and every {@link #UNREAD_POLL_MILLIS}
+     * in case a push is missed: a link import finishes seconds after the share, and likes arrive while a screen stays open.
      */
     @Override public void onResume() {
         super.onResume();
+        StogPushService.listenInApp(pushArrived);
         unreadPoll.removeCallbacks(pollUnread);
         pollUnread.run();
     }
 
     @Override public void onPause() {
+        StogPushService.listenInApp(null);
         unreadPoll.removeCallbacks(pollUnread);
         super.onPause();
     }

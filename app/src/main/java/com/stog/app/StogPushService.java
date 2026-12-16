@@ -32,6 +32,10 @@ public final class StogPushService extends FirebaseMessagingService {
     static final String EXTRA_OPEN_NOTIFICATIONS = "com.stog.app.OPEN_NOTIFICATIONS";
     static final String EXTRA_CHECK_UPDATE = "com.stog.app.CHECK_UPDATE";
     private static final String CHANNEL = "activity";
+    /** Set only while the main screen is in front, so a new notice refreshes the bell at once instead of on the next fallback poll. */
+    @androidx.annotation.Nullable private static volatile Runnable inAppNotice;
+
+    static void listenInApp(@androidx.annotation.Nullable Runnable listener) { inAppNotice = listener; }
 
     static boolean configured() {
         return !BuildConfig.FIREBASE_APP_ID.isEmpty() && !BuildConfig.FIREBASE_API_KEY.isEmpty() && !BuildConfig.FIREBASE_PROJECT_ID.isEmpty()
@@ -77,6 +81,8 @@ public final class StogPushService extends FirebaseMessagingService {
             }
             return;
         }
+        Runnable listener = inAppNotice;
+        if (listener != null) new android.os.Handler(android.os.Looper.getMainLooper()).post(listener);
         String actor = data.getOrDefault("actor_name", "");
         if ("PLACE_IMPORTED".equals(type)) {
             String jobId = data.get("import_job_id");
