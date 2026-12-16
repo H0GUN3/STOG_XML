@@ -4,7 +4,7 @@
     <dimen name="logo_size">168dp</dimen>
     <dimen name="signup_logo_size">144dp</dimen>
     <dimen name="space_small">8dp</dimen>
-    <dimen name="terms_note_indent">36dp</dimen>
+    <dimen name="terms_note_indent">32dp</dimen>
     <dimen name="trip_meta_line_spacing">6dp</dimen>
     <dimen name="trip_meta_icon">16dp</dimen>
     <dimen name="trip_status_padding_horizontal">10dp</dimen>
