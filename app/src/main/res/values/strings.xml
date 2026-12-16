@@ -21,6 +21,7 @@
     <string name="auth_social_kakao">카카오로 로그인</string>
     <string name="auth_social_naver">네이버로 로그인</string>
     <string name="auth_social_google">구글로 로그인</string>
+    <string name="auth_naver_retry">네이버 로그인을 다시 시도해 주세요</string>
     <string name="auth_terms_link">이용약관</string>
     <string name="auth_privacy_link">개인정보처리방침</string>
     <string name="auth_legal_separator">·</string>
@@ -369,7 +370,7 @@
     <string name="record_camera_action">STOG 카메라로 기록하기</string>
     <string name="record_camera_title">STOG 카메라</string>
     <string name="record_shutter">촬영</string>
-    <string name="record_zoom_description">배율. 두 손가락으로 확대하거나 아래 배율 버튼을 눌러요</string>
+    <string name="record_zoom_description">배율. 두 손가락으로 확대하거나 배율 버튼을 눌러요</string>
     <string name="record_zoom_label">%1$sx</string>
     <string name="record_flash_on">플래시 켜짐. 누르면 꺼요</string>
     <string name="record_flash_off">플래시 꺼짐. 누르면 켜요</string>
@@ -421,7 +422,7 @@
     <string name="schedule_route_apply">적용</string>
     <string name="schedule_route_minutes">%1$d분</string>
     <string name="schedule_route_hours">%1$d시간 %2$d분</string>
-    <string name="schedule_day_empty">아직 일정이 없어요</string>
+    <string name="schedule_day_empty">아직 일정이 없어요. 바구니에서 장소를 옮겨 보세요</string>
     <string name="schedule_add">일정에 넣기</string>
     <string name="schedule_to_basket">바구니로 되돌리기</string>
     <string name="schedule_to_basket_description">%1$s 바구니로 되돌리기</string>
@@ -480,6 +481,7 @@
     <string name="notification_trip_joined">%1$s님이 \"%2$s\" 여행에 참여했어요.</string>
     <string name="post_delete_title">게시물을 삭제할까요?</string>
     <string name="post_delete_body">삭제한 게시물은 되돌릴 수 없어요.</string>
+    <string name="post_delete_body_daily">삭제한 게시물은 되돌릴 수 없어요. 이 게시물로만 남은 기록과 지도 칸도 함께 지워져요.</string>
     <string name="post_delete">삭제</string>
     <string name="post_edit">수정</string>
     <string name="post_edit_title">게시물 수정</string>
@@ -543,7 +545,6 @@
     <string name="app_update_version">STOG %1$s · 설치하는 동안 앱이 잠깐 닫혀요</string>
     <string name="app_update_now">업데이트</string>
     <string name="app_update_later">나중에</string>
-    <string name="app_update_more">외 %1$d개가 더 바뀌었어요</string>
     <string name="app_update_downloading">업데이트 파일을 받고 있어요. 다 받으면 바로 설치해요.</string>
     <string name="app_update_download_title">STOG %1$s 업데이트</string>
     <string name="app_update_failed">업데이트 파일을 받지 못했어요. 잠시 뒤 다시 시도해 주세요.</string>

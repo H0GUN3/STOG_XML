@@ -66,7 +66,8 @@ final class PostActions implements PostAdapter.Actions {
     }
 
     private void confirmDelete(Social.Post post) {
-        AppWindowBars.show(new MaterialAlertDialogBuilder(owner.requireContext()).setTitle(R.string.post_delete_title).setMessage(R.string.post_delete_body)
+        AppWindowBars.show(new MaterialAlertDialogBuilder(owner.requireContext()).setTitle(R.string.post_delete_title)
+            .setMessage("DAILY".equals(post.kind()) ? R.string.post_delete_body_daily : R.string.post_delete_body)
             .setNegativeButton(R.string.cancel, null).setPositiveButton(R.string.post_delete, (dialog, which) -> social.deletePost(post.postId())).create());
     }
 

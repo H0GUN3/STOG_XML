@@ -36,6 +36,7 @@ public final class ProfileEditFragment extends Fragment {
     private boolean filled;
     /** Set by the save button: only that save closes the screen, a photo change alone keeps the user here. */
     private boolean leaveOnSaved;
+    private static final String LEAVE_ON_SAVED = "leave_on_saved";
     private final ActivityResultLauncher<PickVisualMediaRequest> picker = registerForActivityResult(
         new ActivityResultContracts.PickVisualMedia(), this::picked);
 
@@ -48,7 +49,8 @@ public final class ProfileEditFragment extends Fragment {
         super.onViewCreated(view, state);
         filled = state != null;
         social = new ViewModelProvider(requireActivity()).get(SocialViewModel.class);
-        social.resetProfileSave();
+        // A recreated screen keeps the save in flight and whether it should close the screen when done.
+        if (state == null) social.resetProfileSave(); else leaveOnSaved = state.getBoolean(LEAVE_ON_SAVED);
         binding.editWelcome.setVisibility(getArguments() != null && getArguments().getBoolean(WELCOME) ? View.VISIBLE : View.GONE);
         binding.editChangeImage.setOnClickListener(ignored -> picker.launch(new PickVisualMediaRequest.Builder()
             .setMediaType(ActivityResultContracts.PickVisualMedia.ImageOnly.INSTANCE).build()));
@@ -85,6 +87,8 @@ public final class ProfileEditFragment extends Fragment {
         });
         social.reloadProfile(SocialViewModel.ME);
     }
+
+    @Override public void onSaveInstanceState(@NonNull Bundle out) { super.onSaveInstanceState(out); out.putBoolean(LEAVE_ON_SAVED, leaveOnSaved); }
 
     private void picked(@Nullable Uri image) { if (image != null) social.setProfileImage(image); }
 

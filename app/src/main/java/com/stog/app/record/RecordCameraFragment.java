@@ -58,6 +58,7 @@ public final class RecordCameraFragment extends Fragment {
     private boolean flashOn;
     /** The location arrived while the app was in the background; the compose screen opens once the user is back. */
     private boolean composePending;
+    private static final String FLASH_ON = "flash_on", COMPOSE_PENDING = "compose_pending";
     private static final long FOCUS_RING_MS = 600;
     private CancellationTokenSource locationCancel;
     private final ExecutorService encoder = Executors.newSingleThreadExecutor();
@@ -69,6 +70,7 @@ public final class RecordCameraFragment extends Fragment {
 
     @Override public void onViewCreated(@NonNull View view, @Nullable Bundle state) {
         model = new ViewModelProvider(requireActivity()).get(RecordViewModel.class);
+        if (state != null) { flashOn = state.getBoolean(FLASH_ON); composePending = state.getBoolean(COMPOSE_PENDING); }
         binding.cameraBack.setOnClickListener(ignored -> requireActivity().getOnBackPressedDispatcher().onBackPressed());
         binding.cameraShutter.setOnClickListener(ignored -> shoot());
         binding.cameraFlash.setOnClickListener(ignored -> { flashOn = !flashOn; renderFlash(); });
@@ -272,6 +274,11 @@ public final class RecordCameraFragment extends Fragment {
     @Override public void onResume() {
         super.onResume();
         if (composePending) openCompose();
+    }
+
+    @Override public void onSaveInstanceState(@NonNull Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putBoolean(FLASH_ON, flashOn); out.putBoolean(COMPOSE_PENDING, composePending);
     }
 
     private void fail(int message) {

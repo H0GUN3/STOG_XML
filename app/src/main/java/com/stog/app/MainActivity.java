@@ -45,7 +45,11 @@ public final class MainActivity extends AppCompatActivity {
     private void dispatchInvitationIntent(android.content.Intent intent) {
         if (intent == null) return;
         if (android.content.Intent.ACTION_VIEW.equals(intent.getAction()) && intent.getData() != null
-                && com.stog.app.auth.NaverLoginGateway.receive(intent.getData())) return;
+                && com.stog.app.auth.NaverLoginGateway.isAnswer(intent.getData())) {
+            if (!com.stog.app.auth.NaverLoginGateway.receive(intent.getData()))
+                android.widget.Toast.makeText(getApplicationContext(), R.string.auth_naver_retry, android.widget.Toast.LENGTH_LONG).show();
+            return;
+        }
         androidx.fragment.app.Fragment fragment = getSupportFragmentManager().findFragmentById(R.id.fragment_container);
         if (!(fragment instanceof MainFragment main)) return;
         if (intent.getBooleanExtra(StogPushService.EXTRA_CHECK_UPDATE, false)) { intent.removeExtra(StogPushService.EXTRA_CHECK_UPDATE); main.checkForUpdate(); return; }

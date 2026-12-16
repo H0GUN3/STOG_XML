@@ -30,11 +30,13 @@ public final class PlaceDetailFragment extends Fragment {
     private TripViewModel model;
     private MapView map;
 
-    /** Set when the user presses save here, so the resulting CREATED moves to that trip's basket exactly once. */
+    /** Set when a save starts here, so the resulting CREATED moves to that trip's basket exactly once; kept across recreation. */
     private boolean leaveOnCreated;
+    private static final String LEAVE_ON_CREATED = "leave_on_created";
     @Override public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle state) { binding = FragmentPlaceDetailBinding.inflate(inflater, container, false); return binding.getRoot(); }
     @Override public void onViewCreated(@NonNull View view, @Nullable Bundle state) {
         model = new ViewModelProvider(requireParentFragment()).get(TripViewModel.class);
+        if (state != null) leaveOnCreated = state.getBoolean(LEAVE_ON_CREATED);
         binding.placeDetailRetry.setOnClickListener(ignored -> model.loadPlaceDetail()); binding.placeSaveAction.setOnClickListener(ignored -> onSave());
         model.placeDetail().observe(getViewLifecycleOwner(), this::renderDetail); model.placeSave().observe(getViewLifecycleOwner(), this::renderSave); model.detail().observe(getViewLifecycleOwner(), ignored -> updateSaveEnabled());
         TripViewModel.PlaceDetailState current = model.placeDetail().getValue(); if (current == null || current.kind() == TripViewModel.PlaceDetailKind.IDLE) model.loadPlaceDetail();
@@ -127,8 +129,7 @@ public final class PlaceDetailFragment extends Fragment {
         row.fieldLabel.setText(label); row.fieldValue.setText(value);
     }
     private void onSave() {
-        leaveOnCreated = true;
-        if (!model.placePicksTrip()) { model.saveSelectedPlace(); return; }
+        if (!model.placePicksTrip()) { leaveOnCreated = true; model.saveSelectedPlace(); return; }
         TripViewModel.ListState trips = model.list().getValue();
         if (trips == null || trips.kind() == TripViewModel.ListKind.IDLE || trips.kind() == TripViewModel.ListKind.LOADING) { model.loadTrips(); binding.placeSaveStatus.setText(R.string.place_save_trips_loading); return; }
         List<AuthApiClient.Trip> open = new ArrayList<>();
@@ -138,8 +139,9 @@ public final class PlaceDetailFragment extends Fragment {
         for (int i = 0; i < open.size(); i++) names[i] = open.get(i).name() == null ? getString(R.string.trip_title_missing) : open.get(i).name();
         int[] icons = new int[names.length];
         java.util.Arrays.fill(icons, R.drawable.ic_trips_24);
-        com.stog.app.ListSheet.show(this, R.string.place_save_pick_trip, names, icons, which -> model.saveSelectedPlaceTo(open.get(which).tripId()));
+        com.stog.app.ListSheet.show(this, R.string.place_save_pick_trip, names, icons, which -> { leaveOnCreated = true; model.saveSelectedPlaceTo(open.get(which).tripId()); });
     }
+    @Override public void onSaveInstanceState(@NonNull Bundle out) { super.onSaveInstanceState(out); out.putBoolean(LEAVE_ON_CREATED, leaveOnCreated); }
     private String fallback(String value, int resource) { return value == null ? getString(resource) : value; }
     private void renderSave(TripViewModel.PlaceSaveState state) {
         boolean saving = state.kind() == TripViewModel.PlaceSaveKind.SAVING;

@@ -1,5 +1,6 @@
 package com.stog.backend;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -19,13 +20,20 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/auth")
 final class AuthController {
     private final AuthService service;
+    /**
+     * Per-address caps on account creation paths so one client cannot flood signups or provider exchanges.
+     * High enough for a classroom sharing one Wi-Fi address; shared by the three provider exchanges.
+     */
+    private final ClientRateLimit signupLimit = new ClientRateLimit(30);
+    private final ClientRateLimit exchangeLimit = new ClientRateLimit(60);
 
     AuthController(AuthService service) {
         this.service = service;
     }
 
     @PostMapping("/signup")
-    ResponseEntity<TokenResponse> signup(@Valid @RequestBody SignupRequest request) {
+    ResponseEntity<TokenResponse> signup(@Valid @RequestBody SignupRequest request, HttpServletRequest http) {
+        limit(signupLimit, http);
         return tokenResponse(HttpStatus.CREATED, service.signup(
             request.username(), request.password(), request.displayName(), request.realName(), request.invitationToken()));
     }
@@ -36,17 +44,20 @@ final class AuthController {
     }
 
     @PostMapping("/kakao/exchange")
-    ResponseEntity<TokenResponse> exchange(@Valid @RequestBody KakaoExchangeRequest request) {
+    ResponseEntity<TokenResponse> exchange(@Valid @RequestBody KakaoExchangeRequest request, HttpServletRequest http) {
+        limit(exchangeLimit, http);
         return tokenResponse(HttpStatus.OK, service.exchange(request.kakaoAccessToken()));
     }
 
     @PostMapping("/google/exchange")
-    ResponseEntity<TokenResponse> exchangeGoogle(@Valid @RequestBody GoogleExchangeRequest request) {
+    ResponseEntity<TokenResponse> exchangeGoogle(@Valid @RequestBody GoogleExchangeRequest request, HttpServletRequest http) {
+        limit(exchangeLimit, http);
         return tokenResponse(HttpStatus.OK, service.exchangeGoogle(request.googleIdToken()));
     }
 
     @PostMapping("/naver/exchange")
-    ResponseEntity<TokenResponse> exchangeNaver(@Valid @RequestBody NaverExchangeRequest request) {
+    ResponseEntity<TokenResponse> exchangeNaver(@Valid @RequestBody NaverExchangeRequest request, HttpServletRequest http) {
+        limit(exchangeLimit, http);
         return tokenResponse(HttpStatus.OK, service.exchangeNaver(request.naverHandoff()));
     }
 
@@ -59,6 +70,10 @@ final class AuthController {
     ResponseEntity<Void> logout(@Valid @RequestBody RefreshRequest request) {
         service.logout(request.refreshToken());
         return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).header("Pragma", "no-cache").build();
+    }
+
+    private static void limit(ClientRateLimit limit, HttpServletRequest http) {
+        if (!limit.allow(http)) throw new AuthException(429, "AUTH_RATE_LIMITED", "Too many requests from this client");
     }
 
     private static ResponseEntity<TokenResponse> tokenResponse(HttpStatus status, AuthService.Tokens tokens) {

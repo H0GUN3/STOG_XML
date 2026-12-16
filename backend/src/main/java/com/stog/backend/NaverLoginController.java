@@ -24,6 +24,8 @@ final class NaverLoginController {
     static final String STATE_COOKIE = "__Host-stog-naver-state";
 
     private final NaverLoginService service;
+    /** Each start stores a pending state; the per-client limit keeps one client from filling the shared cap that every login waits on. */
+    private final ClientRateLimit startLimit = new ClientRateLimit(10);
 
     NaverLoginController(NaverLoginService service) {
         this.service = service;
@@ -31,7 +33,8 @@ final class NaverLoginController {
 
     @GetMapping("/start")
     ResponseEntity<Void> start(@RequestParam(required = false) String purpose,
-            @RequestParam(required = false) String challenge) {
+            @RequestParam(required = false) String challenge, jakarta.servlet.http.HttpServletRequest request) {
+        if (!startLimit.allow(request)) return toApp("error=failed");
         NaverLoginService.Started started;
         try {
             started = service.start(purpose, challenge);

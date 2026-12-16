@@ -43,14 +43,18 @@ public final class NaverLoginGateway implements AuthStateMachine.ProviderGateway
     /** The sign-in happened in the browser, so nothing of it is kept on the device. */
     @Override public void cleanup(AuthStateMachine.CompletionCallback callback) { callback.completed(true); }
 
+    /** True for the browser's answer link, so the caller never treats it as some other link. */
+    public static boolean isAnswer(Uri link) {
+        return "stog".equals(link.getScheme()) && "auth".equals(link.getHost()) && "/naver".equals(link.getPath());
+    }
+
     /**
-     * Takes the browser's answer. True when the link was this gateway's, even if no round trip was waiting for it,
-     * so the caller never treats it as some other link.
+     * Takes the browser's answer. False when no round trip was waiting for it: the app was closed while the browser was
+     * open, so the sign-in it started is gone and the user has to start again.
      */
     public static boolean receive(Uri link) {
-        if (!"stog".equals(link.getScheme()) || !"auth".equals(link.getHost()) || !"/naver".equals(link.getPath())) return false;
         Pending waiting = take();
-        if (waiting == null) return true;
+        if (waiting == null) return false;
         String code = link.getQueryParameter("code");
         if (code != null && code.matches(HANDOFF_CODE)) waiting.callback.succeeded(code + "." + waiting.verifier);
         else if ("cancelled".equals(link.getQueryParameter("error"))) waiting.callback.cancelled();

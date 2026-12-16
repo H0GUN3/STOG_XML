@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -29,9 +28,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api")
 public class TripCollaborationController {
-    private static final int PREVIEW_LIMIT_PER_MINUTE = 30;
     private final TripCollaborationService service;
-    private final Map<String, long[]> previewWindows = new ConcurrentHashMap<>();
+    private final ClientRateLimit previewLimit = new ClientRateLimit(30);
 
     public TripCollaborationController(TripCollaborationService service) {
         this.service = service;
@@ -157,13 +155,7 @@ public class TripCollaborationController {
     }
 
     private void limitPreview(HttpServletRequest request) {
-        String forwarded = request.getHeader("CF-Connecting-IP");
-        String client = forwarded == null || forwarded.isBlank() ? request.getRemoteAddr() : forwarded.trim();
-        long minute = System.currentTimeMillis() / 60_000;
-        if (previewWindows.size() > 10_000) previewWindows.clear();
-        long[] window = previewWindows.compute(client, (key, value) ->
-            value == null || value[0] != minute ? new long[] {minute, 1} : new long[] {minute, value[1] + 1});
-        if (window[1] > PREVIEW_LIMIT_PER_MINUTE) throw new TripCollaborationException(429,
+        if (!previewLimit.allow(request)) throw new TripCollaborationException(429,
             "INVITATION_PREVIEW_RATE_LIMITED", "Too many invitation previews");
     }
 

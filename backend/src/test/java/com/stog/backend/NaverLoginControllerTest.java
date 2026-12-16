@@ -68,6 +68,44 @@ class NaverLoginControllerTest {
     }
 
     @Test
+    void oneClientCannotKeepStartingLoginsWhileOthersStillCan() throws Exception {
+        when(naverLogin.start(any(), any())).thenReturn(
+            new NaverLoginService.Started(STATE, URI.create("https://nid.naver.com/oauth2.0/authorize?state=" + STATE)));
+        // 21 starts hold more than 10 in one minute window even if the clock crosses a minute during the loop.
+        int refused = 0;
+        for (int attempt = 0; attempt < 21; attempt++) {
+            String location = location(mvc.perform(get("/api/auth/naver/start").header("CF-Connecting-IP", "203.0.113.7")
+                .param("purpose", "login").param("challenge", "challenge")).andReturn());
+            if ("stog://auth/naver?error=failed".equals(location)) refused++;
+        }
+        assertTrue(refused >= 1);
+        assertTrue(location(mvc.perform(get("/api/auth/naver/start").header("CF-Connecting-IP", "203.0.113.8")
+            .param("purpose", "login").param("challenge", "challenge")).andReturn()).startsWith("https://nid.naver.com/"));
+    }
+
+    @Test
+    void oneClientCannotFloodSignupsOrProviderExchangesWhileOthersStillCan() throws Exception {
+        AuthService.Tokens tokens = new AuthService.Tokens("access", 900, "refresh", 2592000);
+        when(authService.signup(any(), any(), any(), any(), any())).thenReturn(tokens);
+        when(authService.exchangeNaver(any())).thenReturn(tokens);
+        // Twice the cap plus one holds more than the cap in one minute window even if the clock crosses a minute.
+        assertTrue(rateLimited("/api/auth/signup",
+            "{\"username\":\"flood\",\"password\":\"pw\",\"display_name\":\"f\"}", "203.0.113.21", 61) >= 1);
+        assertTrue(rateLimited("/api/auth/naver/exchange", "{\"naver_handoff\":\"" + HANDOFF + "\"}", "203.0.113.22", 121) >= 1);
+        assertEquals(0, rateLimited("/api/auth/naver/exchange", "{\"naver_handoff\":\"" + HANDOFF + "\"}", "203.0.113.23", 1));
+    }
+
+    private int rateLimited(String path, String body, String client, int attempts) throws Exception {
+        int refused = 0;
+        for (int attempt = 0; attempt < attempts; attempt++) {
+            int status = mvc.perform(post(path).header("CF-Connecting-IP", client)
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andReturn().getResponse().getStatus();
+            if (status == 429) refused++;
+        }
+        return refused;
+    }
+
+    @Test
     void callbackHandsTheAppOnlyAOneTimeCodeAndClearsTheBinding() throws Exception {
         when(naverLogin.complete(STATE, STATE, "naver-code")).thenReturn(HANDOFF);
 
