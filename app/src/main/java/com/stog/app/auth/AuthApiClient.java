@@ -9,36 +9,29 @@ import android.os.Looper;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
-import java.text.ParsePosition;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.TimeZone;
-import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public final class AuthApiClient implements AuthStateMachine.SessionGateway, AutoCloseable {
-    private static final int TIMEOUT_MILLIS = 10_000;
+    static final int TIMEOUT_MILLIS = 10_000;
     /** Several photos are stored and resized before the server answers, which can outlast the plain request timeout on a phone line. */
-    private static final int UPLOAD_TIMEOUT_MILLIS = 60_000;
-    private static final int MAX_RESPONSE_BYTES = 32_768;
+    static final int UPLOAD_TIMEOUT_MILLIS = 60_000;
+    static final int MAX_RESPONSE_BYTES = 32_768;
     private static final int MAX_PLACE_RESPONSE_BYTES = 256 * 1024;
-    private static final int MAX_DISPLAY_BYTES = 4 * 1024 * 1024;
-    private static final int MAX_THUMBNAIL_BYTES = 512 * 1024;
+    static final int MAX_DISPLAY_BYTES = 4 * 1024 * 1024;
+    static final int MAX_THUMBNAIL_BYTES = 512 * 1024;
 
     private final URI baseUri;
+    private final ApiHttp http;
     private final SecureRefreshStore store;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     /** Image downloads run here so a screen of pictures never queues API calls; token refresh stays on {@link #executor}. */
@@ -65,7 +58,6 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
     private static final int RECOMMEND_TIMEOUT_MILLIS = 60_000;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final List<AuthStateMachine.CompletionCallback> restoreCallbacks = new ArrayList<>();
-    private volatile HttpURLConnection activeConnection;
     private volatile String accessToken;
     private volatile String invitationToken;
     private boolean restoreInFlight;
@@ -81,6 +73,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
 
     public AuthApiClient(URI baseUri, SecureRefreshStore store) {
         this.baseUri = baseUri;
+        this.http = new ApiHttp(baseUri);
         this.store = store;
     }
 
@@ -181,11 +174,11 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
             boolean succeeded = false;
             String errorCode = "NETWORK_ERROR";
             try {
-                Response response = request(path, body);
+                Response response = http.request(path, body);
                 if (response.statusCode() != successStatus) {
-                    errorCode = errorCodeValue(response);
+                    errorCode = ApiJson.errorCodeValue(response);
                 } else {
-                    Tokens tokens = parseTokens(response);
+                    Tokens tokens = ApiJson.parseTokens(response);
                     succeeded = accept(tokens, generation);
                     if (!succeeded) errorCode = "NETWORK_ERROR";
                 }
@@ -212,7 +205,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
             String refresh = store.read();
             try {
                 if (refresh != null) {
-                    revoked = request("/api/auth/logout", new JSONObject().put("refresh_token", refresh))
+                    revoked = http.request("/api/auth/logout", new JSONObject().put("refresh_token", refresh))
                         .statusCode() == HttpURLConnection.HTTP_NO_CONTENT;
                 }
             } catch (IOException | JSONException ignored) {
@@ -286,7 +279,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
             try {
                 ProtectedResponse response = protectedResponse("GET", "/api/trips/" + tripId
                     + "/trip-items?state=BASKET&limit=20", null, generation);
-                result = response.authEnded() ? BasketResult.authEnded() : parseBasket(response.response());
+                result = response.authEnded() ? BasketResult.authEnded() : ApiJson.parseBasket(response.response());
             } catch (IOException | JSONException exception) { result = BasketResult.retryable(); }
             completeBasket(request, callback, result);
         });
@@ -335,7 +328,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         synchronized (this) { request = ++coverGeneration; generation = authGeneration; }
         serial(() -> {
             CoverResult result;
-            try { ProtectedResponse response = protectedMultipartResponse(tripId, upload, generation); result = response.authEnded() ? CoverResult.authEnded() : parseCoverCommand(response.response()); }
+            try { ProtectedResponse response = protectedMultipartResponse(tripId, upload, generation); result = response.authEnded() ? CoverResult.authEnded() : ApiJson.parseCoverCommand(response.response()); }
             catch (IOException | JSONException exception) { result = CoverResult.retryable(); }
             completeCover(request, callback, result);
         });
@@ -345,7 +338,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         synchronized (this) { request = ++coverGeneration; generation = authGeneration; }
         serial(() -> {
             CoverResult result;
-            try { ProtectedResponse response = protectedResponse("DELETE", "/api/trips/" + tripId + "/cover", new JSONObject().put("expected_plan_version", expectedVersion).put("request_id", requestId), generation); result = response.authEnded() ? CoverResult.authEnded() : parseCoverCommand(response.response()); }
+            try { ProtectedResponse response = protectedResponse("DELETE", "/api/trips/" + tripId + "/cover", new JSONObject().put("expected_plan_version", expectedVersion).put("request_id", requestId), generation); result = response.authEnded() ? CoverResult.authEnded() : ApiJson.parseCoverCommand(response.response()); }
             catch (IOException | JSONException exception) { result = CoverResult.retryable(); }
             completeCover(request, callback, result);
         });
@@ -393,8 +386,8 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
             JsonResult result;
             try {
                 byte[] json = record.toString().getBytes(StandardCharsets.UTF_8);
-                ProtectedResponse response = protectedWith(bearer -> multipartRequest("POST", "/api/records", List.of(photo), "image", mediaType, "record", json, bearer), generation);
-                result = response.authEnded() ? JsonResult.of(JsonOutcome.AUTH_ENDED) : jsonResult(response.response());
+                ProtectedResponse response = protectedWith(bearer -> http.multipartRequest("POST", "/api/records", List.of(photo), "image", mediaType, "record", json, bearer), generation);
+                result = response.authEnded() ? JsonResult.of(JsonOutcome.AUTH_ENDED) : ApiJson.jsonResult(response.response());
             } catch (IOException | JSONException exception) { result = JsonResult.of(JsonOutcome.RETRYABLE_ERROR); }
             JsonResult delivered = result; main.post(() -> callback.completed(delivered));
         });
@@ -411,8 +404,8 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
             JsonResult result;
             try {
                 byte[] body = json == null ? null : json.toString().getBytes(StandardCharsets.UTF_8);
-                ProtectedResponse response = protectedWith(bearer -> multipartRequest(method, path, images, imagePart, "image/jpeg", jsonPart, body, bearer), generation);
-                result = response.authEnded() ? JsonResult.of(JsonOutcome.AUTH_ENDED) : jsonResult(response.response());
+                ProtectedResponse response = protectedWith(bearer -> http.multipartRequest(method, path, images, imagePart, "image/jpeg", jsonPart, body, bearer), generation);
+                result = response.authEnded() ? JsonResult.of(JsonOutcome.AUTH_ENDED) : ApiJson.jsonResult(response.response());
             } catch (IOException | JSONException exception) { result = JsonResult.of(JsonOutcome.RETRYABLE_ERROR); }
             JsonResult delivered = result; main.post(() -> callback.completed(delivered));
         });
@@ -476,7 +469,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
                 if (token == null) result = CoverImageResult.authEnded();
                 else if (hit != null) result = CoverImageResult.content(hit);
                 else {
-                    Response response = authenticatedImageRequest(path, cap, token);
+                    Response response = http.authenticatedImageRequest(path, cap, token);
                     if (response.statusCode() == HttpURLConnection.HTTP_UNAUTHORIZED) { serial(() -> refreshedImage(path, cap, cacheKey, generation, callback)); return; }
                     result = cacheImage(cacheKey, response, parseCoverImage(response, cap), generation);
                 }
@@ -495,15 +488,8 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
                 && !path.startsWith("/api/users/") && !path.startsWith("/api/posts") && !path.startsWith("/api/notifications") && !path.equals("/api/app/latest") && !path.startsWith("/api/app/latest?")) throw new IllegalArgumentException("Unsupported JSON path");
         try {
             ProtectedResponse response = protectedResponse(method, path, body, generation);
-            return response.authEnded() ? JsonResult.of(JsonOutcome.AUTH_ENDED) : jsonResult(response.response());
+            return response.authEnded() ? JsonResult.of(JsonOutcome.AUTH_ENDED) : ApiJson.jsonResult(response.response());
         } catch (IOException | JSONException exception) { return JsonResult.of(JsonOutcome.RETRYABLE_ERROR); }
-    }
-    private static JsonResult jsonResult(Response response) throws JSONException {
-        int status = response.statusCode();
-        if (status == HttpURLConnection.HTTP_NO_CONTENT) return new JsonResult(JsonOutcome.NO_CONTENT, status, null, null);
-        if (status >= 200 && status < 300) return new JsonResult(JsonOutcome.SUCCESS, status, null, new JSONObject(response.body()));
-        if (status >= 500 || status == 408 || status == 429) return new JsonResult(JsonOutcome.RETRYABLE_ERROR, status, errorCodeValue(response), null);
-        return new JsonResult(JsonOutcome.REJECTED, status, errorCodeValue(response), null);
     }
 
     /**
@@ -566,7 +552,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         synchronized (this) { request = ++placeGeneration; generation = authGeneration; }
         lane("GET", () -> {
             PlaceResult result;
-            try { ProtectedResponse response = protectedResponse("GET", "/api/places/" + placeId, null, generation, MAX_PLACE_RESPONSE_BYTES); result = response.authEnded() ? PlaceResult.authEnded() : parsePlaceDetail(response.response()); }
+            try { ProtectedResponse response = protectedResponse("GET", "/api/places/" + placeId, null, generation, MAX_PLACE_RESPONSE_BYTES); result = response.authEnded() ? PlaceResult.authEnded() : ApiJson.parsePlaceDetail(response.response()); }
             catch (IOException | JSONException exception) { result = PlaceResult.retryable(); }
             PlaceResult delivered = result; main.post(() -> { synchronized (AuthApiClient.this) { if (placeGeneration != request) return; } callback.completed(delivered); });
         });
@@ -591,9 +577,9 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
                     MAX_PLACE_RESPONSE_BYTES);
                 if (response.authEnded()) result = new AddPlaceResult(AddPlaceOutcome.AUTH_ENDED, null);
                 else if (response.response().statusCode() == HttpURLConnection.HTTP_OK)
-                    result = new AddPlaceResult(AddPlaceOutcome.SUCCESS, parseCandidate(new JSONObject(response.response().body())));
+                    result = new AddPlaceResult(AddPlaceOutcome.SUCCESS, ApiJson.parseCandidate(new JSONObject(response.response().body())));
                 else {
-                    String code = errorCodeValue(response.response());
+                    String code = ApiJson.errorCodeValue(response.response());
                     result = new AddPlaceResult("ADDRESS_NOT_FOUND".equals(code) || "ADDRESS_AMBIGUOUS".equals(code) || "PLACE_NAME_MISSING".equals(code)
                         ? AddPlaceOutcome.NOT_LOCATED : AddPlaceOutcome.RETRYABLE_ERROR, null);
                 }
@@ -610,40 +596,13 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
                 JSONObject body = url == null ? null : new JSONObject().put("url", url).put("request_id", requestId);
                 if (body != null && shareText != null) body.put("text", shareText);
                 ProtectedResponse response = protectedResponse(method, path, body, generation, MAX_PLACE_RESPONSE_BYTES);
-                result = response.authEnded() ? ImportResult.of(ImportOutcome.AUTH_ENDED) : parseImport(response.response());
+                result = response.authEnded() ? ImportResult.of(ImportOutcome.AUTH_ENDED) : ApiJson.parseImport(response.response());
             } catch (IOException | JSONException exception) { result = ImportResult.of(ImportOutcome.RETRYABLE_ERROR); }
             ImportResult delivered = result; main.post(() -> callback.completed(delivered));
         });
     }
 
-    private static ImportResult parseImport(Response response) throws JSONException {
-        int status = response.statusCode();
-        if (status == HttpURLConnection.HTTP_BAD_REQUEST && "UNSUPPORTED_LINK".equals(errorCodeValue(response))) return ImportResult.of(ImportOutcome.UNSUPPORTED_LINK);
-        if (status == 429) return ImportResult.of(ImportOutcome.BUSY);
-        if (status == HttpURLConnection.HTTP_NOT_FOUND) return ImportResult.of(ImportOutcome.NOT_FOUND);
-        if (status != HttpURLConnection.HTTP_OK && status != HttpURLConnection.HTTP_ACCEPTED) return ImportResult.of(ImportOutcome.RETRYABLE_ERROR);
-        JSONObject json = new JSONObject(response.body());
-        String jobStatus = requiredString(json, "status");
-        if (!java.util.Set.of("QUEUED", "RUNNING", "DONE", "FAILED").contains(jobStatus)) throw new JSONException("Invalid import status");
-        List<ImportCandidate> candidates = new ArrayList<>();
-        org.json.JSONArray array = json.getJSONArray("candidates");
-        for (int index = 0; index < array.length() && index < 10; index++) candidates.add(parseCandidate(array.getJSONObject(index)));
-        return new ImportResult(ImportOutcome.SUCCESS, new ImportJob(canonicalUuid(requiredString(json, "job_id")), jobStatus, optionalString(json, "failure_code"), candidates));
-    }
 
-    private static ImportCandidate parseCandidate(JSONObject item) throws JSONException {
-        String match = requiredString(item, "match_status");
-        if (!java.util.Set.of("MATCHED", "AMBIGUOUS", "UNMATCHED").contains(match)) throw new JSONException("Invalid match status");
-        int ordinal = item.getInt("ordinal");
-        if (ordinal < 0 || ordinal >= 10) throw new JSONException("Invalid ordinal");
-        Place place = null;
-        if (item.has("place") && !item.isNull("place")) {
-            JSONObject summary = item.getJSONObject("place");
-            place = new Place(canonicalUuid(requiredString(summary, "place_id")), requiredString(summary, "name"), optionalString(summary, "category"),
-                optionalString(summary, "region_label"), optionalString(summary, "address"), null, null, null, null, optionalString(summary, "image_url"), null, null, null, null);
-        }
-        return new ImportCandidate(ordinal, optionalString(item, "name"), requiredString(item, "address"), match, place);
-    }
 
     public void savePlaceToBasket(String tripId, String placeId, long expectedVersion, String requestId, BasketSaveCallback callback) {
         final long request; final long generation;
@@ -653,7 +612,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
             try {
                 JSONObject body = new JSONObject().put("place_id", placeId).put("expected_plan_version", expectedVersion).put("request_id", requestId);
                 ProtectedResponse response = protectedResponse("POST", "/api/trips/" + tripId + "/trip-items", body, generation);
-                result = response.authEnded() ? BasketSaveResult.authEnded() : parseBasketSave(response.response());
+                result = response.authEnded() ? BasketSaveResult.authEnded() : ApiJson.parseBasketSave(response.response());
             } catch (IOException | JSONException exception) { result = BasketSaveResult.retryable(); }
             BasketSaveResult delivered = result; main.post(() -> { synchronized (AuthApiClient.this) { if (placeGeneration != request) return; } callback.completed(delivered); });
         });
@@ -666,7 +625,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         synchronized (this) { request = ++placeGeneration; generation = authGeneration; }
         lane("GET", () -> {
             PlacePageResult result;
-            try { ProtectedResponse response = protectedResponse("GET", path, null, generation, MAX_PLACE_RESPONSE_BYTES); result = response.authEnded() ? PlacePageResult.authEnded() : parsePlacePage(response.response()); }
+            try { ProtectedResponse response = protectedResponse("GET", path, null, generation, MAX_PLACE_RESPONSE_BYTES); result = response.authEnded() ? PlacePageResult.authEnded() : ApiJson.parsePlacePage(response.response()); }
             catch (IOException | JSONException exception) { result = PlacePageResult.retryable(); }
             PlacePageResult delivered = result; main.post(() -> { synchronized (AuthApiClient.this) { if (placeGeneration != request) return; } callback.completed(delivered); });
         });
@@ -681,7 +640,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         synchronized (this) { request = ++collaborationGeneration; generation = authGeneration; }
         lane(method, () -> {
             CollaborationResult result;
-            try { ProtectedResponse response = protectedResponse(method, path, body, generation); result = response.authEnded() ? CollaborationResult.authEnded() : parseCollaboration(response.response(), payload); }
+            try { ProtectedResponse response = protectedResponse(method, path, body, generation); result = response.authEnded() ? CollaborationResult.authEnded() : ApiJson.parseCollaboration(response.response(), payload); }
             catch (IOException | JSONException exception) { result = CollaborationResult.retryable(); }
             CollaborationResult delivered = result;
             main.post(() -> { synchronized (AuthApiClient.this) { if (collaborationGeneration != request) return; } callback.completed(delivered); });
@@ -699,7 +658,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
             TripResult result;
             try {
                 ProtectedResponse response = protectedResponse(method, path, body, generation);
-                result = response.authEnded() ? TripResult.authEnded() : parseTrip(response.response(), requireMetadata);
+                result = response.authEnded() ? TripResult.authEnded() : ApiJson.parseTrip(response.response(), requireMetadata);
             } catch (IOException | JSONException exception) { result = TripResult.retryable(); }
             completeTrip(request, callback, result);
         });
@@ -713,7 +672,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
             TripPageResult result;
             try {
                 ProtectedResponse response = protectedResponse(method, path, body, generation);
-                result = response.authEnded() ? TripPageResult.authEnded() : parseTripPage(response.response());
+                result = response.authEnded() ? TripPageResult.authEnded() : ApiJson.parseTripPage(response.response());
             } catch (IOException | JSONException exception) { result = TripPageResult.retryable(); }
             completeTripPage(request, callback, result);
         });
@@ -743,10 +702,10 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         clearLocal(generation); return new ProtectedResponse(true, null);
     }
     private ProtectedResponse protectedMultipartResponse(String tripId, CoverUpload upload, long generation) throws IOException, JSONException {
-        return protectedWith(bearer -> authenticatedMultipartRequest(tripId, upload, bearer), generation);
+        return protectedWith(bearer -> http.authenticatedMultipartRequest(tripId, upload, bearer), generation);
     }
     private ProtectedResponse protectedImageResponse(String path, int cap, long generation) throws IOException, JSONException {
-        return protectedWith(bearer -> authenticatedImageRequest(path, cap, bearer), generation);
+        return protectedWith(bearer -> http.authenticatedImageRequest(path, cap, bearer), generation);
     }
     private ProtectedResponse protectedResponse(String method, String path, JSONObject body, long generation)
             throws IOException, JSONException {
@@ -757,12 +716,12 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
             throws IOException, JSONException {
         String token = currentAccess(generation);
         if (token == null) return new ProtectedResponse(true, null);
-        Response response = authenticatedRequest(method, path, body, token, responseCap);
+        Response response = http.authenticatedRequest(method, path, body, token, responseCap);
         if (response.statusCode() != HttpURLConnection.HTTP_UNAUTHORIZED) return new ProtectedResponse(false, response);
         if (!refreshAccess(generation, token)) return new ProtectedResponse(true, null);
         String renewed = currentAccess(generation);
         if (renewed != null) {
-            response = authenticatedRequest(method, path, body, renewed, responseCap);
+            response = http.authenticatedRequest(method, path, body, renewed, responseCap);
             if (response.statusCode() != HttpURLConnection.HTTP_UNAUTHORIZED) return new ProtectedResponse(false, response);
         }
         clearLocal(generation);
@@ -808,7 +767,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
             String token = currentAccess(generation);
             if (token == null) result = JsonResult.of(JsonOutcome.AUTH_ENDED);
             else {
-                Response response = openAuthenticated("POST", path, body, token, MAX_RESPONSE_BYTES, RECOMMEND_TIMEOUT_MILLIS, false);
+                Response response = http.openAuthenticated("POST", path, body, token, MAX_RESPONSE_BYTES, RECOMMEND_TIMEOUT_MILLIS, false);
                 if (response.statusCode() == HttpURLConnection.HTTP_UNAUTHORIZED && mayRefresh) {
                     serial(() -> {
                         JsonResult ended;
@@ -820,19 +779,19 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
                     });
                     return;
                 }
-                result = response.statusCode() == HttpURLConnection.HTTP_UNAUTHORIZED ? JsonResult.of(JsonOutcome.AUTH_ENDED) : jsonResult(response);
+                result = response.statusCode() == HttpURLConnection.HTTP_UNAUTHORIZED ? JsonResult.of(JsonOutcome.AUTH_ENDED) : ApiJson.jsonResult(response);
             }
         } catch (IOException | JSONException exception) { result = JsonResult.of(JsonOutcome.RETRYABLE_ERROR); }
         JsonResult delivered = result; main.post(() -> callback.completed(delivered));
     }
 
     private Tokens tokenRequest(String path, JSONObject body) throws IOException, JSONException {
-        Response response = request(path, body);
+        Response response = http.request(path, body);
         int status = response.statusCode();
         if (status == HttpURLConnection.HTTP_BAD_REQUEST || status == HttpURLConnection.HTTP_UNAUTHORIZED || status == HttpURLConnection.HTTP_FORBIDDEN)
             throw new RefreshRejected();
         if (status != HttpURLConnection.HTTP_OK) throw new IOException("Authentication request failed");
-        return parseTokens(response);
+        return ApiJson.parseTokens(response);
     }
 
     /** The server answered and refused the token; only this ends the session. Other failures are transient. */
@@ -840,17 +799,6 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         RefreshRejected() { super("Authentication rejected"); }
     }
 
-    private Tokens parseTokens(Response response) throws JSONException {
-        JSONObject json = new JSONObject(response.body());
-        if (!"Bearer".equals(json.getString("token_type"))) throw new JSONException("Unexpected token type");
-        String access = json.getString("access_token");
-        String refresh = json.getString("refresh_token");
-        long accessExpiry = json.getLong("access_expires_in");
-        long refreshExpiry = json.getLong("refresh_expires_in");
-        if (access.isBlank() || refresh.isBlank() || access.length() > 4096 || refresh.length() > 4096
-                || accessExpiry <= 0 || refreshExpiry <= 0) throw new JSONException("Invalid token response");
-        return new Tokens(access, refresh, json.optBoolean("new_account", false));
-    }
 
     private void readTripItem(long request, long generation, String tripId, String tripItemId,
             TripItemCallback callback) {
@@ -860,7 +808,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
             return;
         }
         try {
-            Response response = get("/api/trips/" + tripId + "/trip-items/" + tripItemId, token);
+            Response response = http.get("/api/trips/" + tripId + "/trip-items/" + tripItemId, token);
             if (response.statusCode() == HttpURLConnection.HTTP_UNAUTHORIZED) {
                 String refresh = store.read();
                 if (refresh == null) {
@@ -877,448 +825,41 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
                     completeRead(request, callback, TripItemResult.authEnded());
                     return;
                 }
-                response = get("/api/trips/" + tripId + "/trip-items/" + tripItemId, tokens.accessToken());
+                response = http.get("/api/trips/" + tripId + "/trip-items/" + tripItemId, tokens.accessToken());
                 if (response.statusCode() == HttpURLConnection.HTTP_UNAUTHORIZED) {
                     clearLocal(generation);
                     completeRead(request, callback, TripItemResult.authEnded());
                     return;
                 }
             }
-            completeRead(request, callback, parseTripItem(response));
+            completeRead(request, callback, ApiJson.parseTripItem(response));
         } catch (IOException | JSONException ignored) {
             if (currentAuth(generation)) completeRead(request, callback, TripItemResult.retryable());
         }
     }
 
-    private TripItemResult parseTripItem(Response response) throws JSONException {
-        if (response.statusCode() == HttpURLConnection.HTTP_OK) {
-            JSONObject json = new JSONObject(response.body());
-            if (json.length() != 6 || !json.has("trip_item_id") || !json.has("place_id")
-                    || !json.has("state") || !json.has("schedule_date") || !json.has("sort_order")
-                    || !json.has("plan_version")) throw new JSONException("Unexpected TripItem response");
-            String tripItemId = canonicalUuid(json.getString("trip_item_id"));
-            String placeId = canonicalUuid(json.getString("place_id"));
-            String state = json.getString("state");
-            String scheduleDate = json.isNull("schedule_date") ? null : validIsoDate(json.getString("schedule_date"));
-            Long sortOrder = json.isNull("sort_order") ? null : strictLong(json.get("sort_order"));
-            long planVersion = strictLong(json.get("plan_version"));
-            boolean basket = "BASKET".equals(state) && scheduleDate == null && sortOrder == null;
-            boolean scheduled = "SCHEDULED".equals(state) && scheduleDate != null
-                && sortOrder != null && sortOrder > 0;
-            if (planVersion < 0 || !(basket || scheduled)) throw new JSONException("Invalid TripItem response");
-            return TripItemResult.success(new TripItem(tripItemId, placeId, state, scheduleDate, sortOrder, planVersion));
-        }
-        if (response.statusCode() == HttpURLConnection.HTTP_NOT_FOUND) {
-            JSONObject root = new JSONObject(response.body());
-            JSONObject error = root.getJSONObject("error");
-            String code = error.getString("code");
-            if ("TRIP_NOT_FOUND_OR_NOT_ACCESSIBLE".equals(code)) return TripItemResult.tripNotFound();
-            if ("TRIP_ITEM_NOT_FOUND".equals(code)) return TripItemResult.itemNotFound();
-        }
-        return TripItemResult.retryable();
-    }
 
-    private CollaborationResult parseCollaboration(Response response, CollaborationPayload payload) throws JSONException {
-        if (response.statusCode() == HttpURLConnection.HTTP_OK || response.statusCode() == HttpURLConnection.HTTP_CREATED || response.statusCode() == HttpURLConnection.HTTP_NO_CONTENT) {
-            if (payload == CollaborationPayload.EMPTY) return CollaborationResult.success(null, null, null, null);
-            JSONObject json = new JSONObject(response.body());
-            if (payload == CollaborationPayload.MEMBER_COMMAND) {
-                if (json.length() != 4 || !("UPDATED".equals(requiredString(json, "result")) || "UNCHANGED".equals(requiredString(json, "result")))
-                        || !("ADMIN".equals(requiredString(json, "role")) || "MEMBER".equals(requiredString(json, "role")))
-                        || strictLong(json.get("plan_version")) < 0) throw new JSONException("Invalid member command response");
-                return CollaborationResult.success(null, null, null, null);
-            }
-            if (payload == CollaborationPayload.TRIP) return CollaborationResult.success(parseTripObject(json, true, true), null, null, null);
-            if (payload == CollaborationPayload.MEMBERS) return CollaborationResult.success(null, parseMemberPage(json), null, null);
-            if (payload == CollaborationPayload.INVITATION) {
-                if (json.length() != 3 || !"ISSUED".equals(requiredString(json, "result")) || !json.has("invite_uri") || !json.has("expires_at")) throw new JSONException("Invalid invitation response");
-                String uri = requiredString(json, "invite_uri"); if (com.stog.app.trip.InvitationInput.parse(uri) == null) throw new JSONException("Invalid invitation URI");
-                return CollaborationResult.success(null, null, null, uri);
-            }
-            if (payload == CollaborationPayload.JOIN) {
-                String result = requiredString(json, "result"); String role = requiredString(json, "role");
-                if (json.length() != 5 || !("JOINED".equals(result) || "ALREADY_MEMBER".equals(result)) || !("MEMBER".equals(role) || "ADMIN".equals(role))
-                        || strictLong(json.get("plan_version")) < 0 || !json.has("trip_id") || !json.has("member_label")) throw new JSONException("Invalid join response");
-                String joinedTrip = canonicalUuid(requiredString(json, "trip_id"));
-                if (!json.isNull("member_label")) requiredString(json, "member_label");
-                return CollaborationResult.joined(joinedTrip);
-            }
-        }
-        String code = errorCodeValue(response);
-        if (response.statusCode() == HttpURLConnection.HTTP_BAD_REQUEST && "INVALID_CURSOR".equals(code)) return CollaborationResult.invalidCursor();
-        if (response.statusCode() == HttpURLConnection.HTTP_NOT_FOUND) return "INVITATION_NOT_FOUND_OR_NOT_USABLE".equals(code) ? CollaborationResult.invitationUnusable() : CollaborationResult.tripNotFound();
-        if (response.statusCode() == HttpURLConnection.HTTP_FORBIDDEN) return "ADMIN_REQUIRED".equals(code) ? CollaborationResult.adminRequired() : "ADMIN_CANNOT_LEAVE".equals(code) ? CollaborationResult.adminCannotLeave() : CollaborationResult.forbidden();
-        if (response.statusCode() == HttpURLConnection.HTTP_CONFLICT) {
-            if ("PLAN_VERSION_CONFLICT".equals(code)) return CollaborationResult.versionConflict();
-            if ("TRIP_DATE_RANGE_CONFLICT".equals(code)) return CollaborationResult.dateRangeConflict();
-            if ("LAST_ADMIN_REQUIRED".equals(code)) return CollaborationResult.lastAdminRequired();
-            if ("REQUEST_ID_REUSED".equals(code)) return CollaborationResult.requestIdReused();
-        }
-        return CollaborationResult.retryable();
-    }
-    private static MemberPage parseMemberPage(JSONObject root) throws JSONException {
-        if (root.length() != 5 || !root.has("trip_id") || !root.has("plan_version") || !root.has("member_count") || !root.has("items") || !root.has("next_cursor")) throw new JSONException("Invalid members response");
-        long version = strictLong(root.get("plan_version")); long count = strictLong(root.get("member_count")); if (version < 0 || count < 1) throw new JSONException("Invalid member page");
-        org.json.JSONArray array = root.getJSONArray("items"); List<Member> members = new ArrayList<>();
-        for (int index = 0; index < array.length(); index++) {
-            JSONObject item = array.getJSONObject(index); if (item.length() != 4 || !item.has("member_user_id") || !item.has("role") || !item.has("member_label") || !item.has("is_self")) throw new JSONException("Invalid member");
-            String role = requiredString(item, "role"); if (!("ADMIN".equals(role) || "MEMBER".equals(role)) || !(item.get("is_self") instanceof Boolean)) throw new JSONException("Invalid member");
-            members.add(new Member(canonicalUuid(requiredString(item, "member_user_id")), role, optionalString(item, "member_label"), item.getBoolean("is_self")));
-        }
-        return new MemberPage(canonicalUuid(requiredString(root, "trip_id")), version, count, members, optionalString(root, "next_cursor"));
-    }
 
-    private TripPageResult parseTripPage(Response response) throws JSONException {
-        if (response.statusCode() == HttpURLConnection.HTTP_BAD_REQUEST && errorCode(response, "INVALID_CURSOR")) {
-            return TripPageResult.invalidCursor();
-        }
-        if (response.statusCode() != HttpURLConnection.HTTP_OK) return TripPageResult.retryable();
-        JSONObject root = new JSONObject(response.body());
-        if (root.length() != 3 || !root.has("as_of_date") || !root.has("items") || !root.has("next_cursor")) {
-            throw new JSONException("Unexpected trip list response");
-        }
-        List<Trip> trips = new ArrayList<>();
-        org.json.JSONArray items = root.getJSONArray("items");
-        for (int index = 0; index < items.length(); index++) trips.add(parseTripObject(items.getJSONObject(index), false, false));
-        return TripPageResult.success(new TripPage(validIsoDate(requiredString(root, "as_of_date")), trips,
-            optionalString(root, "next_cursor")));
-    }
 
-    private TripResult parseTrip(Response response, boolean requireMetadata) throws JSONException {
-        if (response.statusCode() == HttpURLConnection.HTTP_NOT_FOUND) return TripResult.tripNotFound();
-        if (response.statusCode() == HttpURLConnection.HTTP_BAD_REQUEST && errorCode(response, "INVALID_REQUEST")) {
-            return TripResult.invalidRequest();
-        }
-        if (response.statusCode() == HttpURLConnection.HTTP_CONFLICT && errorCode(response, "REQUEST_ID_REUSED")) {
-            return TripResult.requestIdReused();
-        }
-        if (response.statusCode() != HttpURLConnection.HTTP_OK && response.statusCode() != HttpURLConnection.HTTP_CREATED) {
-            return TripResult.retryable();
-        }
-        return TripResult.success(parseTripObject(new JSONObject(response.body()), true, requireMetadata));
-    }
 
-    private static PlacePageResult parsePlacePage(Response response) throws JSONException {
-        String code = errorCodeValue(response);
-        if (response.statusCode() == HttpURLConnection.HTTP_BAD_REQUEST && "INVALID_CURSOR".equals(code)) return PlacePageResult.invalidCursor();
-        if (response.statusCode() != HttpURLConnection.HTTP_OK) return PlacePageResult.retryable();
-        JSONObject root = new JSONObject(response.body());
-        if (root.length() != 2 || !root.has("items") || !root.has("next_cursor")) throw new JSONException("Unexpected place page");
-        org.json.JSONArray array = root.getJSONArray("items"); List<Place> places = new ArrayList<>();
-        for (int index = 0; index < array.length(); index++) places.add(parsePlace(array.getJSONObject(index), false));
-        String cursor = optionalString(root, "next_cursor");
-        if (cursor != null && !cursor.matches("[A-Za-z0-9_-]{1,4096}")) throw new JSONException("Invalid place cursor");
-        return PlacePageResult.success(new PlacePage(places, cursor));
-    }
 
-    private static PlaceResult parsePlaceDetail(Response response) throws JSONException {
-        if (response.statusCode() == HttpURLConnection.HTTP_NOT_FOUND && "PLACE_NOT_FOUND".equals(errorCodeValue(response))) return PlaceResult.notFound();
-        if (response.statusCode() != HttpURLConnection.HTTP_OK) return PlaceResult.retryable();
-        return PlaceResult.success(parsePlace(new JSONObject(response.body()), true));
-    }
 
-    private static Place parsePlace(JSONObject json, boolean detail) throws JSONException {
-        boolean image = json.has("image_url");
-        boolean webImage = detail && json.has("image_source"), webLink = detail && json.has("image_link"), distance = !detail && json.has("distance_m");
-        boolean info = detail && json.has("info");
-        int fields = (detail ? 9 : 7) + (image ? 1 : 0) + (webImage ? 1 : 0) + (webLink ? 1 : 0) + (distance ? 1 : 0) + (info ? 1 : 0);
-        if (json.length() != fields || !json.has("place_id") || !json.has("name") || !json.has("category")
-                || !json.has("region_label") || !json.has("address") || !json.has("latitude") || !json.has("longitude")
-                || (detail && (!json.has("road_address") || !json.has("description")))) throw new JSONException("Unexpected place");
-        String name = requiredString(json, "name"); if (name.isBlank()) throw new JSONException("Invalid place name");
-        Double latitude = optionalDecimal(json, "latitude"); Double longitude = optionalDecimal(json, "longitude");
-        if ((latitude == null) != (longitude == null) || (latitude != null && (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180))) throw new JSONException("Invalid coordinates");
-        return new Place(canonicalUuid(requiredString(json, "place_id")), name, optionalString(json, "category"),
-            optionalString(json, "region_label"), optionalString(json, "address"), detail ? optionalString(json, "road_address") : null,
-            detail ? optionalString(json, "description") : null, latitude, longitude, image ? optionalString(json, "image_url") : null,
-            webImage ? optionalString(json, "image_source") : null, webLink ? webLink(optionalString(json, "image_link")) : null,
-            distance && !json.isNull("distance_m") ? json.getInt("distance_m") : null, info ? parsePlaceInfo(json.getJSONObject("info")) : null);
-    }
 
-    private static PlaceInfo parsePlaceInfo(JSONObject json) throws JSONException {
-        return new PlaceInfo(optionalString(json, "overview"), optionalString(json, "hours"), optionalString(json, "closed"),
-            optionalString(json, "fee"), optionalString(json, "contact"), webLink(optionalString(json, "homepage")), optionalString(json, "period"));
-    }
 
-    private static String webLink(String link) {
-        return link != null && (link.startsWith("https://") || link.startsWith("http://")) ? link : null;
-    }
 
-    private static Double optionalDecimal(JSONObject json, String key) throws JSONException {
-        if (json.isNull(key)) return null; Object value = json.get(key);
-        if (!(value instanceof Number)) throw new JSONException("Invalid decimal");
-        double number = ((Number) value).doubleValue(); if (!Double.isFinite(number)) throw new JSONException("Invalid decimal"); return number;
-    }
 
-    private static BasketSaveResult parseBasketSave(Response response) throws JSONException {
-        if (response.statusCode() == HttpURLConnection.HTTP_OK || response.statusCode() == HttpURLConnection.HTTP_CREATED) {
-            JSONObject json = new JSONObject(response.body());
-            if (json.length() != 4 || !json.has("result") || !json.has("trip_item_id") || !json.has("place_id") || !json.has("plan_version")) throw new JSONException("Unexpected basket save");
-            String result = requiredString(json, "result"); long version = strictLong(json.get("plan_version"));
-            if (version < 0 || !("CREATED".equals(result) || "ALREADY_EXISTS".equals(result))) throw new JSONException("Invalid basket save");
-            BasketSave saved = new BasketSave(canonicalUuid(requiredString(json, "trip_item_id")), canonicalUuid(requiredString(json, "place_id")), version);
-            return "CREATED".equals(result) ? BasketSaveResult.created(saved) : BasketSaveResult.alreadyExists(saved);
-        }
-        String code = errorCodeValue(response);
-        if (response.statusCode() == HttpURLConnection.HTTP_CONFLICT && "PLAN_VERSION_CONFLICT".equals(code)) return BasketSaveResult.versionConflict();
-        if (response.statusCode() == HttpURLConnection.HTTP_CONFLICT && "TRIP_NOT_ELIGIBLE".equals(code)) return BasketSaveResult.tripEnded();
-        if (response.statusCode() == HttpURLConnection.HTTP_NOT_FOUND && "TRIP_NOT_FOUND_OR_NOT_ACCESSIBLE".equals(code)) return BasketSaveResult.tripInaccessible();
-        return BasketSaveResult.retryable();
-    }
 
-    private BasketResult parseBasket(Response response) throws JSONException {
-        if (response.statusCode() == HttpURLConnection.HTTP_BAD_REQUEST && errorCode(response, "INVALID_CURSOR")) {
-            return BasketResult.invalidCursor();
-        }
-        if (response.statusCode() == HttpURLConnection.HTTP_NOT_FOUND) return BasketResult.tripNotFound();
-        if (response.statusCode() == HttpURLConnection.HTTP_CONFLICT && errorCode(response, "PLAN_VERSION_CONFLICT")) {
-            return BasketResult.versionConflict();
-        }
-        if (response.statusCode() != HttpURLConnection.HTTP_OK) return BasketResult.retryable();
-        JSONObject root = new JSONObject(response.body());
-        if (root.length() != 4 || !root.has("trip_id") || !root.has("plan_version") || !root.has("items")
-                || !root.has("next_cursor")) throw new JSONException("Unexpected basket response");
-        long version = strictLong(root.get("plan_version"));
-        if (version < 0) throw new JSONException("Invalid basket version");
-        List<BasketItem> items = new ArrayList<>();
-        org.json.JSONArray array = root.getJSONArray("items");
-        for (int index = 0; index < array.length(); index++) {
-            JSONObject item = array.getJSONObject(index);
-            if (item.length() != (item.has("place") ? 7 : 6) || !item.has("trip_item_id") || !item.has("place_id") || !item.has("state")
-                    || !item.has("schedule_date") || !item.has("sort_order") || !item.has("created_at")
-                    || !"BASKET".equals(requiredString(item, "state")) || !item.isNull("schedule_date")
-                    || !item.isNull("sort_order")) {
-                throw new JSONException("Invalid basket item");
-            }
-            String createdAt = requiredString(item, "created_at");
-            if (!createdAt.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z")) {
-                throw new JSONException("Invalid basket timestamp");
-            }
-            String placeName = null; Double latitude = null, longitude = null;
-            if (item.has("place") && !item.isNull("place")) {
-                JSONObject place = item.getJSONObject("place");
-                placeName = optionalString(place, "name"); latitude = optionalDecimal(place, "latitude"); longitude = optionalDecimal(place, "longitude");
-                if ((latitude == null) != (longitude == null) || (latitude != null && (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180))) throw new JSONException("Invalid basket place");
-            }
-            items.add(new BasketItem(canonicalUuid(requiredString(item, "trip_item_id")),
-                canonicalUuid(requiredString(item, "place_id")), createdAt, placeName, latitude, longitude));
-        }
-        return BasketResult.success(new BasketPage(canonicalUuid(requiredString(root, "trip_id")), version, items,
-            optionalString(root, "next_cursor")));
-    }
 
-    private static Trip parseTripObject(JSONObject json, boolean includesAsOfDate, boolean requireMetadata) throws JSONException {
-        int expectedFields = includesAsOfDate ? 11 : 10;
-        if (json.length() != expectedFields || !json.has("trip_id") || !json.has("name") || !json.has("region_label")
-                || !json.has("start_date") || !json.has("end_date") || !json.has("status") || !json.has("role")
-                || !json.has("member_count") || !json.has("plan_version") || !json.has("cover") || (includesAsOfDate && !json.has("as_of_date"))) {
-            throw new JSONException("Unexpected trip response");
-        }
-        if (includesAsOfDate) validIsoDate(requiredString(json, "as_of_date"));
-        String status = requiredString(json, "status");
-        String role = requiredString(json, "role");
-        long members = strictLong(json.get("member_count"));
-        long version = strictLong(json.get("plan_version"));
-        if (!("ONGOING".equals(status) || "UPCOMING".equals(status) || "PAST".equals(status))
-                || !("ADMIN".equals(role) || "MEMBER".equals(role)) || members < 1 || version < 0) {
-            throw new JSONException("Invalid trip fields");
-        }
-        String name = requireMetadata ? requiredString(json, "name") : optionalString(json, "name");
-        String region = requireMetadata ? requiredString(json, "region_label") : optionalString(json, "region_label");
-        return new Trip(canonicalUuid(requiredString(json, "trip_id")), name, region,
-            validIsoDate(requiredString(json, "start_date")), validIsoDate(requiredString(json, "end_date")),
-            status, role, members, version, parseCover(json));
-    }
 
-    private static Cover parseCover(JSONObject trip) throws JSONException {
-        if (trip.isNull("cover")) return null;
-        JSONObject value = trip.getJSONObject("cover");
-        if (value.length() != 10 || !value.has("cover_id") || !value.has("media_type") || !value.has("byte_size") || !value.has("width") || !value.has("height") || !value.has("thumbnail_byte_size") || !value.has("thumbnail_width") || !value.has("thumbnail_height") || !value.has("file_path") || !value.has("thumbnail_path")) throw new JSONException("Invalid cover");
-        long bytes = strictLong(value.get("byte_size")); long thumbnailBytes = strictLong(value.get("thumbnail_byte_size")); long width = strictLong(value.get("width")); long height = strictLong(value.get("height")); long thumbnailWidth = strictLong(value.get("thumbnail_width")); long thumbnailHeight = strictLong(value.get("thumbnail_height"));
-        String id = canonicalUuid(requiredString(value, "cover_id")); String file = requiredString(value, "file_path"); String thumbnail = requiredString(value, "thumbnail_path");
-        if (!"image/jpeg".equals(requiredString(value, "media_type")) || bytes < 1 || bytes > MAX_DISPLAY_BYTES || thumbnailBytes < 1 || thumbnailBytes > MAX_THUMBNAIL_BYTES || width < 1 || width > 2048 || height < 1 || height > 2048 || thumbnailWidth < 1 || thumbnailWidth > 512 || thumbnailHeight < 1 || thumbnailHeight > 512 || !file.matches("/api/trips/[0-9a-f-]{36}/covers/[0-9a-f-]{36}/file") || !thumbnail.matches("/api/trips/[0-9a-f-]{36}/covers/[0-9a-f-]{36}/thumbnail")) throw new JSONException("Invalid cover");
-        return new Cover(id, bytes, (int) width, (int) height, thumbnailBytes, (int) thumbnailWidth, (int) thumbnailHeight, file, thumbnail);
-    }
-    private static String requiredString(JSONObject json, String key) throws JSONException {
-        if (json.isNull(key) || !(json.get(key) instanceof String)) throw new JSONException("Invalid string");
-        return (String) json.get(key);
-    }
 
-    private static String optionalString(JSONObject json, String key) throws JSONException {
-        if (json.isNull(key)) return null;
-        return requiredString(json, key);
-    }
 
-    private static boolean errorCode(Response response, String expected) throws JSONException {
-        JSONObject root = new JSONObject(response.body());
-        return root.length() == 1 && root.has("error") && expected.equals(root.getJSONObject("error").getString("code"));
-    }
-    private static String errorCodeValue(Response response) {
-        try { JSONObject root = new JSONObject(response.body()); return root.has("error") ? root.getJSONObject("error").optString("code", "") : ""; }
-        catch (JSONException exception) { return ""; }
-    }
 
-    private static String canonicalUuid(String value) throws JSONException {
-        try {
-            if (!UUID.fromString(value).toString().equals(value)) throw new IllegalArgumentException();
-            return value;
-        } catch (IllegalArgumentException exception) {
-            throw new JSONException("Invalid UUID response");
-        }
-    }
 
-    private static String validIsoDate(String value) throws JSONException {
-        if (!value.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}")) throw new JSONException("Invalid date response");
-        SimpleDateFormat parser = new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT);
-        parser.setLenient(false);
-        parser.setTimeZone(TimeZone.getTimeZone("UTC"));
-        ParsePosition position = new ParsePosition(0);
-        java.util.Date parsed = parser.parse(value, position);
-        if (parsed == null || position.getIndex() != value.length() || position.getErrorIndex() >= 0
-                || !parser.format(parsed).equals(value)) throw new JSONException("Invalid date response");
-        return value;
-    }
 
-    private static long strictLong(Object value) throws JSONException {
-        if (!(value instanceof Byte || value instanceof Short || value instanceof Integer || value instanceof Long)) {
-            throw new JSONException("Invalid integer response");
-        }
-        return ((Number) value).longValue();
-    }
 
-    private Response authenticatedMultipartRequest(String tripId, CoverUpload upload, String bearer) throws IOException, JSONException {
-        byte[] command = new JSONObject().put("expected_plan_version", upload.expectedPlanVersion()).put("request_id", upload.requestId()).toString().getBytes(StandardCharsets.UTF_8);
-        return multipartRequest("POST", "/api/trips/" + tripId + "/cover", List.of(upload.file()), "image", upload.mediaType(), "command", command, bearer);
-    }
-    /** Image parts first (all named {@code imagePart}), then the optional JSON part. */
-    private Response multipartRequest(String method, String path, List<File> files, String imagePart, String mediaType, @Nullable String jsonPart, @Nullable byte[] json, String bearer) throws IOException {
-        if (!("image/jpeg".equals(mediaType) || "image/png".equals(mediaType))) throw new IOException("Invalid image type");
-        for (File file : files) if (!file.isFile() || file.length() < 1 || file.length() > 8L * 1024L * 1024L) throw new IOException("Invalid image source");
-        String boundary = "stog-" + UUID.randomUUID();
-        byte[] imageHeader = ("--" + boundary + "\r\nContent-Disposition: form-data; name=\"" + imagePart + "\"; filename=\"image\"\r\nContent-Type: " + mediaType + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII);
-        byte[] lineBreak = "\r\n".getBytes(StandardCharsets.US_ASCII);
-        byte[] jsonHeader = jsonPart == null ? new byte[0] : ("--" + boundary + "\r\nContent-Disposition: form-data; name=\"" + jsonPart + "\"\r\nContent-Type: application/json; charset=utf-8\r\n\r\n").getBytes(StandardCharsets.US_ASCII);
-        byte[] jsonBody = json == null ? new byte[0] : json;
-        byte[] end = ("--" + boundary + "--\r\n").getBytes(StandardCharsets.US_ASCII);
-        long length = jsonPart == null ? 0 : jsonHeader.length + jsonBody.length + lineBreak.length;
-        for (File file : files) length += imageHeader.length + file.length() + lineBreak.length;
-        length += end.length;
-        HttpURLConnection connection = (HttpURLConnection) URI.create(baseUri + path).toURL().openConnection(); activeConnection = connection;
-        try {
-            connection.setConnectTimeout(TIMEOUT_MILLIS); connection.setReadTimeout(UPLOAD_TIMEOUT_MILLIS); connection.setInstanceFollowRedirects(false); connection.setRequestMethod(method); connection.setRequestProperty("Accept", "application/json"); connection.setRequestProperty("Authorization", "Bearer " + bearer); connection.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary); connection.setUseCaches(false); connection.setDoOutput(true);
-            connection.setFixedLengthStreamingMode(length);
-            try (OutputStream output = connection.getOutputStream()) {
-                byte[] buffer = new byte[8192];
-                for (File file : files) {
-                    output.write(imageHeader);
-                    try (InputStream input = new FileInputStream(file)) { for (int read; (read = input.read(buffer)) != -1;) output.write(buffer, 0, read); }
-                    output.write(lineBreak);
-                }
-                if (jsonPart != null) { output.write(jsonHeader); output.write(jsonBody); output.write(lineBreak); }
-                output.write(end);
-            }
-            int status = connection.getResponseCode(); InputStream stream = status >= 400 ? connection.getErrorStream() : connection.getInputStream(); return new Response(status, stream == null ? "" : readLimited(stream));
-        } finally { activeConnection = null; connection.disconnect(); }
-    }
-    private Response authenticatedImageRequest(String path, int cap, String bearer) throws IOException {
-        if (!path.matches("/api/trips/[0-9a-f-]{36}/covers/[0-9a-f-]{36}/(file|thumbnail)") && !path.matches("/api/records/[0-9a-f-]{36}/(file|thumbnail)")
-                && !path.matches("/api/posts/[0-9a-f-]{36}/photos/[0-9]{1,2}\\?thumbnail=(true|false)") && !path.matches("/api/users/[0-9a-f-]{36}/profile-image\\?thumbnail=(true|false)")
-                && !path.matches("/api/trips/[0-9a-f-]{36}/photos/[0-9a-f-]{36}\\?thumbnail=(true|false)")
-                && !path.matches("/api/places/[0-9a-f-]{36}/(web-photo|web-thumb|photo)")) throw new IOException("Invalid image path");
-        HttpURLConnection connection = (HttpURLConnection) URI.create(baseUri + path).toURL().openConnection(); activeConnection = connection;
-        try { connection.setConnectTimeout(TIMEOUT_MILLIS); connection.setReadTimeout(TIMEOUT_MILLIS); connection.setInstanceFollowRedirects(false); connection.setRequestMethod("GET"); connection.setRequestProperty("Accept", "image/*"); connection.setRequestProperty("Authorization", "Bearer " + bearer); connection.setUseCaches(false); int status = connection.getResponseCode(); InputStream stream = status >= 400 ? connection.getErrorStream() : connection.getInputStream(); return status >= 400 ? new Response(status, stream == null ? "" : readLimited(stream)) : new Response(status, "", stream == null ? null : readLimitedBytes(stream, cap)); }
-        finally { activeConnection = null; connection.disconnect(); }
-    }
-    private Response authenticatedRequest(String method, String path, JSONObject body, String bearer) throws IOException {
-        return authenticatedRequest(method, path, body, bearer, MAX_RESPONSE_BYTES);
-    }
-    private Response authenticatedRequest(String method, String path, JSONObject body, String bearer, int responseCap) throws IOException {
-        return openAuthenticated(method, path, body, bearer, responseCap, TIMEOUT_MILLIS, true);
-    }
-    /** {@code tracked} requests are the API thread's own and can be cut by a cancel; other threads leave that slot alone. */
-    private Response openAuthenticated(String method, String path, JSONObject body, String bearer, int responseCap, int readTimeout, boolean tracked) throws IOException {
-        HttpURLConnection connection = (HttpURLConnection) URI.create(baseUri + path).toURL().openConnection();
-        if (tracked) activeConnection = connection;
-        try {
-            connection.setConnectTimeout(TIMEOUT_MILLIS);
-            connection.setReadTimeout(readTimeout);
-            connection.setInstanceFollowRedirects(false);
-            connection.setRequestMethod(method);
-            connection.setRequestProperty("Accept", "application/json");
-            connection.setRequestProperty("Authorization", "Bearer " + bearer);
-            connection.setUseCaches(false);
-            if (body != null) {
-                connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
-                connection.setDoOutput(true);
-                byte[] bytes = body.toString().getBytes(StandardCharsets.UTF_8);
-                connection.setFixedLengthStreamingMode(bytes.length);
-                try (OutputStream output = connection.getOutputStream()) { output.write(bytes); }
-            }
-            int status = connection.getResponseCode();
-            InputStream stream = status >= 400 ? connection.getErrorStream() : connection.getInputStream();
-            return new Response(status, stream == null ? "" : readLimited(stream, responseCap));
-        } finally {
-            if (tracked) activeConnection = null;
-            connection.disconnect();
-        }
-    }
 
-    private Response get(String path, String bearer) throws IOException {
-        HttpURLConnection connection = (HttpURLConnection) URI.create(baseUri + path).toURL().openConnection();
-        activeConnection = connection;
-        try {
-            connection.setConnectTimeout(TIMEOUT_MILLIS);
-            connection.setReadTimeout(TIMEOUT_MILLIS);
-            connection.setInstanceFollowRedirects(false);
-            connection.setRequestMethod("GET");
-            connection.setRequestProperty("Accept", "application/json");
-            connection.setRequestProperty("Authorization", "Bearer " + bearer);
-            connection.setUseCaches(false);
-            int status = connection.getResponseCode();
-            InputStream stream = status >= 400 ? connection.getErrorStream() : connection.getInputStream();
-            return new Response(status, stream == null ? "" : readLimited(stream));
-        } finally {
-            activeConnection = null;
-            connection.disconnect();
-        }
-    }
 
-    private Response request(String path, JSONObject body) throws IOException {
-        HttpURLConnection connection = (HttpURLConnection) URI.create(baseUri + path).toURL().openConnection();
-        activeConnection = connection;
-        try {
-            connection.setConnectTimeout(TIMEOUT_MILLIS);
-            connection.setReadTimeout(TIMEOUT_MILLIS);
-            connection.setInstanceFollowRedirects(false);
-            connection.setRequestMethod("POST");
-            connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
-            connection.setRequestProperty("Accept", "application/json");
-            connection.setUseCaches(false);
-            connection.setDoOutput(true);
-            byte[] bytes = body.toString().getBytes(StandardCharsets.UTF_8);
-            connection.setFixedLengthStreamingMode(bytes.length);
-            try (OutputStream output = connection.getOutputStream()) { output.write(bytes); }
-            int status = connection.getResponseCode();
-            if (status == HttpURLConnection.HTTP_NO_CONTENT) return new Response(status, "");
-            InputStream stream = status >= 400 ? connection.getErrorStream() : connection.getInputStream();
-            return new Response(status, stream == null ? "" : readLimited(stream));
-        } finally {
-            activeConnection = null;
-            connection.disconnect();
-        }
-    }
 
-    private static CoverResult parseCoverCommand(Response response) throws JSONException {
-        if (response.statusCode() == HttpURLConnection.HTTP_OK || response.statusCode() == HttpURLConnection.HTTP_CREATED) {
-            JSONObject json = new JSONObject(response.body()); String result = requiredString(json, "result"); long version = strictLong(json.get("plan_version"));
-            if (version >= 0 && "SET".equals(result) && json.length() == 3 && json.has("cover")) return CoverResult.success(parseCover(json), version);
-            if (version >= 0 && ("REMOVED".equals(result) || "UNCHANGED".equals(result)) && json.length() == 2) return CoverResult.success(null, version);
-        }
-        String code = errorCodeValue(response);
-        if (response.statusCode() == HttpURLConnection.HTTP_NOT_FOUND && "COVER_NOT_FOUND".equals(code)) return CoverResult.missing();
-        if (response.statusCode() == HttpURLConnection.HTTP_CONFLICT && "PLAN_VERSION_CONFLICT".equals(code)) return CoverResult.versionConflict();
-        return CoverResult.retryable();
-    }
     public void setImageDiskCache(File directory) { imageDiskDir = directory; }
 
     private volatile File screenDiskDir;
@@ -1452,20 +993,6 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         BitmapFactory.Options decode = new BitmapFactory.Options(); decode.inSampleSize = sample; decode.inPreferredConfig = Bitmap.Config.RGB_565;
         return BitmapFactory.decodeByteArray(bytes, 0, bytes.length, decode);
     }
-    private static byte[] readLimitedBytes(InputStream stream, int cap) throws IOException { try (stream; ByteArrayOutputStream output = new ByteArrayOutputStream()) { byte[] buffer = new byte[8192]; int total = 0; for (int count; (count = stream.read(buffer)) != -1;) { total += count; if (total > cap) throw new IOException("Cover too large"); output.write(buffer, 0, count); } return output.toByteArray(); } }
-    private static String readLimited(InputStream stream) throws IOException { return readLimited(stream, MAX_RESPONSE_BYTES); }
-    private static String readLimited(InputStream stream, int cap) throws IOException {
-        try (stream; ByteArrayOutputStream output = new ByteArrayOutputStream()) {
-            byte[] buffer = new byte[4096];
-            int total = 0;
-            for (int count; (count = stream.read(buffer)) != -1;) {
-                total += count;
-                if (total > cap) throw new IOException("Response is too large");
-                output.write(buffer, 0, count);
-            }
-            return new String(output.toByteArray(), StandardCharsets.UTF_8);
-        }
-    }
 
     private synchronized boolean accept(Tokens tokens, long generation) throws GeneralSecurityException {
         if (authGeneration != generation) return false;
@@ -1565,7 +1092,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
             placeGeneration++;
             accessToken = null;
         }
-        HttpURLConnection connection = activeConnection;
+        HttpURLConnection connection = http.activeConnection;
         if (connection != null) connection.disconnect();
         executor.shutdownNow();
     }
@@ -1645,7 +1172,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         static CollaborationResult retryable() { return new CollaborationResult(CollaborationOutcome.RETRYABLE_ERROR, null, null, null, null, null); }
         static CollaborationResult authEnded() { return new CollaborationResult(CollaborationOutcome.AUTH_ENDED, null, null, null, null, null); }
     }
-    private enum CollaborationPayload { TRIP, MEMBERS, MEMBER_COMMAND, INVITATION, JOIN, EMPTY }
+    enum CollaborationPayload { TRIP, MEMBERS, MEMBER_COMMAND, INVITATION, JOIN, EMPTY }
     public enum BasketOutcome { SUCCESS, TRIP_NOT_FOUND, INVALID_CURSOR, VERSION_CONFLICT, RETRYABLE_ERROR, AUTH_ENDED }
     public record TripCreateRequest(String name, String regionLabel, String startDate, String endDate, String requestId) {}
     public record Cover(String coverId, long byteSize, int width, int height, long thumbnailByteSize, int thumbnailWidth, int thumbnailHeight, String filePath, String thumbnailPath) {}
@@ -1695,7 +1222,7 @@ public final class AuthApiClient implements AuthStateMachine.SessionGateway, Aut
         static TripItemResult authEnded() { return new TripItemResult(TripItemOutcome.AUTH_ENDED, null); }
     }
 
-    private record Tokens(String accessToken, String refreshToken, boolean newAccount) {}
-    private record Response(int statusCode, String body, byte[] bytes) { Response(int statusCode, String body) { this(statusCode, body, null); } }
+    record Tokens(String accessToken, String refreshToken, boolean newAccount) {}
+    record Response(int statusCode, String body, byte[] bytes) { Response(int statusCode, String body) { this(statusCode, body, null); } }
     private record ProtectedResponse(boolean authEnded, Response response) {}
 }
